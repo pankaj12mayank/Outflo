@@ -28,6 +28,9 @@ export const crmRoutePermissions: Record<string, RouteGuardConfig> = {
   "/app/scraping": { requiredPermissions: ["scraping:read"] },
   "/app/ai": { requiredPermissions: ["ai:read", "ai:write"] },
   "/app/ai-providers": { requiredPermissions: ["ai:manage"] },
+  "/app/automation": { requiredPermissions: ["campaigns:read"] },
+  "/app/inbox": { requiredPermissions: ["leads:read"] },
+  "/app/calendar": { requiredPermissions: ["leads:read"] },
 };
 
 const routePermissions = crmRoutePermissions;

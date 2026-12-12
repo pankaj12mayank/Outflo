@@ -12,9 +12,13 @@ from fastapi.staticfiles import StaticFiles
 
 from .core.config import settings
 import os
-os.environ.setdefault("SYSTEM_OWNER_EMAIL", settings.system_owner_email or "admin@outflo.com")
-os.environ.setdefault("SYSTEM_OWNER_PASSWORD", settings.system_owner_password or "Admin@123")
-os.environ.setdefault("SYSTEM_OWNER_JWT_SECRET", settings.system_owner_jwt_secret or "so-jwt-secret-dev")
+if settings.debug or settings.app_env == "development":
+    if settings.system_owner_email:
+        os.environ.setdefault("SYSTEM_OWNER_EMAIL", settings.system_owner_email)
+    if settings.system_owner_password:
+        os.environ.setdefault("SYSTEM_OWNER_PASSWORD", settings.system_owner_password)
+    if settings.system_owner_jwt_secret:
+        os.environ.setdefault("SYSTEM_OWNER_JWT_SECRET", settings.system_owner_jwt_secret)
 from .core.logging import app_logger
 from .core.exceptions import (
     AppException, RequestValidationError,
@@ -66,6 +70,12 @@ async def lifespan(app: FastAPI):
             app_logger.info("Email engine templates ready")
         except Exception as ee:
             app_logger.warning(f"Email engine seed skipped: {ee}")
+
+        try:
+            from app.db.seed_local import seed_initial_local_data
+            await seed_initial_local_data()
+        except Exception as se:
+            app_logger.warning(f"Local demo seed skipped: {se}")
     except Exception as e:
         app_logger.warning(f"MongoDB connection skipped: {e}")
 
@@ -108,6 +118,9 @@ app = FastAPI(
 )
 
 
+# Register inner middlewares before CORSMiddleware so CORS wraps outermost (even on 429/500 responses)
+register_middlewares(app)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
@@ -116,9 +129,6 @@ app.add_middleware(
     allow_headers=["*"],
     expose_headers=["Content-Length", "Content-Type", "Authorization", "X-Request-ID"],
 )
-
-
-register_middlewares(app)
 
 
 @app.middleware("http")
@@ -138,7 +148,15 @@ app.add_exception_handler(Exception, generic_exception_handler)
 
 app.include_router(api_router, prefix="/api/v1")
 
-_branding_storage = Path(__file__).resolve().parent.parent / "storage" / "branding"
+import sys
+_storage_env = os.environ.get("OUTFLO_STORAGE_DIR")
+if _storage_env:
+    _branding_storage = Path(_storage_env) / "branding"
+elif getattr(sys, "frozen", False):
+    _local_base = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "Outflo" / "storage"
+    _branding_storage = _local_base / "branding"
+else:
+    _branding_storage = Path(__file__).resolve().parent.parent / "storage" / "branding"
 _branding_storage.mkdir(parents=True, exist_ok=True)
 app.mount(
     "/api/v1/cms/landing/assets",
@@ -169,14 +187,6 @@ async def health_check():
         "status": "healthy",
         "version": settings.app_version,
         "timestamp": time.time(),
-    }
-
-@app.get("/debug/env")
-async def debug_env():
-    import os
-    return {
-        "system_owner_email": os.environ.get("SYSTEM_OWNER_EMAIL", "NOT SET"),
-        "system_owner_password_set": bool(os.environ.get("SYSTEM_OWNER_PASSWORD")),
     }
 
 

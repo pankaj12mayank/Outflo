@@ -11,6 +11,7 @@ import ipaddress
 
 _executor = ThreadPoolExecutor(max_workers=4)
 
+from app.core.config import settings
 from app.db.mongodb import MongoDB, serialize_doc
 from app.models.system_owner_models import (
     SystemOwnerUser, SystemOwnerSession, AuthLog, Device, 
@@ -18,10 +19,13 @@ from app.models.system_owner_models import (
 )
 
 
-SYSTEM_OWNER_EMAIL = os.getenv("SYSTEM_OWNER_EMAIL", "admin@outflo.com")
-SYSTEM_OWNER_PASSWORD = os.getenv("SYSTEM_OWNER_PASSWORD", "")
+SYSTEM_OWNER_EMAIL = os.getenv("SYSTEM_OWNER_EMAIL") or settings.system_owner_email or "admin@outflo.com"
+_DEV_DEFAULT_SO_PASS = "Admin@123" if (settings.debug or settings.app_env == "development") else ""
+SYSTEM_OWNER_PASSWORD = os.getenv("SYSTEM_OWNER_PASSWORD") or settings.system_owner_password or _DEV_DEFAULT_SO_PASS
 
-JWT_SECRET = os.getenv("SYSTEM_OWNER_JWT_SECRET", secrets.token_hex(32))
+JWT_SECRET = os.getenv("SYSTEM_OWNER_JWT_SECRET") or settings.system_owner_jwt_secret or (
+    "outflo-dev-so-jwt-secret" if (settings.debug or settings.app_env == "development") else secrets.token_hex(32)
+)
 JWT_ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE = 15 * 60
 REFRESH_TOKEN_EXPIRE = 7 * 24 * 60 * 60
@@ -381,7 +385,10 @@ class SystemOwnerAuthService:
         payload = verify_access_token(token)
         if not payload or payload.get("type") != "system_owner_access":
             return None
-        
+
+        if MongoDB._database is None:
+            await MongoDB.connect()
+
         user = await SystemOwnerAuthService.get_system_owner()
         if not user or not user.get("is_active"):
             return None

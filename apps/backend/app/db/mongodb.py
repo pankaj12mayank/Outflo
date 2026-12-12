@@ -3,6 +3,7 @@ from typing import Optional, List, Dict, Any, AsyncGenerator
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase, AsyncIOMotorCollection
 from pymongo import ASCENDING, DESCENDING, IndexModel
 from pydantic import BaseModel, Field
+import os
 import logging
 import asyncio
 
@@ -19,33 +20,67 @@ class MongoDBConfig(BaseModel):
 
 
 class MongoDB:
-    _client: Optional[AsyncIOMotorClient] = None
-    _database: Optional[AsyncIOMotorDatabase] = None
+    _client: Optional[Any] = None
+    _database: Optional[Any] = None
     _config: Optional[MongoDBConfig] = None
+    _is_local: bool = False
 
     @classmethod
     async def connect(cls, config: Optional[MongoDBConfig] = None) -> None:
         if cls._client is not None:
             return
 
+        from app.core.config import settings
         if config is None:
-            from app.core.config import settings
             mongo_url = getattr(settings, 'mongo_url', 'mongodb://localhost:27017')
             database_name = getattr(settings, 'mongo_database', 'outflo')
-            config = MongoDBConfig(mongo_url=mongo_url, database_name=database_name)
+            timeout_ms = 1200 if getattr(settings, 'local_db_fallback', True) else 5000
+            config = MongoDBConfig(
+                mongo_url=mongo_url,
+                database_name=database_name,
+                MONGO_SERVER_SELECTION_TIMEOUT=timeout_ms,
+                MONGO_CONNECT_TIMEOUT=timeout_ms,
+            )
 
         cls._config = config
-        cls._client = AsyncIOMotorClient(
-            config.mongo_url,
-            minPoolSize=config.min_pool_size,
-            maxPoolSize=config.max_pool_size,
-            serverSelectionTimeoutMS=config.server_selection_timeout_ms,
-            connectTimeoutMS=config.connect_timeout_ms,
-        )
-        cls._database = cls._client[config.database_name]
-        logger.info(f"Connected to MongoDB: {config.database_name}")
+        use_local = bool(getattr(settings, "use_local_db", False)) or os.environ.get("OUTFLO_USE_LOCAL_DB", "").lower() in ("1", "true", "yes")
+        allow_fallback = bool(getattr(settings, "local_db_fallback", True)) and os.environ.get("OUTFLO_STRICT_MONGO", "") != "1"
 
-        asyncio.get_event_loop().create_task(cls._create_indexes())
+        if not use_local:
+            try:
+                import socket
+                from urllib.parse import urlparse
+                parsed = urlparse(config.mongo_url)
+                if parsed.scheme == "mongodb" and parsed.hostname in ("localhost", "127.0.0.1", "::1"):
+                    with socket.create_connection((parsed.hostname, parsed.port or 27017), timeout=0.15):
+                        pass
+                client = AsyncIOMotorClient(
+                    config.mongo_url,
+                    minPoolSize=config.min_pool_size,
+                    maxPoolSize=config.max_pool_size,
+                    serverSelectionTimeoutMS=config.server_selection_timeout_ms,
+                    connectTimeoutMS=config.connect_timeout_ms,
+                )
+                await client.admin.command("ping")
+                cls._client = client
+                cls._database = cls._client[config.database_name]
+                cls._is_local = False
+                logger.info(f"Connected to MongoDB: {config.database_name}")
+                asyncio.get_event_loop().create_task(cls._create_indexes())
+                return
+            except Exception as exc:
+                if not allow_fallback:
+                    raise
+                logger.warning(f"MongoDB unreachable ({exc}); activating persistent LocalDB engine")
+
+        from pathlib import Path
+        from app.db.local_store import LocalMongoClient
+        db_path_str = getattr(settings, "local_db_path", "") or ""
+        local_client = LocalMongoClient(Path(db_path_str) if db_path_str else None)
+        cls._client = local_client
+        cls._database = local_client[config.database_name]
+        cls._is_local = True
+        logger.info(f"Connected to persistent LocalDB: {cls._database.path}")
 
     @classmethod
     async def disconnect(cls) -> None:
@@ -53,6 +88,7 @@ class MongoDB:
             cls._client.close()
             cls._client = None
             cls._database = None
+            cls._is_local = False
             logger.info("Disconnected from MongoDB")
 
     @classmethod
@@ -229,6 +265,7 @@ class MongoDB:
             return {
                 "status": "connected",
                 "healthy": True,
+                "mode": "local_sqlite" if cls._is_local else "mongodb",
                 "database": cls._config.database_name if cls._config else "unknown"
             }
         except Exception as e:

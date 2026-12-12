@@ -16,7 +16,7 @@ import {
 import api from "@/app/lib/api";
 import { useSystemOwnerAuth } from "@/app/hooks/useSystemOwnerAuth";
 import { SoPageLayout } from "@/app/system-owner/components/SoPageLayout";
-import { Button } from "@/app/components/premium";
+import { Button, ConfirmModal } from "@/app/components/premium";
 
 type PlatformStatus = {
   api: { status: string; version: string; env: string };
@@ -34,6 +34,7 @@ export default function SystemHealthPage() {
   const [purging, setPurging] = useState(false);
   const [purgeResult, setPurgeResult] = useState<Record<string, number> | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirmPurgeOpen, setConfirmPurgeOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -67,10 +68,12 @@ export default function SystemHealthPage() {
     }
   };
 
-  const purgeDemoData = async () => {
-    if (!confirm("Delete all leads, campaigns, emails, scraping jobs, and related CRM activity? Organizations and users are kept.")) {
-      return;
-    }
+  const purgeDemoData = () => {
+    setConfirmPurgeOpen(true);
+  };
+
+  const executePurgeDemoData = async () => {
+    setConfirmPurgeOpen(false);
     setPurging(true);
     setError(null);
     try {
@@ -170,6 +173,17 @@ export default function SystemHealthPage() {
           </p>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={confirmPurgeOpen}
+        onClose={() => setConfirmPurgeOpen(false)}
+        onConfirm={executePurgeDemoData}
+        title="Purge All CRM Demo Data?"
+        description="Delete all leads, campaigns, emails, scraping jobs, and related CRM activity? Organizations and users are kept."
+        confirmText="Purge CRM Data"
+        variant="danger"
+        isLoading={purging}
+      />
     </SoPageLayout>
   );
 }

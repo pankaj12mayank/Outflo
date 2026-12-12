@@ -10,7 +10,7 @@ client = TestClient(app)
 
 
 def _paths():
-    return [getattr(r, "path", "") or "" for r in app.routes]
+    return list((app.openapi().get("paths") or {}).keys())
 
 
 def test_sequences_routes_registered():
@@ -38,8 +38,9 @@ def test_sequences_create_with_steps_payload_schema():
     assert defaults["status"] == "draft"
 
 
-def test_team_member_lacks_sequences_create_permission():
+def test_team_member_lacks_sequences_delete_permission():
     from app.services.auth_service import PermissionChecker
 
     assert PermissionChecker.has_permission("team_member", "sequences", "read")
-    assert not PermissionChecker.has_permission("team_member", "sequences", "create")
+    assert PermissionChecker.has_permission("team_member", "sequences", "create")
+    assert not PermissionChecker.has_permission("team_member", "sequences", "delete")

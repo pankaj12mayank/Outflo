@@ -2,10 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ===========================================
-   OUTFLO - Premium Design System CSS
-   Dark-first glassmorphism with AI aesthetic
-   =========================================== */
+/* =========================================================
+   OUTFLO — SSP Obsidian 3D Cinematic Design System
+   Layered depth, specular glass, GPU-composited 3D motion
+   ========================================================= */
 
 @keyframes route-progress {
   0% {
@@ -19,95 +19,100 @@
 .route-progress-bar {
   display: block;
   height: 100%;
-  width: 30%;
+  width: 32%;
   background-image: linear-gradient(
     90deg,
     transparent,
-    rgb(167 139 250 / 0.9),
-    rgb(192 132 252 / 1),
+    rgba(139, 92, 246, 0.95),
+    rgba(56, 189, 248, 0.95),
+    rgba(74, 222, 128, 0.95),
     transparent
   );
-  animation: route-progress 1.1s ease-in-out infinite;
+  animation: route-progress 1s ease-in-out infinite;
 }
 
 @layer base {
   :root {
-    /* Background Colors */
-    --color-bg-primary: #0a0a0b;
-    --color-bg-secondary: #111113;
-    --color-bg-tertiary: #18181b;
-    --color-bg-elevated: #1f1f23;
+    /* Layered Obsidian Depth Palette */
+    --color-bg-primary: #05060b;
+    --color-bg-secondary: #0b0d15;
+    --color-bg-tertiary: #121524;
+    --color-bg-elevated: #181c2e;
 
-    /* Surface Colors */
-    --color-surface: #18181b;
-    --color-surface-glass: rgba(255, 255, 255, 0.03);
-    --color-surface-glass-hover: rgba(255, 255, 255, 0.06);
+    /* Specular Glass Surfaces */
+    --color-surface: #0e111c;
+    --color-surface-glass: rgba(255, 255, 255, 0.035);
+    --color-surface-glass-hover: rgba(255, 255, 255, 0.075);
 
-    /* Border Colors */
-    --color-border: rgba(255, 255, 255, 0.06);
-    --color-border-hover: rgba(255, 255, 255, 0.12);
-    --color-border-strong: rgba(255, 255, 255, 0.15);
+    /* Borders & Specular Highlights */
+    --color-border: rgba(255, 255, 255, 0.08);
+    --color-border-hover: rgba(167, 139, 250, 0.28);
+    --color-border-strong: rgba(255, 255, 255, 0.16);
 
-    /* Text Colors */
-    --color-text-primary: #fafafa;
-    --color-text-secondary: #a1a1aa;
-    --color-text-tertiary: #71717a;
-    --color-text-muted: #52525b;
+    /* Typography Colors */
+    --color-text-primary: #f8fafc;
+    --color-text-secondary: #a1a8bd;
+    --color-text-tertiary: #737b94;
+    --color-text-muted: #525970;
 
-    /* Accent Colors - Purple */
-    --color-purple: #a78bfa;
-    --color-purple-muted: #7c3aed;
-    --color-purple-dim: rgba(167, 139, 250, 0.15);
-    --color-purple-glow: rgba(167, 139, 250, 0.4);
+    /* Primary Brand Accent — WCAG AA Accessible Violet */
+    --color-purple: #8b5cf6;
+    --color-purple-cta: #6d28d9;
+    --color-purple-muted: #5b21b6;
+    --color-purple-dim: rgba(139, 92, 246, 0.16);
+    --color-purple-glow: rgba(139, 92, 246, 0.42);
 
-    /* Accent Colors - Green */
-    --color-green: #4ade80;
-    --color-green-muted: #22c55e;
-    --color-green-dim: rgba(74, 222, 128, 0.15);
-    --color-green-glow: rgba(74, 222, 128, 0.4);
+    /* Secondary Accent — Emerald / Cyan */
+    --color-green: #34d399;
+    --color-green-muted: #059669;
+    --color-green-dim: rgba(52, 211, 153, 0.14);
+    --color-green-glow: rgba(52, 211, 153, 0.36);
 
-    /* Status Colors */
-    --color-success: #4ade80;
+    --color-cyan: #38bdf8;
+
+    /* Semantic Status */
+    --color-success: #34d399;
     --color-warning: #fbbf24;
     --color-error: #f87171;
-    --color-info: #60a5fa;
+    --color-info: #38bdf8;
 
-    /* Radius */
-    --radius-sm: 0.375rem;
-    --radius-md: 0.5rem;
-    --radius-lg: 0.75rem;
-    --radius-xl: 1rem;
+    /* Radii */
+    --radius-sm: 0.45rem;
+    --radius-md: 0.65rem;
+    --radius-lg: 0.85rem;
+    --radius-xl: 1.15rem;
     --radius-2xl: 1.5rem;
     --radius-full: 9999px;
 
-    /* Shadows */
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-    --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
-    --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5), 0 4px 6px -4px rgba(0, 0, 0, 0.4);
-    --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.4);
-    --shadow-glow-purple: 0 0 40px rgba(167, 139, 250, 0.3);
-    --shadow-glow-green: 0 0 40px rgba(74, 222, 128, 0.3);
-    --shadow-glow-sm: 0 0 20px rgba(167, 139, 250, 0.2);
+    /* 3D Depth & Volumetric Shadows */
+    --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.45);
+    --shadow-md: 0 8px 20px -4px rgba(0, 0, 0, 0.55);
+    --shadow-lg: 0 18px 36px -8px rgba(0, 0, 0, 0.65);
+    --shadow-xl: 0 28px 60px -14px rgba(0, 0, 0, 0.78);
+    --shadow-3d: 0 24px 48px -12px rgba(2, 4, 12, 0.82), inset 0 1px 0 rgba(255, 255, 255, 0.11);
+    --shadow-glow-purple: 0 8px 36px rgba(109, 40, 217, 0.42);
+    --shadow-glow-green: 0 8px 36px rgba(5, 150, 105, 0.36);
+    --shadow-glow-sm: 0 0 22px rgba(139, 92, 246, 0.24);
 
-    /* UI Component Variables */
+    /* ShadCN / Radix Variable Mapping */
     --radius: var(--radius-md);
     --background: var(--color-bg-primary);
     --foreground: var(--color-text-primary);
-    --primary: 263 75% 64%;
+    --primary: 263 70% 50%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 240 5% 18%;
+    --secondary: 228 32% 11%;
     --secondary-foreground: var(--color-text-primary);
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
-    --muted: 240 5% 18%;
+    --muted: 228 32% 11%;
     --muted-foreground: var(--color-text-tertiary);
-    --accent: 263 75% 64%;
+    --accent: 263 70% 50%;
     --accent-foreground: 0 0% 100%;
     --popover: var(--color-bg-secondary);
     --popover-foreground: var(--color-text-primary);
     --card: var(--color-bg-secondary);
     --card-foreground: var(--color-text-primary);
-    --border: 240 5% 26%;
+    --border: 228 24% 18%;
     --input: var(--color-bg-tertiary);
     --ring: var(--color-purple);
   }
@@ -123,51 +128,58 @@
   body {
     @apply bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] antialiased;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    background-image:
+      radial-gradient(ellipse 80% 50% at 50% -15%, rgba(109, 40, 217, 0.14), transparent 70%),
+      radial-gradient(ellipse 55% 45% at 95% 15%, rgba(56, 189, 248, 0.06), transparent 65%);
+    background-attachment: fixed;
   }
 
-  /* Selection */
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display), var(--font-sans), sans-serif;
+    letter-spacing: -0.025em;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
   ::selection {
-    @apply bg-[var(--color-purple-dim)] text-[var(--color-purple)];
+    @apply bg-[var(--color-purple-dim)] text-violet-200;
   }
 
-  /* Scrollbar */
   ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
   }
 
   ::-webkit-scrollbar-track {
-    @apply bg-transparent;
+    background: transparent;
   }
 
   ::-webkit-scrollbar-thumb {
-    @apply bg-[var(--color-border-strong)] rounded-full;
+    background: rgba(255, 255, 255, 0.14);
+    border-radius: 9999px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    @apply bg-[var(--color-text-muted)];
+    background: rgba(139, 92, 246, 0.45);
   }
 }
 
 @layer components {
-  /* ===========================================
-     GLASS CARD
-     Premium glassmorphism card effect
-     =========================================== */
+  /* 3D Obsidian Specular Glass Surface */
   .glass-card {
     @apply relative overflow-hidden;
     background: linear-gradient(
-      135deg,
-      rgba(24, 24, 27, 0.9) 0%,
-      rgba(31, 31, 35, 0.95) 100%
+      145deg,
+      rgba(16, 19, 32, 0.88) 0%,
+      rgba(10, 12, 21, 0.94) 100%
     );
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-xl);
-    box-shadow: 
-      inset 0 1px 0 rgba(255, 255, 255, 0.05),
-      0 25px 50px -12px rgba(0, 0, 0, 0.5);
+    box-shadow: var(--shadow-3d);
   }
 
   .glass-card::before {
@@ -175,83 +187,78 @@
     @apply absolute inset-0 pointer-events-none;
     background: linear-gradient(
       135deg,
-      rgba(255, 255, 255, 0.03) 0%,
-      transparent 50%
+      rgba(255, 255, 255, 0.055) 0%,
+      transparent 45%
     );
     border-radius: inherit;
   }
 
-  .glass-card-hover:hover {
-    @apply border-[var(--color-border-hover)];
-    box-shadow: 
-      inset 0 1px 0 rgba(255, 255, 255, 0.08),
-      0 25px 50px -12px rgba(0, 0, 0, 0.5),
-      0 0 40px rgba(167, 139, 250, 0.1);
+  .glass-card-hover {
+    transition: border-color 0.25s ease, box-shadow 0.3s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  /* ===========================================
-     GLOWING ACCENT BUTTON
-     Premium glowing CTA button
-     =========================================== */
+  .glass-card-hover:hover {
+    border-color: var(--color-border-hover);
+    transform: translateY(-3px);
+    box-shadow:
+      0 26px 54px -14px rgba(2, 4, 12, 0.9),
+      0 0 38px rgba(139, 92, 246, 0.16),
+      inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  }
+
+  /* 3D Cinematic Perspective Card */
+  .card-3d-surface {
+    transform-style: preserve-3d;
+    perspective: 1200px;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.3s ease;
+    background: linear-gradient(
+      155deg,
+      rgba(20, 24, 40, 0.86) 0%,
+      rgba(9, 11, 19, 0.95) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    box-shadow:
+      0 24px 48px -12px rgba(0, 0, 0, 0.78),
+      inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+
   .btn-glow {
-    @apply relative inline-flex items-center justify-center font-medium transition-all duration-200;
-    background: linear-gradient(135deg, var(--color-purple-muted) 0%, var(--color-purple) 100%);
-    color: white;
+    @apply relative inline-flex items-center justify-center font-semibold transition-all duration-200;
+    background: linear-gradient(135deg, #6d28d9 0%, #7c3aed 55%, #8b5cf6 100%);
+    color: #ffffff;
     padding: 0.75rem 1.5rem;
     border-radius: var(--radius-md);
-    box-shadow: 0 0 30px rgba(167, 139, 250, 0.4);
+    box-shadow: 0 6px 28px rgba(109, 40, 217, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.24);
   }
 
   .btn-glow:hover {
     transform: translateY(-2px);
-    box-shadow: 0 0 50px rgba(167, 139, 250, 0.5);
+    box-shadow: 0 10px 38px rgba(124, 58, 237, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.3);
   }
 
   .btn-glow:active {
     transform: translateY(0);
-    box-shadow: 0 0 20px rgba(167, 139, 250, 0.3);
   }
 
-  .btn-glow-green {
-    background: linear-gradient(135deg, var(--color-green-muted) 0%, var(--color-green) 100%);
-    box-shadow: 0 0 30px rgba(74, 222, 128, 0.4);
-  }
-
-  .btn-glow-green:hover {
-    box-shadow: 0 0 50px rgba(74, 222, 128, 0.5);
-  }
-
-  /* ===========================================
-     GLASS BUTTON
-     Subtle glass effect button
-     =========================================== */
   .btn-glass {
     @apply relative inline-flex items-center justify-center font-medium transition-all duration-200;
     background: rgba(255, 255, 255, 0.05);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
     color: var(--color-text-primary);
     padding: 0.75rem 1.5rem;
     border-radius: var(--radius-md);
   }
 
   .btn-glass:hover {
-    background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.09);
+    border-color: rgba(167, 139, 250, 0.32);
   }
 
-  .btn-glass:active {
-    background: rgba(255, 255, 255, 0.04);
-  }
-
-  /* ===========================================
-     INPUT FIELD
-     Premium input with glow focus
-     =========================================== */
   .input-premium {
     @apply w-full h-11 px-4 text-sm transition-all duration-200;
-    background: rgba(0, 0, 0, 0.4);
+    background: rgba(8, 10, 18, 0.72);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     color: var(--color-text-primary);
@@ -264,110 +271,40 @@
   .input-premium:focus {
     @apply outline-none;
     border-color: var(--color-purple);
-    box-shadow: 0 0 0 3px var(--color-purple-dim), 0 0 20px rgba(167, 139, 250, 0.15);
+    box-shadow: 0 0 0 3px var(--color-purple-dim), 0 0 22px rgba(139, 92, 246, 0.18);
   }
 
-  .input-premium:disabled {
-    @apply opacity-50 cursor-not-allowed;
-    background: rgba(0, 0, 0, 0.2);
-  }
-
-  /* ===========================================
-     FLOATING CARD
-     Elevated floating card effect
-     =========================================== */
   .floating-card {
     @apply relative;
-    background: linear-gradient(
-      135deg,
-      rgba(24, 24, 27, 0.95) 0%,
-      rgba(31, 31, 35, 0.98) 100%
-    );
+    background: linear-gradient(145deg, rgba(16, 19, 32, 0.94) 0%, rgba(10, 12, 20, 0.98) 100%);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-xl);
-    box-shadow: 
-      0 25px 50px -12px rgba(0, 0, 0, 0.6),
-      inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    box-shadow: var(--shadow-3d);
   }
 
-  .floating-card-elevated {
-    transform: translateY(0);
-    transition: transform 0.3s ease, box-shadow 0.3s ease;
-  }
-
-  .floating-card-elevated:hover {
-    transform: translateY(-4px);
-    box-shadow: 
-      0 30px 60px -15px rgba(0, 0, 0, 0.7),
-      inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  }
-
-  /* ===========================================
-     BADGE
-     Premium badge styles
-     =========================================== */
   .badge-purple {
     @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
     background: var(--color-purple-dim);
-    color: var(--color-purple);
-    border: 1px solid rgba(167, 139, 250, 0.2);
+    color: #c4b5fd;
+    border: 1px solid rgba(139, 92, 246, 0.28);
   }
 
   .badge-green {
     @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
     background: var(--color-green-dim);
-    color: var(--color-green);
-    border: 1px solid rgba(74, 222, 128, 0.2);
+    color: #6ee7b7;
+    border: 1px solid rgba(52, 211, 153, 0.28);
   }
 
-  /* ===========================================
-     TABLE
-     Premium table styles
-     =========================================== */
-  .table-premium {
-    @apply w-full;
-  }
-
-  .table-premium thead {
-    @apply border-b border-[var(--color-border)];
-  }
-
-  .table-premium th {
-    @apply px-4 py-3 text-left text-xs font-medium uppercase tracking-wider;
-    color: var(--color-text-tertiary);
-  }
-
-  .table-premium tbody tr {
-    @apply transition-colors duration-150;
-  }
-
-  .table-premium tbody tr:hover {
-    @apply bg-[rgba(255,255,255,0.02)];
-  }
-
-  .table-premium td {
-    @apply px-4 py-4 text-sm;
-    border-bottom: 1px solid var(--color-border);
-  }
-
-  /* ===========================================
-     SKELETON LOADER
-     Premium skeleton animation
-     =========================================== */
   .skeleton {
     @apply relative overflow-hidden rounded;
-    background: rgba(255, 255, 255, 0.03);
+    background: rgba(255, 255, 255, 0.04);
   }
 
   .skeleton::after {
     content: "";
     @apply absolute inset-0;
-    background: linear-gradient(
-      90deg,
-      transparent 0%,
-      rgba(255, 255, 255, 0.06) 50%,
-      transparent 100%
-    );
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.07) 50%, transparent 100%);
     animation: skeleton-shimmer 1.5s infinite;
   }
 
@@ -376,408 +313,73 @@
     100% { transform: translateX(100%); }
   }
 
-  /* ===========================================
-     GRADIENT TEXT
-     Premium gradient text effect
-     =========================================== */
   .text-gradient {
     @apply bg-clip-text text-transparent;
-    background-image: linear-gradient(135deg, var(--color-purple) 0%, #c4b5fd 100%);
+    background-image: linear-gradient(135deg, #f8fafc 0%, #c4b5fd 55%, #38bdf8 100%);
   }
 
-  .text-gradient-green {
-    @apply bg-clip-text text-transparent;
-    background-image: linear-gradient(135deg, var(--color-green) 0%, #86efac 100%);
-  }
-
-  /* ===========================================
-     MESH GRADIENT BACKGROUND
-     Animated mesh gradient
-     =========================================== */
-  .mesh-gradient {
-    background: 
-      radial-gradient(at 40% 20%, rgba(124, 58, 237, 0.15) 0px, transparent 50%),
-      radial-gradient(at 80% 0%, rgba(74, 222, 128, 0.1) 0px, transparent 50%),
-      radial-gradient(at 0% 50%, rgba(167, 139, 250, 0.12) 0px, transparent 50%),
-      radial-gradient(at 80% 50%, rgba(96, 165, 250, 0.08) 0px, transparent 50%),
-      radial-gradient(at 0% 100%, rgba(74, 222, 128, 0.1) 0px, transparent 50%);
-  }
-
+  .mesh-gradient,
   .bg-gradient-mesh {
-    background: 
-      radial-gradient(at 40% 20%, rgba(124, 58, 237, 0.2) 0px, transparent 50%),
-      radial-gradient(at 80% 0%, rgba(74, 222, 128, 0.15) 0px, transparent 50%),
-      radial-gradient(at 0% 50%, rgba(167, 139, 250, 0.18) 0px, transparent 50%),
-      radial-gradient(at 80% 50%, rgba(96, 165, 250, 0.12) 0px, transparent 50%),
-      radial-gradient(at 0% 100%, rgba(74, 222, 128, 0.15) 0px, transparent 50%);
+    background:
+      radial-gradient(at 30% 18%, rgba(109, 40, 217, 0.26) 0px, transparent 52%),
+      radial-gradient(at 82% 8%, rgba(56, 189, 248, 0.16) 0px, transparent 48%),
+      radial-gradient(at 12% 62%, rgba(139, 92, 246, 0.16) 0px, transparent 52%),
+      radial-gradient(at 86% 78%, rgba(52, 211, 153, 0.12) 0px, transparent 50%);
   }
 
-  /* ===========================================
-     GLOW EFFECT
-     Glowing box shadow effects
-     =========================================== */
-  .glow-purple {
-    box-shadow: 0 0 60px rgba(167, 139, 250, 0.3);
-  }
-
-  .glow-green {
-    box-shadow: 0 0 60px rgba(74, 222, 128, 0.3);
-  }
-
-  .glow-sm {
-    box-shadow: 0 0 30px rgba(167, 139, 250, 0.2);
-  }
-
-  /* ===========================================
-     NOISE TEXTURE
-     Subtle noise overlay
-     =========================================== */
-  .noise-overlay::before {
-    content: "";
-    @apply absolute inset-0 pointer-events-none;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
-    opacity: 0.4;
-    z-index: 1;
-  }
-
-  /* ===========================================
-     BLUR BACKDROP
-     Premium blur backdrop
-     =========================================== */
   .backdrop-blur-premium {
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
   }
 
   .backdrop-blur-glass {
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    background: rgba(24, 24, 27, 0.8);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    background: rgba(11, 13, 21, 0.85);
   }
 }
 
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
 @layer utilities {
-  /* ===========================================
-     ANIMATION UTILITIES
-     =========================================== */
   .animate-fade-in {
-    animation: fadeIn 0.5s ease-out forwards;
+    animation: fadeIn 0.4s ease-out both;
   }
-
   .animate-fade-up {
-    animation: fadeUp 0.5s ease-out forwards;
+    animation: fadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
-
   .animate-scale-in {
-    animation: scaleIn 0.3s ease-out forwards;
+    animation: scaleIn 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
-  @keyframes fadeIn {
-    from { opacity: 0; }
-    to { opacity: 1; }
-  }
-
-  @keyframes fadeUp {
-    from {
-      opacity: 0;
-      transform: translateY(20px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  @keyframes scaleIn {
-    from {
-      opacity: 0;
-      transform: scale(0.95);
-    }
-    to {
-      opacity: 1;
-      transform: scale(1);
-    }
-  }
-
-  /* ===========================================
-     TRANSITION UTILITIES
-     =========================================== */
-  .transition-premium {
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  }
-
-  .transition-spring {
-    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-  }
-
-  /* ===========================================
-     STAGGER ANIMATION
-     =========================================== */
-  .stagger-1 { animation-delay: 0.1s; }
-  .stagger-2 { animation-delay: 0.2s; }
-  .stagger-3 { animation-delay: 0.3s; }
-  .stagger-4 { animation-delay: 0.4s; }
-  .stagger-5 { animation-delay: 0.5s; }
-
-  /* ===========================================
-     SCROLL ANIMATION UTILITIES
-     =========================================== */
-  .scroll-animate {
-    opacity: 0;
-    transform: translateY(30px);
-    transition: opacity 0.6s ease-out, transform 0.6s ease-out;
-  }
-
-  .scroll-animate.is-visible {
-    opacity: 1;
-    transform: translateY(0);
-  }
-
-  .scroll-animate-scale {
-    opacity: 0;
-    transform: scale(0.9);
-    transition: opacity 0.6s ease-out, transform 0.6s ease-out;
-  }
-
-  .scroll-animate-scale.is-visible {
-    opacity: 1;
-    transform: scale(1);
-  }
-
-  .scroll-animate-left {
-    opacity: 0;
-    transform: translateX(-50px);
-    transition: opacity 0.6s ease-out, transform 0.6s ease-out;
-  }
-
-  .scroll-animate-left.is-visible {
-    opacity: 1;
-    transform: translateX(0);
-  }
-
-  .scroll-animate-right {
-    opacity: 0;
-    transform: translateX(50px);
-    transition: opacity 0.6s ease-out, transform 0.6s ease-out;
-  }
-
-  .scroll-animate-right.is-visible {
-    opacity: 1;
-    transform: translateX(0);
-  }
-
-  .scroll-animate-blur {
-    opacity: 0;
-    filter: blur(10px);
-    transition: opacity 0.6s ease-out, filter 0.6s ease-out;
-  }
-
-  .scroll-animate-blur.is-visible {
-    opacity: 1;
-    filter: blur(0);
-  }
-
-  .scroll-animate-zoom {
-    opacity: 0;
-    transform: scale(0.5);
-    transition: opacity 0.5s ease-out, transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-  }
-
-  .scroll-animate-zoom.is-visible {
-    opacity: 1;
-    transform: scale(1);
-  }
-
-  /* Stagger delays */
-  .stagger-delay-1 { transition-delay: 0.1s; }
-  .stagger-delay-2 { transition-delay: 0.2s; }
-  .stagger-delay-3 { transition-delay: 0.3s; }
-  .stagger-delay-4 { transition-delay: 0.4s; }
-  .stagger-delay-5 { transition-delay: 0.5s; }
-  .stagger-delay-6 { transition-delay: 0.6s; }
-  .stagger-delay-7 { transition-delay: 0.7s; }
-  .stagger-delay-8 { transition-delay: 0.8s; }
-
-  /* Scroll progress bar */
   .scroll-progress-bar {
     position: fixed;
     top: 0;
     left: 0;
     height: 3px;
-    background: linear-gradient(90deg, var(--color-purple), var(--color-green));
+    background: linear-gradient(90deg, #7c3aed, #38bdf8, #34d399);
     z-index: 9999;
     transition: width 0.1s ease-out;
   }
-
-  /* Parallax utility */
-  .parallax-layer {
-    will-change: transform;
-    transition: transform 0.1s linear;
-  }
-
-  /* Counter animation */
-  .count-up {
-    display: inline-block;
-  }
-
-  /* Scroll reveal container */
-  .reveal-container {
-    overflow: hidden;
-  }
-
-  .reveal-content {
-    transform: translateY(100%);
-    transition: transform 0.8s cubic-bezier(0.4, 0, 0.2, 1);
-  }
-
-  .reveal-container.is-visible .reveal-content {
-    transform: translateY(0);
-  }
-
-  /* Gradient reveal */
-  .gradient-mask {
-    mask-image: linear-gradient(to bottom, black 50%, transparent 100%);
-    -webkit-mask-image: linear-gradient(to bottom, black 50%, transparent 100%);
-  }
-
-  /* Magnetic hover effect */
-  .magnetic-hover {
-    transition: transform 0.3s ease-out;
-  }
-
-  /* Scroll snap */
-  .snap-x {
-    scroll-snap-type: x mandatory;
-  }
-
-  .snap-y {
-    scroll-snap-type: y mandatory;
-  }
-
-  .snap-start {
-    scroll-snap-align: start;
-  }
-
-  /* Fade in from bottom on scroll */
-  @keyframes scrollFadeIn {
-    from {
-      opacity: 0;
-      transform: translateY(40px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  .animate-scroll-fade {
-    animation: scrollFadeIn 0.7s ease-out forwards;
-  }
-
-  /* Typewriter effect */
-  .typewriter {
-    overflow: hidden;
-    border-right: 2px solid var(--color-purple);
-    white-space: nowrap;
-    animation: typing 2s steps(30) forwards, blink 0.8s step-end infinite;
-  }
-
-  @keyframes typing {
-    from { width: 0; }
-    to { width: 100%; }
-  }
-
-  @keyframes blink {
-    50% { border-color: transparent; }
-  }
-
-  /* Card hover lift */
-  .card-hover-lift {
-    transition: transform 0.3s ease-out, box-shadow 0.3s ease-out;
-  }
-
-  .card-hover-lift:hover {
-    transform: translateY(-8px);
-    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
-  }
-
-  /* Number counter */
-  .counter-animate {
-    transition: all 0.4s ease-out;
-  }
-
-  /* Scroll indicator bounce */
-  @keyframes bounceY {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-10px); }
-  }
-
-  .scroll-bounce {
-    animation: bounceY 2s infinite;
-  }
 }
 
-/* ===========================================
-   GLOBAL DROPDOWN FIXES - Dark Theme
-   =========================================== */
-
-@layer base {
-  /* Fix all select elements */
-  select {
-    background-color: rgba(255, 255, 255, 0.05) !important;
-    color: white !important;
-    border-color: rgba(255, 255, 255, 0.1) !important;
-    appearance: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 0.75rem center;
-    background-size: 1rem;
-    padding-right: 2.5rem !important;
-  }
-
-  select option {
-    background-color: #0a0a0f !important;
-    color: white !important;
-    padding: 0.5rem;
-  }
-
-  select optgroup {
-    background-color: #18181b !important;
-    color: #9ca3af !important;
-    font-weight: 600;
-  }
-
-  /* Fix for select with no styling classes */
-  select:not([class*="bg-"]) {
-    background-color: rgba(255, 255, 255, 0.05) !important;
-  }
-
-  /* Focus state */
-  select:focus {
-    border-color: rgba(139, 92, 246, 0.5) !important;
-    outline: none;
-    box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.2);
-  }
-
-  /* Disabled state */
-  select:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-
-  /* Ensure inputs also have proper dark styling */
-  input[type="date"],
-  input[type="time"],
-  input[type="datetime-local"] {
-    background-color: rgba(255, 255, 255, 0.05) !important;
-    color: white !important;
-    border-color: rgba(255, 255, 255, 0.1) !important;
-  }
-
-  input[type="date"]::-webkit-calendar-picker-indicator,
-  input[type="time"]::-webkit-calendar-picker-indicator,
-  input[type="datetime-local"]::-webkit-calendar-picker-indicator {
-    filter: invert(1);
-    opacity: 0.6;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

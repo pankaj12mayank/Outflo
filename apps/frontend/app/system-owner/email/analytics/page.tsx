@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import api from "@/app/lib/api";
 import { toast } from "@/app/components/toast";
 import { SoPageLayout } from "@/app/system-owner/components/SoPageLayout";
+import { Select } from "@/app/components/ui/select";
 import { 
   BarChart3, Send, Eye, Zap, MousePointer, RefreshCw,
   TrendingUp, TrendingDown, XCircle, AlertTriangle, CheckCircle
@@ -73,17 +74,19 @@ export default function EmailAnalyticsPage() {
       description="Track email performance and delivery metrics"
       actions={
         <div className="flex items-center gap-2">
-          <select
-            value={days}
-            onChange={(e) => setDays(parseInt(e.target.value))}
-            className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-white"
-          >
-            <option value={7}>Last 7 days</option>
-            <option value={14}>Last 14 days</option>
-            <option value={30}>Last 30 days</option>
-            <option value={60}>Last 60 days</option>
-            <option value={90}>Last 90 days</option>
-          </select>
+          <Select
+            value={String(days)}
+            onValueChange={(val) => setDays(parseInt(val, 10))}
+            className="w-40 h-10"
+            aria-label="Date window"
+            options={[
+              { value: "7", label: "Last 7 days" },
+              { value: "14", label: "Last 14 days" },
+              { value: "30", label: "Last 30 days" },
+              { value: "60", label: "Last 60 days" },
+              { value: "90", label: "Last 90 days" },
+            ]}
+          />
           <button 
             onClick={loadData}
             className="p-2 rounded-lg border border-white/10 text-gray-400 hover:text-white"

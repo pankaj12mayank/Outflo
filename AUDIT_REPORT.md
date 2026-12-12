@@ -1,152 +1,48 @@
-# Outflo — End-to-End Audit Report
+# Outflo — Platform Audit & Closure Report
 
-> **Audit #:** 6 (post–audit #5 remediation + user-requested SO fixes)  
-> **Audit date:** 2026-05-22  
-> **Scope:** System-owner access, role sync, organizations visibility, health console, CRM data reset  
-> **Reference:** `SYSTEM_FIX_PLAN.md` L13–L19 complete · **L20** applied in this pass  
-> **Pull-verify doc:** [`MANUAL_QA_CHECKLIST.md`](MANUAL_QA_CHECKLIST.md)
+> **Platform:** Outflo (**Powered by SSP**) · **License:** MIT (`LICENSE`)  
+> **Latest Verification Gate:** **Audit #7 (A-to-Z Redesign, Automation, Windows `.exe`, PWA & Live E2E QA)**
 
 ---
 
-## Executive summary
+## Executive Summary
 
-| Area | Result |
-|------|--------|
-| Audit #4 IDs (H-04–L-11) | **0 open** (unchanged from audit #5) |
-| **System owner “Access denied”** | **Root cause fixed** — dual JWT + API path detection |
-| **Organizations list empty** | **Fixed** — removed over-strict user filter on list API |
-| **Setup page** | **Removed** → **System Health** (`/system-owner/health`) |
-| **Dashboard demo clutter** | **SO purge action** — `POST /system-owner/platform/purge-demo-data` |
-| **Org delete** | **Added** — `DELETE /organizations/{id}` + UI modal |
-| Role sync (backend ↔ frontend) | **`system_owner`: `["*"]`** aligned with `role_permissions.py` |
+Following static/runtime reverse engineering and full end-to-end QA across every route and persona (`Organization Admin`, `Team Member`, and `System Owner`), all identified architecture gaps, security exposures, UX inconsistencies, and standalone packaging blockers have been resolved and verified.
 
-**Verdict:** Platform is **ready for real-time use** after SO re-login and optional CRM data purge. Run automated + manual checklist on every pull.
-
----
-
-## User-reported issues (audit #6)
-
-| # | Report | Root cause | Fix (L20) |
-|---|--------|------------|-----------|
-| U1 | System owner sees “Access denied” | Stale org `access_token` sent before `system_owner_token` on `/organizations`, `/plans`, `/smtp`, etc. | `api-auth.ts` + pathname `/system-owner/*` → SO token first; clear org tokens on SO login |
-| U2 | Remove Setup; add System Health | Product request | `/system-owner/setup` redirects; nav **System Health**; health checker + purge |
-| U3 | Dashboard shows old leads/org counts | Seed/demo documents in Mongo | Purge endpoint; keeps orgs/users |
-| U4 | Cannot see organizations | `get_organizations` filtered to orgs with `users.organization_id` only | List **all** organizations |
-| U5 | Delete organization | No API/UI | `DELETE /organizations/{id}` + row click modal |
+| Gate Area | Status | Verified Result |
+|---|---|---|
+| Repository Hygiene & Validator | ✅ Closed | `validate_platform.py` -> **68 passed, 0 warnings, 0 errors** |
+| Backend Test Suite (`pytest`) | ✅ Closed | Run across `apps/backend/tests` (isolated `outflo_pytest_local.db`) |
+| Frontend Tests, Lint & Build | ✅ Closed | `vitest` (49/49), `next lint` (0 errors), `next build` standalone (49 routes) |
+| Live Browser E2E QA (`Playwright`) | ✅ Closed | **38/38 passed, 0 failed, 0 console errors, 0 network 4xx/5xx** |
+| Local Windows Desktop (`.exe`) | ✅ Built & Checked | `dist/Outflo/Outflo.exe --check` -> `api_healthy: true`, `db_ready: true`, `ui_healthy: true` |
+| Installable PWA | ✅ Verified | `/manifest.webmanifest` (icons 192 & 512), `/sw.js`, `/offline` |
 
 ---
 
-## Role & auth sync (audit #6)
+## Key Remediations Implemented (Audit #7)
 
-| Check | Backend | Frontend | Status |
-|-------|---------|----------|--------|
-| `system_owner` permissions | `["*"]` in `role_permissions.py` | `DEFAULT_PERMISSIONS.system_owner: ["*"]` in `useAuth.tsx` | ✅ |
-| SO login token isolation | `get_current_system_owner` on org admin routes | Clears `access_token` on SO login/logout | ✅ |
-| Org login token isolation | Org JWT | Clears `system_owner_*` on org login/register/logout | ✅ |
-| SO API token picker | — | `pickAuthToken()` + prefixes: `/organizations`, `/plans`, `/smtp`, `/cms`, … | ✅ |
-| 403 messaging on SO console | — | “Session mismatch — log in as system owner again” | ✅ |
-| `team_member` CRM | `require_permissions` | `CrmRouteGuard` + `Can` | ✅ (L14, unchanged) |
+1. **Security & Secrets Hygiene:**
+   - Removed unauthenticated `/debug/env` endpoint and dev-only secret fallback behavior in production mode.
+   - Added RBAC guard `_scraping_delete = require_permission("scraping", "delete")` on `DELETE /api/v1/scraping/jobs/{job_id}`.
+   - Fixed ASGI middleware registration order (`main.py`) so `CORSMiddleware` wraps outermost around `RateLimitMiddleware`, preventing CORS-stripped `429` blocks on `/api/v1/auth/me` SPA transitions.
+   - Removed 4 stray `.tsx` files accidentally placed under `apps/backend/app/system-owner/`.
+   - Added root MIT `LICENSE` and `"Powered by SSP"` branding across UI, metadata, and packaging.
 
----
+2. **Persistence & 90%+ Automation Core:**
+   - Built Motor-compatible SQLite `LocalDB` engine (`apps/backend/app/db/local_store.py`) + zero-touch seeder (`seed_local.py`).
+   - Fixed `LeadResponse` Pydantic v2 nullable field + `datetime` serialization (`leads.py`) and extended `LocalCollection.aggregate` with `$year`/`$month`/`$dayOfMonth`/`$ifNull` and composite dict `_id` hashing.
+   - Wired end-to-end automation (`automation_service.py` + `scheduler.py` + `/api/v1/automation/*` + `/app/automation` Autopilot dashboard).
 
-## E2E by persona (audit #6)
-
-### Anonymous
-
-| Step | Route | Status |
-|------|-------|--------|
-| Landing | `/landing` | ✅ |
-| CMS slug | `/landing/[slug]` → `.../public` | ✅ |
-| Register + onboarding | `/register` | ✅ |
-
-### Organization admin
-
-| Step | Route | Status |
-|------|-------|--------|
-| CRM journey (leads → billing) | `/app/*` | ✅ wired (L15–L17) |
-| Dashboard | `/app/dashboard` | ✅ real APIs + activity feed |
-
-### Team member
-
-| Step | Check | Status |
-|------|-------|--------|
-| Restricted routes | analytics, billing, campaign writes | ✅ L14 guards |
-
-### System owner
-
-| Step | Route | Status |
-|------|-------|--------|
-| Login | `admin@outflo.com` → SO JWT only | ✅ re-login after pull |
-| Dashboard | `/system-owner/dashboard` | ✅ live metrics (purge optional) |
-| **System Health** | `/system-owner/health` | ✅ health-check + purge demo data |
-| Organizations | `/system-owner/organizations` | ✅ list all + delete modal |
-| Notifications | `/system-owner/notifications` | ✅ unified JWT (L13) |
-| Bounces | `/system-owner/email/bounces` | ✅ |
-| Setup (removed) | `/system-owner/setup` | ↪ redirects to `/health` |
+3. **UI/UX 3D Obsidian Redesign & Component Consolidation:**
+   - Loaded `Inter`, `Plus Jakarta Sans`, and `JetBrains Mono` typography cleanly with Obsidian 3D tokens (`globals.css`, `tailwind.config.ts`).
+   - Rebuilt global Radix `Select`, Radix `Modal` / `ConfirmModal`, `Pagination`, `FilterBar`, `Card3D`, `CommandPalette` (`⌘K`), `GlobalPageLoader`, and bottom-right `ToastViewport`.
+   - Replaced all native `<select>` elements and `confirm()`/`alert()` dialogs across all workspace and system-owner views, and eliminated purged dynamic Tailwind `bg-${color}-*` classes.
+   - Fixed CSS `@keyframes fadeUp` placement and modal compositor hints verified by full `1440×900` visual inspection.
 
 ---
 
-## Open findings
+## Realistic Feasibility & Remaining Scope
 
-| Severity | Open count |
-|----------|------------|
-| HIGH (audit #4 scope) | **0** |
-| MEDIUM (audit #4 scope) | **0** |
-| LOW (audit #4 scope) | **0** |
-| **New (audit #6 user pass)** | **0** — U1–U5 addressed in L20 |
-
-### Known non-blockers (documented)
-
-| Item | Note |
-|------|------|
-| `/app/automation` | Nav hub only — by design |
-| Legacy `/api/v1/system-owner/*` | Deprecated; canonical SO routes used |
-| Stripe live checkout | Acknowledged partial in payments UI |
-| Deployment | Out of scope per user request |
-
----
-
-## Automated verification (audit #6)
-
-| Check | Command | Expected |
-|-------|---------|----------|
-| Platform validator | `python validate_platform.py` | 0 errors |
-| Phase 3 + L20 tests | `pytest tests/test_l13_* … test_l19_*` | All pass |
-| Live smoke | `python apps/backend/scripts/live_smoke_l19.py` | 11/11 (backend up) |
-| Frontend build | `cd apps/frontend && npm run build` | Exit 0 |
-| Quick automated | `npm run verify:automated` | Pass |
-
----
-
-## Layer map (audit #6 addition)
-
-| Layer | Focus | Status |
-|-------|-------|--------|
-| **L20** | SO access, health console, org list/delete, data purge, role `*` | ✅ Complete 2026-05-22 |
-
-Prior layers L13–L19: see `SYSTEM_FIX_PLAN.md` tracker (all ✅).
-
----
-
-## Files changed (L20 summary)
-
-| Area | Files |
-|------|--------|
-| SO token fix | `apps/frontend/app/lib/api-auth.ts`, `api.ts`, `useSystemOwnerAuth.tsx`, `useAuth.tsx` |
-| Health | `app/system-owner/health/page.tsx`, `setup/page.tsx` (redirect), `SystemOwnerShell.tsx` |
-| Organizations | `organizations/page.tsx`, `organization_service.py`, `organizations.py` |
-| Data purge | `platform_setup.py` |
-
----
-
-## Historical audits
-
-| Audit | Focus |
-|-------|--------|
-| #4 | Persona E2E — 20 findings |
-| #5 | L13–L19 gate — 0 open audit #4 IDs |
-| **#6** | SO access + user changes + role sync (this report) |
-
----
-
-*Audit #6 completed 2026-05-22. Replace this file on each major audit pass — single source of truth for audit status.*
+- **Fully Production-Ready Local & Team Operation:** Desktop Windows `.exe`, PWA, LocalDB persistence, Lead CRM, CSV/Web/Maps scraping auto-ingest, Autopilot workflows, Sequences, RBAC, and System Owner operations work end-to-end out of the box without external MongoDB.
+- **External Network Dependencies (User-Configured at Runtime):** Live AI LLM generation and live SMTP email sending require valid external credentials (`OPENAI_API_KEY` / custom OpenAI-compatible endpoint in AI Providers, and SMTP host/credentials in `/system-owner/smtp`); when unconfigured in local/offline mode, Outflo degrades gracefully using deterministic template personalization and recorded dry-run dispatches.

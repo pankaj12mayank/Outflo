@@ -22,6 +22,7 @@ import {
 import { useAuth } from "@/app/hooks/useAuth";
 import { cn } from "@/app/lib/utils";
 import { ScrollReveal, ScrollProgress } from "@/app/components/premium/sections";
+import { Card3D } from "@/app/components/global";
 import api from "@/app/lib/api";
 
 interface DashboardStats {
@@ -95,38 +96,29 @@ function StatCard({
   }
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className={cn(
-        "p-6 rounded-2xl border transition-all hover:border-white/10",
-        isNeutral 
-          ? "bg-gradient-to-b from-gray-500/5 to-transparent border-gray-500/10" 
-          : "bg-gradient-to-b from-white/5 to-transparent border-white/5"
-      )}
-    >
+    <Card3D className="p-6">
       <div className="flex items-start justify-between mb-4">
         <div
           className={cn(
             "w-12 h-12 rounded-xl flex items-center justify-center",
             isNeutral
-              ? "bg-gray-500/10 border border-gray-500/20"
+              ? "bg-slate-500/10 border border-slate-500/20"
               : color === "purple"
-              ? "bg-purple-500/10 border border-purple-500/20"
-              : "bg-green-500/10 border border-green-500/20"
+              ? "bg-violet-500/15 border border-violet-500/25"
+              : "bg-emerald-500/15 border border-emerald-500/25"
           )}
         >
           <Icon
             className={cn(
               "w-6 h-6",
-              isNeutral ? "text-gray-400" : color === "purple" ? "text-purple-400" : "text-green-400"
+              isNeutral ? "text-slate-400" : color === "purple" ? "text-violet-300" : "text-emerald-400"
             )}
           />
         </div>
         <div
           className={cn(
-            "flex items-center gap-1 text-sm font-medium",
-            trend === "up" ? "text-green-400" : trend === "down" ? "text-red-400" : "text-gray-400"
+            "flex items-center gap-1 text-xs font-mono font-semibold",
+            trend === "up" ? "text-emerald-400" : trend === "down" ? "text-rose-400" : "text-slate-400"
           )}
         >
           {trend === "up" ? (
@@ -137,9 +129,9 @@ function StatCard({
           {isNeutral ? "0%" : growth > 0 ? `${growth.toFixed(1)}%` : ""}
         </div>
       </div>
-      <div className="text-3xl font-bold mb-1">{value}</div>
-      <div className="text-gray-400 text-sm">{name}</div>
-    </motion.div>
+      <div className="text-3xl font-display font-bold tabular-nums mb-1">{value}</div>
+      <div className="text-slate-400 text-xs font-mono uppercase tracking-wider">{name}</div>
+    </Card3D>
   );
 }
 
@@ -241,10 +233,10 @@ export default function DashboardPage() {
         return d.toLocaleDateString();
       };
       setActivities(
-        feed.map((a: { id?: string; type?: string; description?: string; created_at?: string }) => ({
+        feed.map((a: { id?: string; type?: string; message?: string; description?: string; action?: string; created_at?: string }) => ({
           id: a.id || String(Math.random()),
           type: a.type || "activity",
-          message: a.description || a.type || "Activity",
+          message: a.message || a.description || a.action || a.type || "Activity",
           time: formatActivityTime(a.created_at),
           status: "success",
         }))

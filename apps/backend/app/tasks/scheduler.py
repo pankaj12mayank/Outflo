@@ -1,14 +1,19 @@
-import asyncio
+"""
+Outflo - Background Scheduler & Automation Worker (APScheduler + MongoDB/LocalDB).
+"""
+
+import logging
 from datetime import datetime, timedelta
-from typing import Dict, List
+from bson import ObjectId
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.interval import IntervalTrigger
-from bson import ObjectId
 
-from app.db.mongodb import MongoDB, serialize_doc
+from app.db.mongodb import MongoDB
 from app.services.scraping.runner import requeue_stale_jobs, run_pending_scraping_jobs
 from app.services.task_service import TaskService
+
+logger = logging.getLogger(__name__)
 
 
 class PollingService:
@@ -17,17 +22,17 @@ class PollingService:
         self._running = False
 
     async def start(self):
-        # Recover jobs left "running" by a crashed worker.
         try:
             await requeue_stale_jobs()
         except Exception as e:
-            print(f"Error requeueing stale scraping jobs: {e}")
+            logger.warning(f"Error requeueing stale scraping jobs: {e}")
 
         self.scheduler.add_job(
             self.check_pending_tasks,
             trigger=IntervalTrigger(seconds=5),
             id="check_pending_tasks",
             replace_existing=True,
+            max_instances=1,
         )
         self.scheduler.add_job(
             self.check_scraping_jobs,
@@ -38,25 +43,28 @@ class PollingService:
         )
         self.scheduler.add_job(
             self.check_campaign_schedules,
-            trigger=IntervalTrigger(minutes=1),
+            trigger=IntervalTrigger(seconds=30),
             id="check_campaign_schedules",
             replace_existing=True,
+            max_instances=1,
         )
         self.scheduler.add_job(
             self.check_email_statuses,
             trigger=IntervalTrigger(minutes=2),
             id="check_email_statuses",
             replace_existing=True,
+            max_instances=1,
         )
         self.scheduler.start()
         self._running = True
 
     async def stop(self):
-        self.scheduler.shutdown(wait=False)
+        if self._running:
+            self.scheduler.shutdown(wait=False)
         self._running = False
 
     def get_active_count(self) -> int:
-        return 0
+        return len(self.scheduler.get_jobs()) if self._running else 0
 
     async def check_pending_tasks(self):
         try:
@@ -65,14 +73,14 @@ class PollingService:
             for task in tasks:
                 await self.process_task(task, task_service)
         except Exception as e:
-            print(f"Error checking pending tasks: {e}")
+            logger.warning(f"Error checking pending tasks: {e}")
 
     async def check_scraping_jobs(self):
         """Claim and run pending scraping jobs (single execution path)."""
         try:
             await run_pending_scraping_jobs(limit=1)
         except Exception as e:
-            print(f"Error running scraping jobs: {e}")
+            logger.warning(f"Error running scraping jobs: {e}")
 
     async def process_task(self, task: dict, task_service: TaskService):
         task_id = task.get("id")
@@ -88,82 +96,254 @@ class PollingService:
             elif task_type == "enrich_lead":
                 await self._process_enrich_lead(task)
             elif task_type == "scrape_data":
-                pass
+                await run_pending_scraping_jobs(limit=1)
             await task_service.mark_task_completed(task_id, {"status": "completed"})
         except Exception as e:
             await task_service.mark_task_failed(task_id, str(e))
 
     async def _process_send_email(self, task: dict):
+        from app.services.automation_service import dispatch_email_or_record, personalize_lead_real
+
         payload = task.get("payload") or {}
         campaign_id = payload.get("campaign_id")
         lead_id = payload.get("lead_id")
-        if not campaign_id or not lead_id:
+        org_id = payload.get("organization_id") or task.get("organization_id") or ""
+        if not lead_id:
             return
-        coll = MongoDB.get_collection("campaign_leads")
-        await coll.update_one(
-            {"campaign_id": str(campaign_id), "lead_id": str(lead_id)},
-            {"$set": {"status": "completed", "updated_at": datetime.utcnow()}},
-            upsert=True,
+
+        leads_coll = MongoDB.get_collection("leads")
+        try:
+            lead = await leads_coll.find_one({"_id": ObjectId(str(lead_id))})
+        except Exception:
+            lead = None
+        if not lead or not lead.get("email"):
+            return
+
+        campaign = None
+        if campaign_id:
+            try:
+                campaign = await MongoDB.get_collection("campaigns").find_one({"_id": ObjectId(str(campaign_id))})
+            except Exception:
+                campaign = None
+
+        cl_coll = MongoDB.get_collection("campaign_leads")
+        cl = await cl_coll.find_one({"campaign_id": str(campaign_id), "lead_id": str(lead_id)}) if campaign_id else None
+        personalized = (cl or {}).get("ai_personalized_content")
+        if not isinstance(personalized, dict):
+            personalized = await personalize_lead_real(lead, campaign, org_id or lead.get("organization_id"))
+
+        subject = payload.get("subject") or personalized.get("subject") or f"Quick question for {lead.get('company') or 'you'}"
+        body = payload.get("body") or personalized.get("body") or personalized.get("opener") or "Hello!"
+
+        result = await dispatch_email_or_record(
+            org_id=org_id or str(lead.get("organization_id") or ""),
+            to_email=lead["email"],
+            subject=subject,
+            body=body,
+            campaign_id=str(campaign_id) if campaign_id else None,
+            lead_id=str(lead_id),
+            sequence_id=payload.get("sequence_id"),
+            step_index=int(payload.get("step_index") or 0),
         )
 
+        if campaign_id:
+            await cl_coll.update_one(
+                {"campaign_id": str(campaign_id), "lead_id": str(lead_id)},
+                {"$set": {
+                    "status": "completed" if result["status"] == "sent" else result["status"],
+                    "last_dispatched_at": datetime.utcnow(),
+                    "updated_at": datetime.utcnow(),
+                }},
+                upsert=True,
+            )
+
     async def _process_personalize_content(self, task: dict):
+        from app.services.automation_service import personalize_lead_real
+
         payload = task.get("payload") or {}
         campaign_lead_id = payload.get("campaign_lead_id")
-        if not campaign_lead_id:
+        campaign_id = payload.get("campaign_id")
+        lead_id = payload.get("lead_id")
+        org_id = payload.get("organization_id") or task.get("organization_id")
+
+        cl_coll = MongoDB.get_collection("campaign_leads")
+        leads_coll = MongoDB.get_collection("leads")
+
+        if campaign_lead_id and not lead_id:
+            try:
+                cl_doc = await cl_coll.find_one({"_id": ObjectId(str(campaign_lead_id))})
+                if cl_doc:
+                    lead_id = cl_doc.get("lead_id")
+                    campaign_id = campaign_id or cl_doc.get("campaign_id")
+            except Exception:
+                pass
+
+        if not lead_id:
             return
-        coll = MongoDB.get_collection("campaign_leads")
+
         try:
-            oid = ObjectId(campaign_lead_id)
+            lead = await leads_coll.find_one({"_id": ObjectId(str(lead_id))})
         except Exception:
+            lead = None
+        if not lead:
             return
-        await coll.update_one(
-            {"_id": oid},
-            {"$set": {"ai_personalized_content": "Personalized content generated.", "updated_at": datetime.utcnow()}},
+
+        campaign = None
+        if campaign_id:
+            try:
+                campaign = await MongoDB.get_collection("campaigns").find_one({"_id": ObjectId(str(campaign_id))})
+            except Exception:
+                campaign = None
+
+        content = await personalize_lead_real(lead, campaign, org_id or lead.get("organization_id"))
+        await leads_coll.update_one(
+            {"_id": lead["_id"]},
+            {"$set": {"ai_personalized_content": content, "updated_at": datetime.utcnow()}},
+        )
+
+        filter_q = {"_id": ObjectId(campaign_lead_id)} if campaign_lead_id else {
+            "campaign_id": str(campaign_id or ""),
+            "lead_id": str(lead_id),
+        }
+        await cl_coll.update_one(
+            filter_q,
+            {"$set": {"ai_personalized_content": content, "updated_at": datetime.utcnow()}},
+            upsert=bool(campaign_id),
         )
 
     async def _process_enrich_lead(self, task: dict):
+        from app.services.automation_service import enrich_lead_real
+
         payload = task.get("payload") or {}
         lead_id = payload.get("lead_id")
+        org_id = payload.get("organization_id") or task.get("organization_id")
         if not lead_id:
             return
-        coll = MongoDB.get_collection("leads")
-        try:
-            oid = ObjectId(lead_id)
-        except Exception:
-            return
-        await coll.update_one(
-            {"_id": oid},
-            {"$set": {"enriched_data": {"enriched": True, "timestamp": datetime.utcnow().isoformat()}, "updated_at": datetime.utcnow()}},
-        )
+        await enrich_lead_real(str(lead_id), org_id)
 
     async def check_campaign_schedules(self):
         try:
             now = datetime.utcnow()
+            # 1. Process Mongo-persisted due sequence enrollments
+            enroll_coll = MongoDB.get_collection("sequence_enrollments")
+            due_cursor = enroll_coll.find({"status": "active", "next_send_at": {"$lte": now}}).limit(20)
+            due_enrollments = await due_cursor.to_list(length=20)
+            for enr in due_enrollments:
+                await self._advance_sequence_enrollment(enr)
+
+            # 2. Process scheduled campaigns
             coll = MongoDB.get_collection("campaigns")
             cursor = coll.find({"status": "active", "next_run_at": {"$lte": now}})
             campaigns = await cursor.to_list(length=50)
             for campaign in campaigns:
                 await self.process_campaign(campaign)
         except Exception as e:
-            print(f"Error checking campaign schedules: {e}")
+            logger.warning(f"Error checking campaign schedules: {e}")
+
+    async def _advance_sequence_enrollment(self, enrollment: dict):
+        from app.services.automation_service import dispatch_email_or_record, personalize_lead_real
+
+        enroll_coll = MongoDB.get_collection("sequence_enrollments")
+        seq_id = enrollment.get("sequence_id")
+        lead_id = enrollment.get("lead_id")
+        org_id = enrollment.get("organization_id") or ""
+        step_idx = int(enrollment.get("current_step") or 0)
+
+        try:
+            seq = await MongoDB.get_collection("campaign_sequences").find_one({"_id": ObjectId(str(seq_id))})
+        except Exception:
+            seq = None
+
+        steps = (seq or {}).get("steps") or []
+        if step_idx >= len(steps):
+            await enroll_coll.update_one(
+                {"_id": enrollment["_id"]},
+                {"$set": {"status": "completed", "completed_at": datetime.utcnow(), "updated_at": datetime.utcnow()}},
+            )
+            return
+
+        step = steps[step_idx]
+        step_type = step.get("type", "email")
+        now = datetime.utcnow()
+
+        if step_type == "delay":
+            days = int((step.get("config") or {}).get("days") or step.get("delay_days") or 1)
+            await enroll_coll.update_one(
+                {"_id": enrollment["_id"]},
+                {"$set": {"current_step": step_idx + 1, "next_send_at": now + timedelta(days=days), "updated_at": now}},
+            )
+            return
+
+        if step_type == "email":
+            try:
+                lead = await MongoDB.get_collection("leads").find_one({"_id": ObjectId(str(lead_id))})
+            except Exception:
+                lead = None
+            if lead and lead.get("email"):
+                copy_data = lead.get("ai_personalized_content") or await personalize_lead_real(lead, None, org_id)
+                subj = (step.get("config") or {}).get("subject") or step.get("subject") or copy_data["subject"]
+                subj = subj.replace("{{company}}", lead.get("company") or "your team").replace("{{first_name}}", lead.get("first_name") or "there")
+                await dispatch_email_or_record(
+                    org_id=org_id,
+                    to_email=lead["email"],
+                    subject=subj,
+                    body=copy_data["body"],
+                    campaign_id=enrollment.get("campaign_id"),
+                    lead_id=str(lead_id),
+                    sequence_id=str(seq_id),
+                    step_index=step_idx,
+                )
+            next_idx = step_idx + 1
+            done = next_idx >= len(steps)
+            await enroll_coll.update_one(
+                {"_id": enrollment["_id"]},
+                {"$set": {
+                    "current_step": next_idx,
+                    "status": "completed" if done else "active",
+                    "completed_at": now if done else None,
+                    "next_send_at": now + timedelta(hours=1),
+                    "updated_at": now,
+                }},
+            )
+            return
+
+        await enroll_coll.update_one(
+            {"_id": enrollment["_id"]},
+            {"$set": {"current_step": step_idx + 1, "next_send_at": now, "updated_at": now}},
+        )
 
     async def process_campaign(self, campaign: dict):
         coll = MongoDB.get_collection("campaigns")
         campaign_id = campaign.get("_id")
-        seq_coll = MongoDB.get_collection("sequences")
-        sequences = await seq_coll.find({"campaign_id": str(campaign_id)}).sort("step_number", 1).to_list(length=10)
-        next_run = datetime.utcnow()
+        seq_coll = MongoDB.get_collection("campaign_sequences")
+        sequences = await seq_coll.find({"campaign_id": str(campaign_id)}).to_list(length=10)
+        next_run = datetime.utcnow() + timedelta(minutes=15)
         if sequences:
-            seq = sequences[0]
-            delay_total = (seq.get("delay_days") or 0) * 86400 + (seq.get("delay_hours") or 0) * 3600
-            next_run = datetime.utcnow() + timedelta(seconds=delay_total)
+            steps = sequences[0].get("steps") or []
+            if steps:
+                delay_days = int(steps[0].get("delay_days") or 0)
+                if delay_days > 0:
+                    next_run = datetime.utcnow() + timedelta(days=delay_days)
         await coll.update_one(
             {"_id": campaign_id},
             {"$set": {"last_run_at": datetime.utcnow(), "next_run_at": next_run, "updated_at": datetime.utcnow()}},
         )
 
     async def check_email_statuses(self):
-        pass
+        """Auto-pause active sequence enrollments for leads that bounced or replied."""
+        try:
+            bounces = await MongoDB.get_collection("bounced_emails").find({}).to_list(length=200)
+            bounced_emails = {b.get("email") for b in bounces if b.get("email")}
+            if bounced_emails:
+                leads = await MongoDB.get_collection("leads").find({"email": {"$in": list(bounced_emails)}}).to_list(length=200)
+                lead_ids = [str(l["_id"]) for l in leads]
+                if lead_ids:
+                    await MongoDB.get_collection("sequence_enrollments").update_many(
+                        {"lead_id": {"$in": lead_ids}, "status": "active"},
+                        {"$set": {"status": "paused_bounce", "updated_at": datetime.utcnow()}},
+                    )
+        except Exception as e:
+            logger.warning(f"Error checking email statuses: {e}")
 
 
 polling_service = PollingService()

@@ -22,6 +22,7 @@ import { cn } from "@/app/lib/utils";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Badge } from "@/app/components/ui/badge";
+import { Select } from "@/app/components/ui/select";
 import { useAuth } from "@/app/hooks/useAuth";
 import { toast } from "@/app/components/toast";
 import { Can } from "@/app/components/Can";
@@ -454,17 +455,14 @@ export default function TeamPage() {
               </div>
               <div>
                 <label className="block text-sm font-medium mb-2">Role</label>
-                <div className="relative">
-                  <select
-                    value={inviteRole}
-                    onChange={(e) => setInviteRole(e.target.value)}
-                    className="w-full appearance-none px-4 py-3 rounded-xl border border-white/10 bg-white/5 text-white"
-                  >
-                    <option value="team_member">Member - Can manage leads and campaigns</option>
-                    <option value="organization_admin">Admin - Full access except billing</option>
-                  </select>
-                  <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
-                </div>
+                <Select
+                  value={inviteRole}
+                  onValueChange={setInviteRole}
+                  options={[
+                    { value: "team_member", label: "Member - Can manage leads and campaigns" },
+                    { value: "organization_admin", label: "Admin - Full access except billing" },
+                  ]}
+                />
               </div>
             </div>
             <div className="flex justify-end gap-3 mt-6">

@@ -2,6 +2,7 @@
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  output: "standalone",
 
   experimental: {
     // Compile only the icon/chart modules each page actually imports. This

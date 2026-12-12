@@ -72,16 +72,25 @@ const statusColors = {
   failed: "bg-red-500/10 text-red-400 border-red-500/20",
 };
 
+const STAT_STYLES: Record<string, { bg: string; text: string }> = {
+  purple: { bg: "bg-violet-500/15 border border-violet-500/25", text: "text-violet-400" },
+  green: { bg: "bg-emerald-500/15 border border-emerald-500/25", text: "text-emerald-400" },
+  blue: { bg: "bg-blue-500/15 border border-blue-500/25", text: "text-blue-400" },
+  yellow: { bg: "bg-amber-500/15 border border-amber-500/25", text: "text-amber-400" },
+  red: { bg: "bg-rose-500/15 border border-rose-500/25", text: "text-rose-400" },
+};
+
 function StatCard({ label, value, icon: Icon, color }: any) {
+  const st = STAT_STYLES[color] || STAT_STYLES.purple;
   return (
-    <div className="p-4 rounded-xl bg-white/5 border border-white/10">
+    <div className="p-4 rounded-2xl card-3d-surface bg-white/[0.03] border border-white/10">
       <div className="flex items-center gap-3">
-        <div className={cn("w-10 h-10 rounded-lg flex items-center justify-center", `bg-${color}-500/10`)}>
-          <Icon className={cn("w-5 h-5", `text-${color}-400`)} />
+        <div className={cn("w-10 h-10 rounded-lg flex items-center justify-center", st.bg)}>
+          <Icon className={cn("w-5 h-5", st.text)} />
         </div>
         <div>
-          <div className="text-2xl font-bold">{value}</div>
-          <div className="text-sm text-gray-400">{label}</div>
+          <div className="text-2xl font-bold font-display">{value}</div>
+          <div className="text-sm text-slate-400">{label}</div>
         </div>
       </div>
     </div>

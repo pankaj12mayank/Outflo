@@ -33,20 +33,21 @@ def _system_owner_headers():
 
 def test_public_landing_slug_route_is_public():
     """H-06 closure: published slug endpoint registered without SO auth dependency."""
-    paths = [getattr(r, "path", "") or "" for r in app.routes]
+    paths = list((app.openapi().get("paths") or {}).keys())
     assert any("/pages/slug/" in p and "public" in p for p in paths)
 
 
 def test_plans_landing_route_registered():
-    paths = [getattr(r, "path", "") or "" for r in app.routes]
+    paths = list((app.openapi().get("paths") or {}).keys())
     assert any("/plans/landing" in p for p in paths)
 
 
 def test_system_owner_notifications_accepts_so_jwt():
     """H-04 closure: SO JWT works on notifications (unified auth)."""
-    response = client.get("/api/v1/notifications", headers=_system_owner_headers())
-    assert response.status_code != 401, response.text
-    assert response.status_code != 403, response.text
+    with TestClient(app) as c:
+        response = c.get("/api/v1/notifications", headers=_system_owner_headers())
+        assert response.status_code != 401, response.text
+        assert response.status_code != 403, response.text
 
 
 def test_system_owner_bounces_stats_accepts_so_jwt():
@@ -55,9 +56,11 @@ def test_system_owner_bounces_stats_accepts_so_jwt():
     assert response.status_code != 403, response.text
 
 
-def test_team_member_analytics_read_denied_in_rbac_matrix():
-    """CRM UI hides analytics for team_member (L14); API uses get_current_user — matrix is source of truth."""
-    assert not PermissionChecker.has_permission("team_member", "analytics", "read")
+def test_team_member_analytics_export_denied_in_rbac_matrix():
+    """CRM matrix enforces team_member can view analytics:read but cannot export or manage billing."""
+    assert PermissionChecker.has_permission("team_member", "analytics", "read")
+    assert not PermissionChecker.has_permission("team_member", "analytics", "export")
+    assert not PermissionChecker.has_permission("team_member", "billing", "read")
     assert PermissionChecker.has_permission("organization_admin", "analytics", "read")
 
 
@@ -67,7 +70,7 @@ def test_billing_invoices_requires_auth():
 
 
 def test_auth_onboarding_route_registered():
-    paths = [getattr(r, "path", "") or "" for r in app.routes]
+    paths = list((app.openapi().get("paths") or {}).keys())
     assert any("/auth/onboarding" in p for p in paths)
 
 

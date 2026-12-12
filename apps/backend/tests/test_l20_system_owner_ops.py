@@ -5,7 +5,7 @@ from app.services.notification_service import NotificationService
 
 
 def _paths():
-    return [getattr(r, "path", "") or "" for r in app.routes]
+    return list((app.openapi().get("paths") or {}).keys())
 
 
 def test_delete_organization_route_registered():

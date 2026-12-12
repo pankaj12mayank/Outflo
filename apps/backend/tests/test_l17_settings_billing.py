@@ -10,7 +10,7 @@ client = TestClient(app)
 
 
 def _paths():
-    return [getattr(r, "path", "") or "" for r in app.routes]
+    return list((app.openapi().get("paths") or {}).keys())
 
 
 def test_settings_me_route_registered():

@@ -1,8 +1,12 @@
 import axios from "axios";
 import { toast } from "@/app/components/toast/toast-store";
-import { isSystemOwnerApiRequest, pickAuthToken } from "@/app/lib/api-auth";
+import { isPublicApiRequest, isSystemOwnerApiRequest, pickAuthToken } from "@/app/lib/api-auth";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL ||
+  (typeof window !== "undefined"
+    ? `${window.location.protocol}//${window.location.hostname}:8000`
+    : "http://127.0.0.1:8000");
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -33,10 +37,11 @@ api.interceptors.response.use(
 
     if (!error.response) {
       const requestUrl = `${error.config?.url || ""}`;
+      const skipToast = Boolean((error.config as any)?.skipGlobalErrorToast) || isPublicApiRequest(requestUrl);
       if (isSystemOwnerApiRequest(requestUrl)) {
         localStorage.removeItem("system_owner_token");
         localStorage.removeItem("system_owner_refresh_token");
-        if (typeof window !== "undefined" && !window.location.pathname.includes("/login")) {
+        if (!skipToast && typeof window !== "undefined" && !window.location.pathname.includes("/login")) {
           toast.error("Connection error", "Cannot connect to server. Please check your network.");
         }
       }
@@ -420,8 +425,29 @@ export const scrapingAPI = {
     api.get(`/api/v1/scraping/jobs/${jobId}/results`, { params }),
   bulkEnrich: (data: { lead_ids: number[]; enrich_websites?: boolean }) =>
     api.post("/api/v1/scraping/bulk/enrich", data),
+  deleteJob: (jobId: string) =>
+    api.delete(`/api/v1/scraping/jobs/${jobId}`),
   getStats: () =>
     api.get("/api/v1/scraping/stats"),
+};
+
+export const automationAPI = {
+  getOverview: () => api.get("/api/v1/automation/overview"),
+  listRuns: (limit = 25) => api.get("/api/v1/automation/runs", { params: { limit } }),
+  launchAutopilot: (data: {
+    name?: string;
+    goal?: string;
+    source_type?: string;
+    url?: string;
+    query?: string;
+    location?: string;
+    limit?: number;
+    lead_ids?: string[];
+    auto_enrich?: boolean;
+    auto_personalize?: boolean;
+    auto_launch?: boolean;
+  }) => api.post("/api/v1/automation/autopilot", data),
+  toggleRun: (runId: string) => api.post(`/api/v1/automation/runs/${runId}/toggle`),
 };
 
 export { api };

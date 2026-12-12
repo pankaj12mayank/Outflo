@@ -1,6 +1,8 @@
 {
   "name": "outflo",
   "version": "1.0.0",
+  "description": "Outflo — AI Outreach Automation Platform (Powered by SSP)",
+  "license": "MIT",
   "private": true,
   "scripts": {
     "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",

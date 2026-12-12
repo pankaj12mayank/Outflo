@@ -7,7 +7,7 @@ from app.services.auth_service import PermissionChecker
 
 
 def _paths():
-    return [getattr(r, "path", "") or "" for r in app.routes]
+    return list((app.openapi().get("paths") or {}).keys())
 
 
 def test_team_members_route_registered():

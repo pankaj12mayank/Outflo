@@ -1,50 +1,56 @@
 "use client";
 
+import { useIsFetching, useIsMutating } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-function Spinner() {
+function OrbitalSpinner() {
   return (
-    <span className="relative flex h-12 w-12 items-center justify-center">
-      <span className="absolute inset-0 rounded-full border-2 border-purple-500/20" />
-      <span className="absolute inset-0 animate-spin rounded-full border-2 border-transparent border-t-purple-500" />
-      <span className="h-2 w-2 rounded-full bg-purple-400/80" />
+    <span className="relative flex h-14 w-14 items-center justify-center" aria-hidden="true">
+      <span className="absolute inset-0 rounded-full border-2 border-violet-500/20" />
+      <span className="absolute inset-0 animate-spin rounded-full border-2 border-transparent border-t-violet-500 border-r-cyan-400" />
+      <span
+        className="absolute inset-2 animate-spin rounded-full border border-transparent border-b-emerald-400"
+        style={{ animationDirection: "reverse", animationDuration: "1.4s" }}
+      />
+      <span className="h-2.5 w-2.5 rounded-full bg-violet-400 shadow-[0_0_16px_rgba(139,92,246,0.9)]" />
     </span>
   );
 }
 
-/** Full-page loader used by the root route segment. */
-export function GlobalLoading({ label = "Loading..." }: { label?: string }) {
+/** Full-page 3D obsidian loader used by root route segments. */
+export function GlobalLoading({ label = "Initializing Outflo..." }: { label?: string }) {
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0a0a0f]">
+    <div className="fixed inset-0 z-[180] flex items-center justify-center bg-[#05060b]/95 backdrop-blur-xl">
       <div className="flex flex-col items-center gap-4">
-        <Spinner />
-        <p className="text-sm text-gray-400">{label}</p>
+        <OrbitalSpinner />
+        <p className="text-sm font-medium text-slate-300 tracking-wide">{label}</p>
       </div>
     </div>
   );
 }
 
 /** In-layout loader used while an app or system-owner route is loading. */
-export function SectionLoading({ label = "Loading..." }: { label?: string }) {
+export function SectionLoading({ label = "Loading workspace..." }: { label?: string }) {
   return (
     <div className="flex min-h-[60vh] w-full items-center justify-center">
-      <div className="flex flex-col items-center gap-4">
-        <Spinner />
-        <p className="text-sm text-gray-400">{label}</p>
+      <div className="flex flex-col items-center gap-4 rounded-2xl border border-white/10 bg-[#0b0d15]/80 px-8 py-6 backdrop-blur-xl shadow-2xl">
+        <OrbitalSpinner />
+        <p className="text-sm text-slate-400">{label}</p>
       </div>
     </div>
   );
 }
 
 /**
- * Immediate feedback for client-side navigation. App Router does not expose
- * router events, so we listen for internal link clicks and keep a slim top
- * progress bar visible until the pathname changes.
+ * Global top progress & active background network sync bar.
+ * Combines route transitions + React Query active fetching/mutating state.
  */
 export function GlobalRouteProgress() {
   const pathname = usePathname();
-  const [active, setActive] = useState(false);
+  const isFetching = useIsFetching();
+  const isMutating = useIsMutating();
+  const [navigating, setNavigating] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearTimer = () => {
@@ -55,7 +61,7 @@ export function GlobalRouteProgress() {
   };
 
   useEffect(() => {
-    setActive(false);
+    setNavigating(false);
     clearTimer();
     return clearTimer;
   }, [pathname]);
@@ -72,10 +78,8 @@ export function GlobalRouteProgress() {
       ) {
         return;
       }
-
       const anchor = (event.target as HTMLElement | null)?.closest("a");
       if (!anchor) return;
-
       const href = anchor.getAttribute("href");
       if (
         !href ||
@@ -88,14 +92,12 @@ export function GlobalRouteProgress() {
       ) {
         return;
       }
-
       const target = new URL(anchor.href, window.location.href);
       if (target.pathname === pathname) return;
 
-      setActive(true);
+      setNavigating(true);
       clearTimer();
-      // Safety net: never leave the bar stuck if navigation is blocked.
-      timeoutRef.current = setTimeout(() => setActive(false), 15000);
+      timeoutRef.current = setTimeout(() => setNavigating(false), 12000);
     };
 
     document.addEventListener("click", handleClick, true);
@@ -105,13 +107,14 @@ export function GlobalRouteProgress() {
     };
   }, [pathname]);
 
-  if (!active) return null;
+  const busy = navigating || isFetching > 0 || isMutating > 0;
+  if (!busy) return null;
 
   return (
     <div
-      className="pointer-events-none fixed inset-x-0 top-0 z-[150] h-0.5 overflow-hidden bg-purple-500/15"
+      className="pointer-events-none fixed inset-x-0 top-0 z-[210] h-[3px] overflow-hidden bg-violet-500/15"
       role="progressbar"
-      aria-label="Loading page"
+      aria-label="Loading"
     >
       <span className="route-progress-bar" />
     </div>

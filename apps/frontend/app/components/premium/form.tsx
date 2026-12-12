@@ -4,6 +4,7 @@ import { forwardRef, useId } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/app/lib/utils";
 import { AlertCircle, CheckCircle } from "lucide-react";
+import { Select } from "@/app/components/ui/select";
 
 interface FormFieldProps {
   children: React.ReactNode;
@@ -148,49 +149,34 @@ const FormTextarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
 );
 FormTextarea.displayName = "FormTextarea";
 
-interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
+interface SelectProps {
   error?: string;
   options: { value: string; label: string }[];
   placeholder?: string;
+  value?: string;
+  defaultValue?: string;
+  disabled?: boolean;
+  className?: string;
+  onChange?: (e: { target: { value: string } }) => void;
+  onValueChange?: (value: string) => void;
 }
 
-const FormSelect = forwardRef<HTMLSelectElement, SelectProps>(
-  ({ className, error, options, placeholder, ...props }, ref) => {
+const FormSelect = forwardRef<HTMLButtonElement, SelectProps>(
+  ({ className, error, options, placeholder, value, defaultValue, disabled, onChange, onValueChange }, ref) => {
     const id = useId();
-    
     return (
-      <div className="relative">
-        <select
-          ref={ref}
-          id={id}
-          className={cn(
-            "w-full h-11 px-4 bg-[var(--color-bg-tertiary)] border border-[var(--color-border)] rounded-xl",
-            "text-[var(--color-text-primary)]",
-            "transition-all duration-200 appearance-none cursor-pointer",
-            "focus:outline-none focus:border-[var(--color-purple)] focus:ring-2 focus:ring-[var(--color-purple-dim)]",
-            "disabled:opacity-50 disabled:cursor-not-allowed",
-            error && "border-red-500/50 focus:border-red-500 focus:ring-red-500/20",
-            className
-          )}
-          {...props}
-        >
-          {placeholder && (
-            <option value="" disabled className="text-[var(--color-text-muted)]">
-              {placeholder}
-            </option>
-          )}
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
-          <svg className="w-4 h-4 text-[var(--color-text-tertiary)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-          </svg>
-        </div>
-      </div>
+      <Select
+        ref={ref}
+        id={id}
+        options={options}
+        placeholder={placeholder}
+        value={value}
+        defaultValue={defaultValue}
+        disabled={disabled}
+        onChange={onChange}
+        onValueChange={onValueChange}
+        className={cn(error && "border-red-500/50 focus:border-red-500 focus:ring-red-500/20", className)}
+      />
     );
   }
 );

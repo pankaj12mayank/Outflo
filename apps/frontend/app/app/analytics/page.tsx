@@ -54,20 +54,31 @@ import {
   buildAiUsage,
 } from "@/app/lib/analytics-charts";
 
+const ANALYTICS_COLOR_STYLES: Record<string, { bg: string; text: string }> = {
+  purple: { bg: "bg-violet-500/15 border border-violet-500/25", text: "text-violet-400" },
+  blue: { bg: "bg-blue-500/15 border border-blue-500/25", text: "text-blue-400" },
+  green: { bg: "bg-emerald-500/15 border border-emerald-500/25", text: "text-emerald-400" },
+  yellow: { bg: "bg-amber-500/15 border border-amber-500/25", text: "text-amber-400" },
+  cyan: { bg: "bg-cyan-500/15 border border-cyan-500/25", text: "text-cyan-400" },
+  red: { bg: "bg-rose-500/15 border border-rose-500/25", text: "text-rose-400" },
+  gray: { bg: "bg-slate-500/15 border border-slate-500/25", text: "text-slate-400" },
+};
+
 function StatCard({ label, value, change, changeType, icon: Icon, color, subValue }: any) {
   const isPositive = changeType === "up" || changeType === "positive";
   const changeColor = isPositive ? "text-green-400" : "text-red-400";
   const ChangeIcon = changeType === "up" || changeType === "positive" ? ArrowUpRight : ArrowDownRight;
+  const st = ANALYTICS_COLOR_STYLES[color] || ANALYTICS_COLOR_STYLES.purple;
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className="p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent"
+      className="p-6 rounded-2xl card-3d-surface border border-white/10 bg-white/[0.03]"
     >
       <div className="flex items-start justify-between mb-4">
-        <div className={cn("w-12 h-12 rounded-xl flex items-center justify-center", `bg-${color}-500/10`)}>
-          <Icon className={cn("w-6 h-6", `text-${color}-400`)} />
+        <div className={cn("w-12 h-12 rounded-xl flex items-center justify-center", st.bg)}>
+          <Icon className={cn("w-6 h-6", st.text)} />
         </div>
         {change !== undefined && (
           <div className={cn("flex items-center gap-1 text-sm font-medium", changeColor)}>
@@ -264,11 +275,12 @@ function ActivityItem({ activity }: { activity: any }) {
     ai_generated: "cyan",
   };
   const color = colors[activity.type] || "gray";
+  const st = ANALYTICS_COLOR_STYLES[color] || ANALYTICS_COLOR_STYLES.gray;
 
   return (
     <div className="flex items-start gap-3 p-3 rounded-lg hover:bg-white/5 transition-colors">
-      <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0", `bg-${color}-500/10`)}>
-        <Icon className={cn("w-4 h-4", `text-${color}-400`)} />
+      <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0", st.bg)}>
+        <Icon className={cn("w-4 h-4", st.text)} />
       </div>
       <div className="flex-1 min-w-0">
         <div className="text-sm font-medium">{activity.title}</div>

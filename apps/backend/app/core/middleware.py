@@ -81,11 +81,30 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         client_ip = request.client.host if request.client else "unknown"
         path = request.url.path
 
-        exempt_paths = ["/api/v1/health", "/api/v1/auth/health", "/docs", "/openapi.json", "/redoc"]
+        exempt_paths = [
+            "/health",
+            "/api/v1/health",
+            "/api/v1/ready",
+            "/api/v1/auth/health",
+            "/api/v1/auth/me",
+            "/api/v1/auth/refresh",
+            "/api/v1/system-owner-auth/me",
+            "/api/v1/system-owner-auth/refresh",
+            "/docs",
+            "/openapi.json",
+            "/redoc",
+        ]
         if any(path.startswith(p) for p in exempt_paths):
             return await call_next(request)
 
-        if path.startswith("/api/v1/auth/"):
+        strict_auth_paths = (
+            "/api/v1/auth/login",
+            "/api/v1/auth/register",
+            "/api/v1/auth/forgot-password",
+            "/api/v1/auth/reset-password",
+            "/api/v1/system-owner-auth/login",
+        )
+        if path in strict_auth_paths:
             key = f"auth:{client_ip}"
         elif path.startswith("/api/v1/"):
             user_id = getattr(request.state, "user_id", client_ip)
@@ -103,7 +122,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             t for t in RateLimitMiddleware._request_counts[key] if t > now - window
         ]
 
-        limits = {"auth:": 20, "api:": 200, "public:": 100}
+        limits = {"auth:": 40, "api:": 600, "public:": 200}
         limit = next((v for k, v in limits.items() if key.startswith(k)), 100)
 
         if len(RateLimitMiddleware._request_counts[key]) >= limit:

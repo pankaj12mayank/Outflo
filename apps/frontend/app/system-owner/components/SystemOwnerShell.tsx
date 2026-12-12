@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/app/lib/utils";
 import { useSystemOwnerAuth } from "@/app/hooks/useSystemOwnerAuth";
+import { ConfirmModal } from "@/app/components/premium/modal";
 
 type NavItem = {
   href?: string;
@@ -57,22 +58,13 @@ const NAV: NavItem[] = [
   { href: "/system-owner/organizations", label: "Organizations", icon: Building2 },
 ];
 
-function NavLinks({
-  pathname,
-  onNavigate,
-}: {
-  pathname: string;
-  onNavigate?: () => void;
-}) {
-  const [emailOpen, setEmailOpen] = useState(
-    () => pathname?.startsWith("/system-owner/email") ?? false
-  );
+function NavLinks({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
+  const [emailOpen, setEmailOpen] = useState(() => pathname?.startsWith("/system-owner/email") ?? false);
 
   return (
     <>
       {NAV.map((item) => {
         const Icon = item.icon;
-
         if (item.children) {
           const groupActive = pathname?.startsWith("/system-owner/email");
           return (
@@ -81,19 +73,17 @@ function NavLinks({
                 type="button"
                 onClick={() => setEmailOpen((o) => !o)}
                 className={cn(
-                  "w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors",
+                  "w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors",
                   groupActive
-                    ? "bg-purple-500/15 text-purple-300 border border-purple-500/30"
-                    : "text-gray-400 hover:text-white hover:bg-white/5 border border-transparent"
+                    ? "bg-violet-600/20 text-violet-200 border border-violet-500/35"
+                    : "text-slate-400 hover:text-white hover:bg-white/[0.045] border border-transparent"
                 )}
               >
                 <span className="flex items-center gap-3">
                   <Icon className="w-4 h-4 shrink-0" />
                   {item.label}
                 </span>
-                <ChevronDown
-                  className={cn("w-4 h-4 shrink-0 transition-transform", emailOpen && "rotate-180")}
-                />
+                <ChevronDown className={cn("w-4 h-4 shrink-0 transition-transform", emailOpen && "rotate-180")} />
               </button>
               {emailOpen && (
                 <div className="ml-3 pl-3 border-l border-white/10 space-y-0.5">
@@ -107,9 +97,7 @@ function NavLinks({
                         onClick={onNavigate}
                         className={cn(
                           "flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-colors",
-                          active
-                            ? "text-purple-300 bg-purple-500/10"
-                            : "text-gray-500 hover:text-white hover:bg-white/5"
+                          active ? "text-violet-200 bg-violet-500/15" : "text-slate-400 hover:text-white hover:bg-white/5"
                         )}
                       >
                         <ChildIcon className="w-3.5 h-3.5 shrink-0" />
@@ -123,18 +111,17 @@ function NavLinks({
           );
         }
 
-        const active =
-          pathname === item.href || pathname?.startsWith((item.href || "") + "/");
+        const active = pathname === item.href || pathname?.startsWith((item.href || "") + "/");
         return (
           <Link
             key={item.href}
             href={item.href!}
             onClick={onNavigate}
             className={cn(
-              "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors",
+              "flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors",
               active
-                ? "bg-purple-500/15 text-purple-300 border border-purple-500/30"
-                : "text-gray-400 hover:text-white hover:bg-white/5 border border-transparent"
+                ? "bg-gradient-to-r from-violet-600/20 to-violet-500/10 text-violet-200 border border-violet-500/35"
+                : "text-slate-400 hover:text-white hover:bg-white/[0.045] border border-transparent"
             )}
           >
             <Icon className="w-4 h-4 shrink-0" />
@@ -157,80 +144,49 @@ export function SystemOwnerShell({ children }: { children: React.ReactNode }) {
     return <>{children}</>;
   }
 
-  const handleLogout = async () => {
-    await logout();
-    router.push("/login");
-  };
-
-  const handleLogoutClick = () => {
-    setShowLogoutConfirm(true);
-  };
-
-  const confirmLogout = async () => {
-    setShowLogoutConfirm(false);
-    await logout();
-    router.push("/login");
-  };
-
-  const cancelLogout = () => {
-    setShowLogoutConfirm(false);
-  };
-
   return (
-    <div className="min-h-screen bg-[#0a0a0f] flex flex-col lg:flex-row">
-      {showLogoutConfirm && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm">
-          <div className="bg-gray-900 border border-white/10 rounded-2xl p-6 w-full max-w-sm mx-4 shadow-2xl">
-            <h3 className="text-xl font-bold text-white mb-2">Log out?</h3>
-            <p className="text-gray-400 text-sm mb-6">Are you sure you want to log out from your account?</p>
-            <div className="flex gap-3 justify-end">
-              <button
-                onClick={cancelLogout}
-                className="px-5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-gray-300 font-medium transition-colors"
-              >
-                No, stay
-              </button>
-              <button
-                onClick={confirmLogout}
-                className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-medium transition-colors"
-              >
-                Yes, log out
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      <header className="lg:hidden flex items-center justify-between px-4 py-3 border-b border-white/10 bg-[#0c0c14] shrink-0">
+    <div className="min-h-screen bg-[var(--color-bg-primary)] flex flex-col lg:flex-row">
+      <ConfirmModal
+        isOpen={showLogoutConfirm}
+        onClose={() => setShowLogoutConfirm(false)}
+        onConfirm={async () => {
+          setShowLogoutConfirm(false);
+          await logout();
+          router.push("/login");
+        }}
+        title="Sign out of System Console?"
+        description="You will be redirected to the unified login portal."
+        confirmText="Yes, sign out"
+        cancelText="Stay"
+        variant="danger"
+      />
+
+      <header className="lg:hidden flex items-center justify-between px-4 py-3 border-b border-white/10 bg-[#080a12] shrink-0">
         <Link href="/system-owner/dashboard" className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-500 to-purple-700 flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#6d28d9] to-[#8b5cf6] flex items-center justify-center">
             <Zap className="w-4 h-4 text-white" />
           </div>
-          <span className="font-semibold text-white text-sm">Outflo</span>
+          <span className="font-display font-semibold text-white text-sm">Outflo • SSP</span>
         </Link>
-        <button
-          type="button"
-          onClick={() => setMobileOpen(!mobileOpen)}
-          className="p-2 text-gray-400"
-          aria-label="Menu"
-        >
+        <button type="button" onClick={() => setMobileOpen(!mobileOpen)} className="p-2 text-slate-300" aria-label="Menu">
           {mobileOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
         </button>
       </header>
 
       <aside
         className={cn(
-          "fixed lg:sticky top-0 left-0 z-40 h-full lg:h-screen w-64 shrink-0 border-r border-white/10 bg-[#0c0c14] flex flex-col transition-transform duration-200",
+          "fixed lg:sticky top-0 left-0 z-40 h-full lg:h-screen w-64 shrink-0 border-r border-white/10 bg-[#080a12]/95 backdrop-blur-2xl flex flex-col transition-transform duration-200",
           mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         )}
       >
         <div className="p-4 border-b border-white/10 hidden lg:block">
-          <Link href="/system-owner/dashboard" className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-purple-500 to-purple-700 flex items-center justify-center">
+          <Link href="/system-owner/dashboard" className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#6d28d9] to-[#8b5cf6] flex items-center justify-center shadow-[0_6px_20px_rgba(109,40,217,0.4)]">
               <Zap className="w-4 h-4 text-white" />
             </div>
             <div>
-              <p className="font-semibold text-white text-sm">Outflo</p>
-              <p className="text-[10px] text-gray-500 uppercase tracking-wide">System Owner</p>
+              <p className="font-display font-bold text-white text-sm">Outflo</p>
+              <p className="text-[10px] font-mono text-violet-300/80 uppercase tracking-wider">System Owner • SSP</p>
             </div>
           </Link>
         </div>
@@ -241,14 +197,14 @@ export function SystemOwnerShell({ children }: { children: React.ReactNode }) {
 
         <div className="p-3 border-t border-white/10 space-y-2">
           {user?.email && (
-            <p className="text-xs text-gray-500 truncate px-2" title={user.email}>
+            <p className="text-xs font-mono text-slate-400 truncate px-2" title={user.email}>
               {user.email}
             </p>
           )}
           <button
             type="button"
-            onClick={handleLogoutClick}
-            className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-gray-400 hover:text-red-300 hover:bg-red-500/10"
+            onClick={() => setShowLogoutConfirm(true)}
+            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-slate-300 hover:text-rose-300 hover:bg-rose-500/10 transition-colors"
           >
             <LogOut className="w-4 h-4" />
             Log out

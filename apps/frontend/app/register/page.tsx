@@ -10,6 +10,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/app/hooks/useAuth";
 import { Button } from "@/app/components/premium/button";
 import { Input } from "@/app/components/premium/input";
+import { Select } from "@/app/components/ui/select";
 
 type OnboardingStep = 1 | 2 | 3 | 4 | 5;
 
@@ -391,32 +392,24 @@ export default function RegisterPage() {
 
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-gray-300">Industry</label>
-                  <select
+                  <Select
                     value={data.industry}
-                    onChange={(e) => updateData("industry", e.target.value)}
-                    className="w-full px-4 py-4 bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:border-purple-500/50 focus:ring-2 focus:ring-purple-500/20"
-                    style={{backgroundColor: 'rgba(255,255,255,0.05)'}}
-                  >
-                    <option value="" style={{backgroundColor: '#0a0a0f', color: '#9ca3af'}}>Select your industry</option>
-                    {INDUSTRIES.map(ind => (
-                      <option key={ind} value={ind} style={{backgroundColor: '#0a0a0f', color: 'white'}}>{ind}</option>
-                    ))}
-                  </select>
+                    onValueChange={(v) => updateData("industry", v)}
+                    placeholder="Select your industry"
+                    options={INDUSTRIES.map((ind) => ({ value: ind, label: ind }))}
+                    className="h-14 bg-white/5 border-white/10"
+                  />
                 </div>
 
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-gray-300">Company Size</label>
-                  <select
+                  <Select
                     value={data.companySize}
-                    onChange={(e) => updateData("companySize", e.target.value)}
-                    className="w-full px-4 py-4 bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:border-purple-500/50 focus:ring-2 focus:ring-purple-500/20"
-                    style={{backgroundColor: 'rgba(255,255,255,0.05)'}}
-                  >
-                    <option value="" style={{backgroundColor: '#0a0a0f', color: '#9ca3af'}}>Select company size</option>
-                    {COMPANY_SIZES.map(size => (
-                      <option key={size} value={size} style={{backgroundColor: '#0a0a0f', color: 'white'}}>{size}</option>
-                    ))}
-                  </select>
+                    onValueChange={(v) => updateData("companySize", v)}
+                    placeholder="Select company size"
+                    options={COMPANY_SIZES.map((size) => ({ value: size, label: size }))}
+                    className="h-14 bg-white/5 border-white/10"
+                  />
                 </div>
               </motion.div>
             )}
@@ -466,19 +459,19 @@ export default function RegisterPage() {
 
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-gray-300">Expected Monthly Leads</label>
-                  <select
+                  <Select
                     value={data.monthlyLeads}
-                    onChange={(e) => updateData("monthlyLeads", e.target.value)}
-                    className="w-full px-4 py-4 bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:border-purple-500/50 focus:ring-2 focus:ring-purple-500/20"
-                    style={{backgroundColor: 'rgba(255,255,255,0.05)'}}
-                  >
-                    <option value="" style={{backgroundColor: '#0a0a0f', color: '#9ca3af'}}>Select range</option>
-                    <option value="0-100" style={{backgroundColor: '#0a0a0f', color: 'white'}}>0-100</option>
-                    <option value="100-500" style={{backgroundColor: '#0a0a0f', color: 'white'}}>100-500</option>
-                    <option value="500-1000" style={{backgroundColor: '#0a0a0f', color: 'white'}}>500-1000</option>
-                    <option value="1000-5000" style={{backgroundColor: '#0a0a0f', color: 'white'}}>1000-5000</option>
-                    <option value="5000+" style={{backgroundColor: '#0a0a0f', color: 'white'}}>5000+</option>
-                  </select>
+                    onValueChange={(v) => updateData("monthlyLeads", v)}
+                    placeholder="Select range"
+                    options={[
+                      { value: "0-100", label: "0-100" },
+                      { value: "100-500", label: "100-500" },
+                      { value: "500-1000", label: "500-1000" },
+                      { value: "1000-5000", label: "1000-5000" },
+                      { value: "5000+", label: "5000+" },
+                    ]}
+                    className="h-14 bg-white/5 border-white/10"
+                  />
                 </div>
               </motion.div>
             )}
@@ -494,16 +487,13 @@ export default function RegisterPage() {
               >
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-gray-300">Timezone</label>
-                  <select
+                  <Select
                     value={data.timezone}
-                    onChange={(e) => updateData("timezone", e.target.value)}
-                    className="w-full px-4 py-4 bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:border-purple-500/50 focus:ring-2 focus:ring-purple-500/20"
-                  >
-                    <option value="">Select timezone</option>
-                    {TIMEZONES.map(tz => (
-                      <option key={tz} value={tz}>{tz}</option>
-                    ))}
-                  </select>
+                    onValueChange={(v) => updateData("timezone", v)}
+                    placeholder="Select timezone"
+                    options={TIMEZONES.map((tz) => ({ value: tz, label: tz }))}
+                    className="h-14 bg-white/5 border-white/10"
+                  />
                 </div>
 
                 <div className="space-y-2">

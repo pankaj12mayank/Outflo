@@ -23,6 +23,7 @@ import { Can } from "@/app/components/Can";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Badge } from "@/app/components/ui/badge";
+import { Select } from "@/app/components/ui/select";
 import { useCampaign, useCampaignStats, useCampaignEmails, useLaunchCampaign, usePauseCampaign } from "@/app/hooks/use-campaigns";
 import { PageError, PageLoading } from "@/app/components/page-state";
 import { toast } from "@/app/components/toast";
@@ -422,21 +423,45 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
                 className="pl-9 bg-white/5 border-white/10 w-64"
               />
             </div>
-            <select
+            <Select
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="h-10 px-3 rounded-lg bg-white/5 border border-white/10 text-white text-sm"
+              onValueChange={setStatusFilter}
+              className="w-44 h-10"
+              aria-label="Filter leads by status"
+              options={[
+                { value: "all", label: "All Status" },
+                { value: "sent", label: "Sent" },
+                { value: "delivered", label: "Delivered" },
+                { value: "opened", label: "Opened" },
+                { value: "clicked", label: "Clicked" },
+                { value: "replied", label: "Replied" },
+                { value: "bounced", label: "Bounced" },
+                { value: "unsubscribed", label: "Unsubscribed" },
+              ]}
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-2"
+              onClick={() => {
+                const header = "Name,Email,Company,Status,Sent,Opened,Clicked,Replied\n";
+                const rows = filteredLeads
+                  .map((l) =>
+                    [l.name, l.email, l.company, l.status, l.sentAt, l.openedAt || "", l.clickedAt || "", l.repliedAt || ""]
+                      .map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`)
+                      .join(",")
+                  )
+                  .join("\n");
+                const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8;" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `campaign-${campaignId}-leads.csv`;
+                a.click();
+                URL.revokeObjectURL(url);
+                toast.success("Exported CSV", `${filteredLeads.length} lead records downloaded.`);
+              }}
             >
-              <option value="all">All Status</option>
-              <option value="sent">Sent</option>
-              <option value="delivered">Delivered</option>
-              <option value="opened">Opened</option>
-              <option value="clicked">Clicked</option>
-              <option value="replied">Replied</option>
-              <option value="bounced">Bounced</option>
-              <option value="unsubscribed">Unsubscribed</option>
-            </select>
-            <Button variant="outline" size="sm" className="gap-2">
               <Download className="w-4 h-4" />
               Export
             </Button>

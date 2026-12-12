@@ -13,7 +13,7 @@ from app.services.lead_service import LeadService
 
 
 def _route_paths():
-    return [getattr(r, "path", "") or "" for r in app.routes]
+    return list((app.openapi().get("paths") or {}).keys())
 
 
 def test_notifications_has_no_email_template_crud_routes():

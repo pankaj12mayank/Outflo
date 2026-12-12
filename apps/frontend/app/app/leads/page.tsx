@@ -4,23 +4,18 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import {
-  Search,
   Plus,
-  Filter,
   Download,
   MoreHorizontal,
   Mail,
   Phone,
   Building2,
   Globe,
-  Linkedin,
   RefreshCw,
   Upload,
-  ChevronDown,
   CheckCircle,
   Clock,
   AlertCircle,
-  ExternalLink,
   Zap,
   Eye,
   Pencil,
@@ -33,6 +28,16 @@ import { toast } from "@/app/components/toast";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Badge } from "@/app/components/ui/badge";
+import { Card3D, FilterBar } from "@/app/components/global";
+import {
+  Modal,
+  ModalHeader,
+  ModalTitle,
+  ModalContent,
+  ModalFooter,
+  ConfirmModal,
+} from "@/app/components/premium/modal";
+import { Pagination } from "@/app/components/premium/pagination";
 import {
   useLeads,
   useLeadStats,
@@ -67,7 +72,7 @@ function mapApiLead(row: Record<string, any>): LeadRow {
     company: row.company || row.company_name || "",
     title: row.job_title || row.title || "",
     website: row.website || row.company_domain || "",
-    enrichment: row.enriched_data ? "completed" : row.email_verified ? "completed" : row.status === "new" ? "pending" : (row.status || "pending"),
+    enrichment: row.status === "enriched" || row.enriched_data ? "completed" : row.email_verified ? "completed" : row.status === "new" ? "pending" : (row.status || "pending"),
     score: row.score ?? 0,
     source: row.source || "API",
     lastContact: row.updated_at?.slice?.(0, 10) || row.created_at?.slice?.(0, 10) || "",
@@ -99,7 +104,10 @@ export default function LeadsPage() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [editingLead, setEditingLead] = useState<LeadRow | null>(null);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState<string | number | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<LeadRow | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
   const [addForm, setAddForm] = useState({
     email: "",
     first_name: "",
@@ -133,8 +141,37 @@ export default function LeadsPage() {
     });
   };
 
+  const handleExportSelected = () => {
+    const rows =
+      selectedLeads.length > 0
+        ? leads.filter((l) => selectedLeads.includes(l.id))
+        : filteredLeads;
+    if (rows.length === 0) {
+      toast.warning("Nothing to export", "No leads match the current selection.");
+      return;
+    }
+    const header = ["name", "email", "phone", "company", "title", "website", "enrichment", "score", "source"];
+    const csvLines = [
+      header.join(","),
+      ...rows.map((r) =>
+        [r.name, r.email || "", r.phone || "", r.company, r.title, r.website, r.enrichment, String(r.score), r.source]
+          .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+          .join(",")
+      ),
+    ];
+    const blob = new Blob([csvLines.join("\n")], { type: "text/csv" });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `outflo-leads-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    window.URL.revokeObjectURL(url);
+    toast.success("Leads exported", `${rows.length} lead(s) saved to CSV`);
+  };
+
   const handleSendEmail = (email: string) => {
-    window.location.href = `mailto:${email}`;
+    toast.info("Opening Inbox Composer", email);
+    router.push(`/app/inbox?compose=${encodeURIComponent(email)}`);
   };
 
   const handleCall = (phone: string) => {
@@ -142,14 +179,18 @@ export default function LeadsPage() {
   };
 
   const handleVisitWebsite = (website: string) => {
-    window.open(`https://${website}`, "_blank");
+    const url = website.startsWith("http") ? website : `https://${website}`;
+    window.open(url, "_blank", "noopener,noreferrer");
   };
 
-  const handleDeleteLead = (id: string | number) => {
+  const confirmDeleteLead = () => {
+    if (!deleteTarget) return;
+    const id = deleteTarget.id;
+    setDeleteTarget(null);
     deleteLead.mutate(String(id), {
       onSuccess: () => {
-        setShowDeleteConfirm(null);
         toast.delete("Lead");
+        setSelectedLeads((prev) => prev.filter((item) => item !== id));
       },
       onError: () => toast.error("Failed to delete lead"),
     });
@@ -166,14 +207,7 @@ export default function LeadsPage() {
       {
         onSuccess: () => {
           setShowAddModal(false);
-          setAddForm({
-            email: "",
-            first_name: "",
-            last_name: "",
-            company_name: "",
-            job_title: "",
-            phone: "",
-          });
+          setAddForm({ email: "", first_name: "", last_name: "", company_name: "", job_title: "", phone: "" });
           toast.success("Lead created");
         },
         onError: () => toast.error("Failed to create lead"),
@@ -213,7 +247,8 @@ export default function LeadsPage() {
   };
 
   const downloadSampleCSV = () => {
-    const csvContent = "name,email,phone,company,title,website\nJohn Doe,john@company.com,+1234567890,Acme Inc,CEO,acme.com\nJane Smith,jane@startup.io,+0987654321,Startup.io,CTO,startup.io";
+    const csvContent =
+      "name,email,phone,company,title,website\nJohn Doe,john@company.com,+1234567890,Acme Inc,CEO,acme.com\nJane Smith,jane@startup.io,+0987654321,Startup.io,CTO,startup.io";
     const blob = new Blob([csvContent], { type: "text/csv" });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -228,50 +263,62 @@ export default function LeadsPage() {
       lead.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       lead.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       lead.company.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesFilter =
-      enrichmentFilter === "all" || lead.enrichment === enrichmentFilter;
+    const matchesFilter = enrichmentFilter === "all" || lead.enrichment === enrichmentFilter;
     return matchesSearch && matchesFilter;
   });
 
+  const totalPages = Math.max(1, Math.ceil(filteredLeads.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const paginatedLeads = filteredLeads.slice((safePage - 1) * pageSize, safePage * pageSize);
+
   const toggleLeadSelection = (id: string | number) => {
-    setSelectedLeads((prev) =>
-      prev.includes(id) ? prev.filter((l) => l !== id) : [...prev, id]
-    );
+    setSelectedLeads((prev) => (prev.includes(id) ? prev.filter((l) => l !== id) : [...prev, id]));
   };
 
   return (
     <div className="space-y-6 max-w-full overflow-x-hidden">
+      <ConfirmModal
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDeleteLead}
+        title="Delete Lead?"
+        description={deleteTarget ? `Remove "${deleteTarget.name}" permanently from your CRM?` : ""}
+        confirmText="Delete Lead"
+        variant="danger"
+      />
+
       {isError && (
         <PageError
           message={(error as any)?.response?.data?.detail || "Could not load leads from API."}
           onRetry={() => refetch()}
         />
       )}
-      <div className="flex items-center justify-between">
+
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold mb-2">Leads</h1>
-          <p className="text-gray-400">
-            Manage and enrich your prospect database
-          </p>
+          <h1 className="text-3xl font-display font-bold mb-1">Leads</h1>
+          <p className="text-sm text-slate-400">Manage, score, and enrich your prospect intelligence database</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <Can permission="leads:create">
             <div className="relative group">
               <Button variant="outline" className="gap-2">
                 <Upload className="w-4 h-4" />
                 Import
               </Button>
-              <div className="absolute left-0 top-full mt-1 z-50 w-48 p-1 rounded-lg bg-gray-900 border border-white/10 shadow-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all">
+              <div className="absolute left-0 top-full mt-1 z-50 w-48 p-1.5 rounded-xl bg-[#0c0f1b]/95 border border-white/15 shadow-2xl backdrop-blur-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all">
                 <button
+                  type="button"
                   onClick={() => router.push("/app/scraping/csv-import")}
-                  className="w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm text-gray-300 hover:bg-white/5 hover:text-white"
+                  className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-white/10 hover:text-white"
                 >
                   <Upload className="w-4 h-4" />
                   Import CSV
                 </button>
                 <button
+                  type="button"
                   onClick={downloadSampleCSV}
-                  className="w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm text-gray-300 hover:bg-white/5 hover:text-white"
+                  className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-white/10 hover:text-white"
                 >
                   <FileDown className="w-4 h-4" />
                   Download Sample
@@ -284,9 +331,9 @@ export default function LeadsPage() {
               variant="outline"
               className="gap-2"
               onClick={handleEnrichSelected}
-              disabled={selectedLeads.length === 0}
+              disabled={selectedLeads.length === 0 || bulkEnrich.isPending}
             >
-              <RefreshCw className="w-4 h-4" />
+              <RefreshCw className={cn("w-4 h-4", bulkEnrich.isPending && "animate-spin")} />
               Enrich Selected
             </Button>
           </Can>
@@ -299,136 +346,98 @@ export default function LeadsPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent">
-          <div className="text-3xl font-bold mb-1">{leads.length}</div>
-          <div className="text-sm text-gray-400">Total Leads</div>
-        </div>
-        <div className="p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent">
-          <div className="text-3xl font-bold mb-1 text-green-400">
-            {leads.filter((l) => l.enrichment === "completed").length}
-          </div>
-          <div className="text-sm text-gray-400">Enriched</div>
-        </div>
-        <div className="p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent">
-          <div className="text-3xl font-bold mb-1 text-blue-400">
-            {leads.filter((l) => l.enrichment === "in_progress").length}
-          </div>
-          <div className="text-sm text-gray-400">In Progress</div>
-        </div>
-        <div className="p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent">
-          <div className="text-3xl font-bold mb-1 text-yellow-400">
-            {leads.filter((l) => l.enrichment === "pending").length}
-          </div>
-          <div className="text-sm text-gray-400">Need Enrichment</div>
-        </div>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {[
+          { label: "Total Leads", value: leads.length, cls: "text-white" },
+          { label: "Enriched", value: leads.filter((l) => l.enrichment === "completed").length, cls: "text-emerald-400" },
+          { label: "In Progress", value: leads.filter((l) => l.enrichment === "in_progress").length, cls: "text-sky-400" },
+          { label: "Need Enrichment", value: leads.filter((l) => l.enrichment === "pending").length, cls: "text-amber-400" },
+        ].map((card) => (
+          <Card3D key={card.label} className="p-5">
+            <div className={cn("text-3xl font-display font-bold tabular-nums mb-1", card.cls)}>{card.value}</div>
+            <div className="text-xs font-mono uppercase tracking-wider text-slate-400">{card.label}</div>
+          </Card3D>
+        ))}
       </div>
 
-      <div className="flex flex-col lg:flex-row gap-4">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-          <Input
-            placeholder="Search leads..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10 bg-white/5 border-white/10"
-          />
-        </div>
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          {["all", "completed", "in_progress", "pending", "failed"].map(
-            (filter) => (
-              <button
-                key={filter}
-                onClick={() => setEnrichmentFilter(filter)}
-                className={cn(
-                  "px-4 py-2 rounded-xl text-sm font-medium transition-all capitalize whitespace-nowrap",
-                  enrichmentFilter === filter
-                    ? "bg-purple-500/10 text-purple-400 border border-purple-500/20"
-                    : "border border-white/10 text-gray-400 hover:text-white"
-                )}
-              >
-                {filter === "all" ? "All" : filter.replace("_", " ")}
-              </button>
-            )
-          )}
-        </div>
-      </div>
+      <FilterBar
+        searchValue={searchQuery}
+        onSearchChange={(val) => {
+          setSearchQuery(val);
+          setPage(1);
+        }}
+        searchPlaceholder="Search leads by name, email, or company..."
+        pillLayoutId="lead-enrichment-pill"
+        activePill={enrichmentFilter}
+        onPillChange={(val) => {
+          setEnrichmentFilter(val);
+          setPage(1);
+        }}
+        pills={[
+          { value: "all", label: "All", count: leads.length },
+          { value: "completed", label: "Enriched", count: leads.filter((l) => l.enrichment === "completed").length },
+          { value: "in_progress", label: "In Progress", count: leads.filter((l) => l.enrichment === "in_progress").length },
+          { value: "pending", label: "Pending", count: leads.filter((l) => l.enrichment === "pending").length },
+          { value: "failed", label: "Failed", count: leads.filter((l) => l.enrichment === "failed").length },
+        ]}
+      />
 
-      <div className="rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent overflow-hidden">
-        <div className="p-4 border-b border-white/5 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={selectedLeads.length === filteredLeads.length}
-                onChange={() => {
-                  if (selectedLeads.length === filteredLeads.length) {
-                    setSelectedLeads([]);
-                  } else {
-                    setSelectedLeads(filteredLeads.map((l) => l.id));
-                  }
-                }}
-                className="w-4 h-4 rounded border-white/20 bg-white/5"
-              />
-              <span className="text-sm text-gray-400">
-                Select all ({filteredLeads.length})
-              </span>
-            </label>
-          </div>
+      <div className="glass-card overflow-hidden">
+        <div className="p-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={filteredLeads.length > 0 && selectedLeads.length === filteredLeads.length}
+              onChange={() => {
+                if (selectedLeads.length === filteredLeads.length) {
+                  setSelectedLeads([]);
+                } else {
+                  setSelectedLeads(filteredLeads.map((l) => l.id));
+                }
+              }}
+              className="w-4 h-4 rounded border-white/20 bg-white/5 accent-violet-500"
+            />
+            <span className="text-sm text-slate-300">Select all ({filteredLeads.length})</span>
+          </label>
+
           {selectedLeads.length > 0 && (
             <div className="flex items-center gap-2">
-              <Badge className="bg-purple-500/10 text-purple-400">
+              <Badge className="bg-violet-500/15 text-violet-300 border-violet-500/30">
                 {selectedLeads.length} selected
               </Badge>
               <Can permission="leads:enrich">
-                <Button variant="outline" size="sm" className="gap-2">
-                  <Zap className="w-4 h-4" />
+                <Button variant="outline" size="sm" className="gap-1.5" onClick={handleEnrichSelected}>
+                  <Zap className="w-3.5 h-3.5" />
                   Enrich
                 </Button>
               </Can>
-              <Button variant="outline" size="sm" className="gap-2">
-                <Download className="w-4 h-4" />
-                Export
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={handleExportSelected}>
+                <Download className="w-3.5 h-3.5" />
+                Export CSV
               </Button>
             </div>
           )}
         </div>
 
-        <div className="relative">
-          <div className="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-white/5 to-transparent pointer-events-none z-10" />
-          <div className="overflow-x-auto">
+        <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
-              <tr className="border-b border-white/5">
-                <th className="w-12 p-4"></th>
-                <th className="text-left p-4 text-sm font-medium text-gray-400">
-                  Name
-                </th>
-                <th className="text-left p-4 text-sm font-medium text-gray-400">
-                  Company
-                </th>
-                <th className="text-left p-4 text-sm font-medium text-gray-400">
-                  Source
-                </th>
-                <th className="text-left p-4 text-sm font-medium text-gray-400">
-                  Enrichment
-                </th>
-                <th className="text-left p-4 text-sm font-medium text-gray-400">
-                  Score
-                </th>
-                <th className="text-left p-4 text-sm font-medium text-gray-400">
-                  Last Contact
-                </th>
-                <th className="text-left p-4 text-sm font-medium text-gray-400">
-                  Actions
-                </th>
+              <tr className="border-b border-white/10 bg-white/[0.02]">
+                <th className="w-12 p-4" />
+                <th className="text-left p-4 text-xs font-mono uppercase tracking-wider text-slate-400">Name</th>
+                <th className="text-left p-4 text-xs font-mono uppercase tracking-wider text-slate-400">Company</th>
+                <th className="text-left p-4 text-xs font-mono uppercase tracking-wider text-slate-400">Source</th>
+                <th className="text-left p-4 text-xs font-mono uppercase tracking-wider text-slate-400">Enrichment</th>
+                <th className="text-left p-4 text-xs font-mono uppercase tracking-wider text-slate-400">Score</th>
+                <th className="text-left p-4 text-xs font-mono uppercase tracking-wider text-slate-400">Last Contact</th>
+                <th className="text-left p-4 text-xs font-mono uppercase tracking-wider text-slate-400">Actions</th>
               </tr>
             </thead>
             <tbody>
               {!isLoading && filteredLeads.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="p-12 text-center text-gray-400">
-                    <p className="font-medium text-white mb-1">No leads yet</p>
+                  <td colSpan={8} className="p-12 text-center text-slate-400">
+                    <p className="font-display font-semibold text-white mb-1">No leads yet</p>
                     <p className="text-sm mb-4">Import CSV or run a scraping tool to add prospects.</p>
                     <Button variant="outline" onClick={() => router.push("/app/scraping/csv-import")}>
                       Import leads
@@ -436,59 +445,53 @@ export default function LeadsPage() {
                   </td>
                 </tr>
               )}
-              {filteredLeads.map((lead, i) => {
-                const status = statusConfig[lead.enrichment as keyof typeof statusConfig];
+              {paginatedLeads.map((lead, i) => {
+                const status = statusConfig[lead.enrichment as keyof typeof statusConfig] || statusConfig.pending;
                 const StatusIcon = status.icon;
                 return (
                   <motion.tr
                     key={lead.id}
-                    initial={{ opacity: 0, y: 10 }}
+                    initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: i * 0.05 }}
-                    className="border-b border-white/5 hover:bg-white/5 transition-colors"
+                    transition={{ delay: i * 0.03 }}
+                    className="border-b border-white/5 hover:bg-white/[0.035] transition-colors"
                   >
                     <td className="p-4">
                       <input
                         type="checkbox"
                         checked={selectedLeads.includes(lead.id)}
                         onChange={() => toggleLeadSelection(lead.id)}
-                        className="w-4 h-4 rounded border-white/20 bg-white/5"
+                        className="w-4 h-4 rounded border-white/20 bg-white/5 accent-violet-500"
                       />
                     </td>
                     <td className="p-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-purple-600 flex items-center justify-center font-bold text-sm">
+                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#6d28d9] to-[#8b5cf6] flex items-center justify-center font-bold text-xs text-white shadow-md">
                           {lead.name.charAt(0)}
                         </div>
                         <div>
-                          <div className="font-medium">{lead.name}</div>
-                          <div className="text-sm text-gray-400">{lead.title}</div>
+                          <div className="font-semibold text-white">{lead.name}</div>
+                          <div className="text-xs text-slate-400">{lead.title || lead.email || "—"}</div>
                         </div>
                       </div>
                     </td>
                     <td className="p-4">
-                      <div className="flex items-center gap-2">
-                        <Building2 className="w-4 h-4 text-gray-400" />
-                        <span>{lead.company}</span>
+                      <div className="flex items-center gap-2 text-sm text-slate-200">
+                        <Building2 className="w-4 h-4 text-slate-400" />
+                        <span>{lead.company || "—"}</span>
                       </div>
                     </td>
                     <td className="p-4">
-                      <Badge className="bg-white/5 text-gray-400 text-xs">
-                        {lead.source}
-                      </Badge>
+                      <Badge className="bg-white/5 text-slate-300 border-white/10 text-xs">{lead.source}</Badge>
                     </td>
                     <td className="p-4">
                       <Badge
                         className={cn(
                           "gap-1 text-xs",
-                          status.color === "green" &&
-                            "bg-green-500/10 text-green-400 border-green-500/20",
-                          status.color === "blue" &&
-                            "bg-blue-500/10 text-blue-400 border-blue-500/20",
-                          status.color === "gray" &&
-                            "bg-gray-500/10 text-gray-400 border-gray-500/20",
-                          status.color === "red" &&
-                            "bg-red-500/10 text-red-400 border-red-500/20"
+                          status.color === "green" && "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+                          status.color === "blue" && "bg-sky-500/15 text-sky-300 border-sky-500/30",
+                          status.color === "gray" && "bg-slate-500/15 text-slate-300 border-slate-500/30",
+                          status.color === "red" && "bg-rose-500/15 text-rose-300 border-rose-500/30"
                         )}
                       >
                         <StatusIcon className="w-3 h-3" />
@@ -497,81 +500,65 @@ export default function LeadsPage() {
                     </td>
                     <td className="p-4">
                       <div className="flex items-center gap-2">
-                        <div className="w-16 h-2 rounded-full bg-white/5 overflow-hidden">
+                        <div className="w-16 h-2 rounded-full bg-white/10 overflow-hidden">
                           <div
                             className={cn(
                               "h-full rounded-full",
-                              lead.score >= 80
-                                ? "bg-green-500"
-                                : lead.score >= 60
-                                ? "bg-yellow-500"
-                                : "bg-red-500"
+                              lead.score >= 80 ? "bg-emerald-400" : lead.score >= 60 ? "bg-amber-400" : "bg-rose-400"
                             )}
                             style={{ width: `${lead.score}%` }}
                           />
                         </div>
-                        <span className="text-sm font-medium">{lead.score}</span>
+                        <span className="text-xs font-mono font-semibold tabular-nums">{lead.score}</span>
                       </div>
                     </td>
                     <td className="p-4">
-                      <span className="text-sm text-gray-400">
-                        {lead.lastContact}
-                      </span>
+                      <span className="text-xs font-mono text-slate-400">{lead.lastContact || "—"}</span>
                     </td>
                     <td className="p-4">
                       <div className="flex items-center gap-1 relative">
                         {lead.email && (
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            className="w-8 h-8 p-0"
-                            onClick={() => handleSendEmail(lead.email!)}
-                          >
+                          <Button variant="ghost" size="icon-sm" aria-label="Email lead" onClick={() => handleSendEmail(lead.email!)}>
                             <Mail className="w-4 h-4" />
                           </Button>
                         )}
                         {lead.phone && (
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            className="w-8 h-8 p-0"
-                            onClick={() => handleCall(lead.phone!)}
-                          >
+                          <Button variant="ghost" size="icon-sm" aria-label="Call lead" onClick={() => handleCall(lead.phone!)}>
                             <Phone className="w-4 h-4" />
                           </Button>
                         )}
                         {lead.website && (
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            className="w-8 h-8 p-0"
-                            onClick={() => handleVisitWebsite(lead.website)}
-                          >
+                          <Button variant="ghost" size="icon-sm" aria-label="Visit website" onClick={() => handleVisitWebsite(lead.website)}>
                             <Globe className="w-4 h-4" />
                           </Button>
                         )}
                         <div className="relative">
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            className="w-8 h-8 p-0"
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label="More lead actions"
                             onClick={() => setActiveMenu(activeMenu === lead.id ? null : lead.id)}
                           >
                             <MoreHorizontal className="w-4 h-4" />
                           </Button>
                           {activeMenu === lead.id && (
-                            <div className="absolute right-0 top-full mt-1 z-50 w-40 p-1 rounded-lg bg-gray-900 border border-white/10 shadow-xl">
+                            <div className="absolute right-0 top-full mt-1 z-50 w-40 p-1.5 rounded-xl bg-[#0c0f1b]/95 border border-white/15 shadow-2xl backdrop-blur-xl">
                               <button
-                                onClick={() => { setActiveMenu(null); toast.info("Viewing lead", lead.name); }}
-                                className="w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm text-gray-300 hover:bg-white/5 hover:text-white"
+                                type="button"
+                                onClick={() => {
+                                  setActiveMenu(null);
+                                  toast.info("Lead Profile", `${lead.name} (${lead.email || "no email"})`);
+                                }}
+                                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-white/10 hover:text-white"
                               >
                                 <Eye className="w-4 h-4" />
                                 View
                               </button>
                               <Can permission="leads:update">
                                 <button
+                                  type="button"
                                   onClick={() => openEditLead(lead)}
-                                  className="w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm text-gray-300 hover:bg-white/5 hover:text-white"
+                                  className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-white/10 hover:text-white"
                                 >
                                   <Pencil className="w-4 h-4" />
                                   Edit
@@ -579,8 +566,12 @@ export default function LeadsPage() {
                               </Can>
                               <Can permission="leads:delete">
                                 <button
-                                  onClick={() => { setActiveMenu(null); setShowDeleteConfirm(lead.id); }}
-                                  className="w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm text-red-400 hover:bg-red-500/10"
+                                  type="button"
+                                  onClick={() => {
+                                    setActiveMenu(null);
+                                    setDeleteTarget(lead);
+                                  }}
+                                  className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-rose-400 hover:bg-rose-500/10"
                                 >
                                   <Trash2 className="w-4 h-4" />
                                   Delete
@@ -589,29 +580,6 @@ export default function LeadsPage() {
                             </div>
                           )}
                         </div>
-                        <Can permission="leads:delete">
-                          {showDeleteConfirm === lead.id && (
-                            <div className="absolute right-0 top-full mt-1 z-50 w-56 p-4 rounded-lg bg-gray-900 border border-red-500/20 shadow-xl">
-                              <p className="text-sm text-white mb-3">Are you sure you want to delete this lead?</p>
-                              <div className="flex gap-2">
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => setShowDeleteConfirm(null)}
-                                >
-                                  Cancel
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  className="bg-red-500 hover:bg-red-600"
-                                  onClick={() => handleDeleteLead(lead.id)}
-                                >
-                                  Delete
-                                </Button>
-                              </div>
-                            </div>
-                          )}
-                        </Can>
                       </div>
                     </td>
                   </motion.tr>
@@ -619,127 +587,74 @@ export default function LeadsPage() {
               })}
             </tbody>
           </table>
-          </div>
+        </div>
+
+        <div className="px-4 pb-4">
+          <Pagination
+            currentPage={safePage}
+            totalPages={totalPages}
+            totalItems={filteredLeads.length}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+          />
         </div>
       </div>
 
-      {showAddModal && (
-        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
-          <form
-            onSubmit={handleCreateLead}
-            className="bg-gray-900 p-6 rounded-xl border border-white/10 w-full max-w-md space-y-4"
-          >
-            <h3 className="text-lg font-bold">Add Lead</h3>
-            <Input
-              required
-              type="email"
-              placeholder="Email"
-              value={addForm.email}
-              onChange={(e) => setAddForm({ ...addForm, email: e.target.value })}
-              className="bg-white/5 border-white/10"
-            />
+      <Modal isOpen={showAddModal} onClose={() => setShowAddModal(false)} size="md">
+        <form onSubmit={handleCreateLead}>
+          <ModalHeader icon={<Plus className="w-5 h-5" />}>
+            <ModalTitle description="Add a prospect directly to your CRM.">Add Lead</ModalTitle>
+          </ModalHeader>
+          <ModalContent className="space-y-3">
+            <Input required type="email" placeholder="Email" value={addForm.email} onChange={(e) => setAddForm({ ...addForm, email: e.target.value })} />
             <div className="grid grid-cols-2 gap-3">
-              <Input
-                placeholder="First name"
-                value={addForm.first_name}
-                onChange={(e) => setAddForm({ ...addForm, first_name: e.target.value })}
-                className="bg-white/5 border-white/10"
-              />
-              <Input
-                placeholder="Last name"
-                value={addForm.last_name}
-                onChange={(e) => setAddForm({ ...addForm, last_name: e.target.value })}
-                className="bg-white/5 border-white/10"
-              />
+              <Input placeholder="First name" value={addForm.first_name} onChange={(e) => setAddForm({ ...addForm, first_name: e.target.value })} />
+              <Input placeholder="Last name" value={addForm.last_name} onChange={(e) => setAddForm({ ...addForm, last_name: e.target.value })} />
             </div>
-            <Input
-              placeholder="Company"
-              value={addForm.company_name}
-              onChange={(e) => setAddForm({ ...addForm, company_name: e.target.value })}
-              className="bg-white/5 border-white/10"
-            />
-            <Input
-              placeholder="Job title"
-              value={addForm.job_title}
-              onChange={(e) => setAddForm({ ...addForm, job_title: e.target.value })}
-              className="bg-white/5 border-white/10"
-            />
-            <Input
-              placeholder="Phone"
-              value={addForm.phone}
-              onChange={(e) => setAddForm({ ...addForm, phone: e.target.value })}
-              className="bg-white/5 border-white/10"
-            />
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => setShowAddModal(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={createLead.isPending}>
-                Save Lead
-              </Button>
-            </div>
-          </form>
-        </div>
-      )}
+            <Input placeholder="Company" value={addForm.company_name} onChange={(e) => setAddForm({ ...addForm, company_name: e.target.value })} />
+            <Input placeholder="Job title" value={addForm.job_title} onChange={(e) => setAddForm({ ...addForm, job_title: e.target.value })} />
+            <Input placeholder="Phone" value={addForm.phone} onChange={(e) => setAddForm({ ...addForm, phone: e.target.value })} />
+          </ModalContent>
+          <ModalFooter>
+            <Button type="button" variant="outline" onClick={() => setShowAddModal(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={createLead.isPending}>
+              Save Lead
+            </Button>
+          </ModalFooter>
+        </form>
+      </Modal>
 
-      {showEditModal && editingLead && (
-        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
-          <form
-            onSubmit={handleUpdateLead}
-            className="bg-gray-900 p-6 rounded-xl border border-white/10 w-full max-w-md space-y-4"
-          >
-            <h3 className="text-lg font-bold">Edit Lead</h3>
-            <Input
-              required
-              type="email"
-              placeholder="Email"
-              value={editForm.email}
-              onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
-              className="bg-white/5 border-white/10"
-            />
+      <Modal isOpen={showEditModal && Boolean(editingLead)} onClose={() => setShowEditModal(false)} size="md">
+        <form onSubmit={handleUpdateLead}>
+          <ModalHeader icon={<Pencil className="w-5 h-5" />}>
+            <ModalTitle description="Update prospect contact details.">Edit Lead</ModalTitle>
+          </ModalHeader>
+          <ModalContent className="space-y-3">
+            <Input required type="email" placeholder="Email" value={editForm.email} onChange={(e) => setEditForm({ ...editForm, email: e.target.value })} />
             <div className="grid grid-cols-2 gap-3">
-              <Input
-                placeholder="First name"
-                value={editForm.first_name}
-                onChange={(e) => setEditForm({ ...editForm, first_name: e.target.value })}
-                className="bg-white/5 border-white/10"
-              />
-              <Input
-                placeholder="Last name"
-                value={editForm.last_name}
-                onChange={(e) => setEditForm({ ...editForm, last_name: e.target.value })}
-                className="bg-white/5 border-white/10"
-              />
+              <Input placeholder="First name" value={editForm.first_name} onChange={(e) => setEditForm({ ...editForm, first_name: e.target.value })} />
+              <Input placeholder="Last name" value={editForm.last_name} onChange={(e) => setEditForm({ ...editForm, last_name: e.target.value })} />
             </div>
-            <Input
-              placeholder="Company"
-              value={editForm.company_name}
-              onChange={(e) => setEditForm({ ...editForm, company_name: e.target.value })}
-              className="bg-white/5 border-white/10"
-            />
-            <Input
-              placeholder="Job title"
-              value={editForm.job_title}
-              onChange={(e) => setEditForm({ ...editForm, job_title: e.target.value })}
-              className="bg-white/5 border-white/10"
-            />
-            <Input
-              placeholder="Phone"
-              value={editForm.phone}
-              onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
-              className="bg-white/5 border-white/10"
-            />
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => setShowEditModal(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={updateLead.isPending}>
-                Save Changes
-              </Button>
-            </div>
-          </form>
-        </div>
-      )}
+            <Input placeholder="Company" value={editForm.company_name} onChange={(e) => setEditForm({ ...editForm, company_name: e.target.value })} />
+            <Input placeholder="Job title" value={editForm.job_title} onChange={(e) => setEditForm({ ...editForm, job_title: e.target.value })} />
+            <Input placeholder="Phone" value={editForm.phone} onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} />
+          </ModalContent>
+          <ModalFooter>
+            <Button type="button" variant="outline" onClick={() => setShowEditModal(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={updateLead.isPending}>
+              Save Changes
+            </Button>
+          </ModalFooter>
+        </form>
+      </Modal>
     </div>
   );
 }

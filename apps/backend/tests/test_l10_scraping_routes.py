@@ -6,7 +6,7 @@ from app.main import app
 
 
 def _paths():
-    return [getattr(r, "path", "") or "" for r in app.routes]
+    return list((app.openapi().get("paths") or {}).keys())
 
 
 def test_scraping_linkedin_routes():

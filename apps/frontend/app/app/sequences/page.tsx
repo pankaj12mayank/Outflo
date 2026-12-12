@@ -27,6 +27,9 @@ import { cn } from "@/app/lib/utils";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Badge } from "@/app/components/ui/badge";
+import { Select } from "@/app/components/ui/select";
+import { ConfirmModal } from "@/app/components/premium/modal";
+import { Card3D } from "@/app/components/global";
 import { toast } from "@/app/components/toast";
 import { Can } from "@/app/components/Can";
 import { PageError, PageLoading } from "@/app/components/page-state";
@@ -161,6 +164,7 @@ export default function SequencesPage() {
   const [stepTitle, setStepTitle] = useState("");
   const [stepDescription, setStepDescription] = useState("");
   const [stepConfig, setStepConfig] = useState<Record<string, unknown>>({});
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const sequenceList = useMemo(() => {
     const rows = Array.isArray(data) ? data : [];
@@ -190,10 +194,20 @@ export default function SequencesPage() {
   };
 
   const handleDeleteSequence = (id: string) => {
-    if (!confirm("Are you sure you want to delete this sequence?")) return;
-    deleteSequence.mutate(id, {
-      onSuccess: () => toast.delete("Sequence"),
-      onError: () => toast.error("Failed to delete sequence"),
+    setConfirmDeleteId(id);
+  };
+
+  const executeDeleteSequence = () => {
+    if (!confirmDeleteId) return;
+    deleteSequence.mutate(confirmDeleteId, {
+      onSuccess: () => {
+        toast.delete("Sequence");
+        setConfirmDeleteId(null);
+      },
+      onError: () => {
+        toast.error("Failed to delete sequence");
+        setConfirmDeleteId(null);
+      },
     });
   };
 
@@ -315,68 +329,49 @@ export default function SequencesPage() {
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent"
-        >
+        <Card3D className="p-6">
           <div className="flex items-center gap-4 mb-4">
-            <div className="w-12 h-12 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center">
-              <Zap className="w-6 h-6 text-purple-400" />
+            <div className="w-12 h-12 rounded-xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center">
+              <Zap className="w-6 h-6 text-violet-400" />
             </div>
-            <div className="text-3xl font-bold">{sequenceList.length}</div>
+            <div className="text-3xl font-bold font-display">{sequenceList.length}</div>
           </div>
-          <div className="text-gray-400 text-sm">Total Sequences</div>
-        </motion.div>
+          <div className="text-slate-400 text-sm">Total Sequences</div>
+        </Card3D>
 
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-          className="p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent"
-        >
+        <Card3D className="p-6">
           <div className="flex items-center gap-4 mb-4">
-            <div className="w-12 h-12 rounded-xl bg-green-500/10 border border-green-500/20 flex items-center justify-center">
-              <Users className="w-6 h-6 text-green-400" />
+            <div className="w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
+              <Users className="w-6 h-6 text-emerald-400" />
             </div>
-            <div className="text-3xl font-bold">
+            <div className="text-3xl font-bold font-display">
               {sequenceList.reduce((sum, s) => sum + s.active, 0).toLocaleString()}
             </div>
           </div>
-          <div className="text-gray-400 text-sm">Active Contacts</div>
-        </motion.div>
+          <div className="text-slate-400 text-sm">Active Contacts</div>
+        </Card3D>
 
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-          className="p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent"
-        >
+        <Card3D className="p-6">
           <div className="flex items-center gap-4 mb-4">
-            <div className="w-12 h-12 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center">
+            <div className="w-12 h-12 rounded-xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center">
               <Mail className="w-6 h-6 text-blue-400" />
             </div>
-            <div className="text-3xl font-bold">
+            <div className="text-3xl font-bold font-display">
               {sequenceList.reduce((sum, s) => sum + s.completed, 0).toLocaleString()}
             </div>
           </div>
-          <div className="text-gray-400 text-sm">Completed Steps</div>
-        </motion.div>
+          <div className="text-slate-400 text-sm">Completed Steps</div>
+        </Card3D>
 
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
-          className="p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent"
-        >
+        <Card3D className="p-6">
           <div className="flex items-center gap-4 mb-4">
-            <div className="w-12 h-12 rounded-xl bg-yellow-500/10 border border-yellow-500/20 flex items-center justify-center">
-              <Clock className="w-6 h-6 text-yellow-400" />
+            <div className="w-12 h-12 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center">
+              <Clock className="w-6 h-6 text-amber-400" />
             </div>
-            <div className="text-3xl font-bold">{avgResponseRate}%</div>
+            <div className="text-3xl font-bold font-display">{avgResponseRate}%</div>
           </div>
-          <div className="text-gray-400 text-sm">Avg Response Rate</div>
-        </motion.div>
+          <div className="text-slate-400 text-sm">Avg Response Rate</div>
+        </Card3D>
       </div>
 
       <div className="flex items-center gap-4">
@@ -670,12 +665,16 @@ export default function SequencesPage() {
                 {selectedStepType === "condition" && (
                   <div>
                     <label className="block text-sm text-gray-400 mb-2">Condition</label>
-                    <select className="w-full h-10 px-3 rounded-lg bg-white/5 border border-white/10 text-white">
-                      <option>If no reply</option>
-                      <option>If opened email</option>
-                      <option>If clicked link</option>
-                      <option>If replied</option>
-                    </select>
+                    <Select
+                      value={String(stepConfig.condition || "no_reply")}
+                      onValueChange={(val) => setStepConfig({ ...stepConfig, condition: val })}
+                      options={[
+                        { value: "no_reply", label: "If no reply" },
+                        { value: "opened", label: "If opened email" },
+                        { value: "clicked", label: "If clicked link" },
+                        { value: "replied", label: "If replied" },
+                      ]}
+                    />
                   </div>
                 )}
               </div>
@@ -693,6 +692,17 @@ export default function SequencesPage() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <ConfirmModal
+        isOpen={Boolean(confirmDeleteId)}
+        onClose={() => setConfirmDeleteId(null)}
+        onConfirm={executeDeleteSequence}
+        title="Delete Sequence?"
+        description="All sequence steps and future scheduled touches in this sequence will be permanently removed."
+        confirmText="Delete Sequence"
+        variant="danger"
+        isLoading={deleteSequence.isPending}
+      />
     </div>
   );
 }

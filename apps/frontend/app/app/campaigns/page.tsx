@@ -1,23 +1,19 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import {
   Plus,
-  Search,
   Play,
   Pause,
   Trash2,
   MoreHorizontal,
   Users,
   Mail,
-  TrendingUp,
   Calendar,
   Target,
   BarChart3,
-  Zap,
-  X,
   Send,
   Eye,
   Copy,
@@ -31,12 +27,22 @@ import { Input } from "@/app/components/ui/input";
 import { Badge } from "@/app/components/ui/badge";
 import { toast } from "@/app/components/toast";
 import { campaignsAPI } from "@/app/lib/api";
+import { Card3D, FilterBar } from "@/app/components/global";
+import {
+  Modal,
+  ModalHeader,
+  ModalTitle,
+  ModalContent,
+  ModalFooter,
+  ConfirmModal,
+} from "@/app/components/premium/modal";
+import { Pagination } from "@/app/components/premium/pagination";
 
 interface Campaign {
   id: string;
   name: string;
   description?: string;
-  status: "active" | "paused" | "draft" | "completed";
+  status: "active" | "paused" | "draft" | "completed" | "running";
   total_recipients: number;
   emails_sent: number;
   settings?: Record<string, any>;
@@ -45,10 +51,11 @@ interface Campaign {
 }
 
 const statusColors: Record<string, string> = {
-  active: "bg-green-500/10 text-green-400 border-green-500/20",
-  paused: "bg-yellow-500/10 text-yellow-400 border-yellow-500/20",
-  completed: "bg-blue-500/10 text-blue-400 border-blue-500/20",
-  draft: "bg-gray-500/10 text-gray-400 border-gray-500/20",
+  active: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+  running: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+  paused: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+  completed: "bg-sky-500/15 text-sky-300 border-sky-500/30",
+  draft: "bg-slate-500/15 text-slate-300 border-slate-500/30",
 };
 
 const statusFilters = ["All", "active", "paused", "completed", "draft"];
@@ -57,19 +64,22 @@ export default function CampaignsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [showModal, setShowModal] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Campaign | null>(null);
   const [campaignList, setCampaignList] = useState<Campaign[]>([]);
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toggling, setToggling] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const router = useRouter();
 
   const fetchCampaigns = async () => {
     try {
       setError(null);
       const res = await campaignsAPI.list();
-      setCampaignList(res.data || []);
+      setCampaignList(Array.isArray(res.data) ? res.data : res.data?.campaigns || []);
     } catch (err: any) {
       setError(err?.message || "Failed to load campaigns");
     } finally {
@@ -89,13 +99,19 @@ export default function CampaignsPage() {
     return matchesSearch && matchesStatus;
   });
 
+  const totalPages = Math.max(1, Math.ceil(filteredCampaigns.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const paginatedCampaigns = filteredCampaigns.slice((safePage - 1) * pageSize, safePage * pageSize);
+
   const toggleCampaignStatus = async (campaign: Campaign) => {
     setToggling(campaign.id);
     try {
       if (campaign.status === "draft" || campaign.status === "paused") {
         await campaignsAPI.launch(campaign.id);
-      } else if (campaign.status === "active") {
+        toast.success("Campaign launched", campaign.name);
+      } else if (campaign.status === "active" || campaign.status === "running") {
         await campaignsAPI.pause(campaign.id);
+        toast.info("Campaign paused", campaign.name);
       }
       await fetchCampaigns();
     } catch (err: any) {
@@ -105,8 +121,10 @@ export default function CampaignsPage() {
     }
   };
 
-  const deleteCampaign = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this campaign?")) return;
+  const confirmDeleteCampaign = async () => {
+    if (!deleteTarget) return;
+    const id = deleteTarget.id;
+    setDeleteTarget(null);
     try {
       await campaignsAPI.delete(id);
       setCampaignList((prev) => prev.filter((c) => c.id !== id));
@@ -128,7 +146,10 @@ export default function CampaignsPage() {
         description: campaign.description,
       });
       if (res.data?.id) {
-        setCampaignList((prev) => [...prev, { ...campaign, id: res.data.id, name: `${campaign.name} (Copy)`, status: "draft", emails_sent: 0 }]);
+        setCampaignList((prev) => [
+          ...prev,
+          { ...campaign, id: res.data.id, name: `${campaign.name} (Copy)`, status: "draft", emails_sent: 0 },
+        ]);
       }
       setActiveMenu(null);
       toast.success("Campaign duplicated");
@@ -157,13 +178,13 @@ export default function CampaignsPage() {
   };
 
   const totalEmailsSent = campaignList.reduce((sum, c) => sum + (c.emails_sent || 0), 0);
-  const activeCount = campaignList.filter((c) => c.status === "active").length;
+  const activeCount = campaignList.filter((c) => c.status === "active" || c.status === "running").length;
   const totalLeads = campaignList.reduce((sum, c) => sum + (c.total_recipients || 0), 0);
 
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <Loader2 className="w-8 h-8 animate-spin text-purple-400" />
+        <Loader2 className="w-8 h-8 animate-spin text-violet-400" />
       </div>
     );
   }
@@ -171,8 +192,8 @@ export default function CampaignsPage() {
   if (error) {
     return (
       <div className="flex flex-col items-center justify-center h-64 gap-4">
-        <AlertCircle className="w-12 h-12 text-red-400" />
-        <p className="text-red-400">{error}</p>
+        <AlertCircle className="w-12 h-12 text-rose-400" />
+        <p className="text-rose-400">{error}</p>
         <Button onClick={fetchCampaigns}>Retry</Button>
       </div>
     );
@@ -180,12 +201,20 @@ export default function CampaignsPage() {
 
   return (
     <div className="space-y-6">
+      <ConfirmModal
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDeleteCampaign}
+        title="Delete Campaign?"
+        description={deleteTarget ? `Permanently delete "${deleteTarget.name}"? This cannot be undone.` : ""}
+        confirmText="Delete Campaign"
+        variant="danger"
+      />
+
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold mb-2">Campaigns</h1>
-          <p className="text-gray-400">
-            Create, manage, and track your outreach campaigns
-          </p>
+          <h1 className="text-3xl font-display font-bold mb-1">Campaigns</h1>
+          <p className="text-sm text-slate-400">Create, orchestrate, and monitor multi-step outreach campaigns</p>
         </div>
         <Can permission="campaigns:create">
           <Button className="gap-2" onClick={() => setShowModal(true)}>
@@ -196,99 +225,49 @@ export default function CampaignsPage() {
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent"
-        >
-          <div className="flex items-center gap-4 mb-4">
-            <div className="w-12 h-12 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center">
-              <Target className="w-6 h-6 text-purple-400" />
+        {[
+          { label: "Active Campaigns", value: activeCount, icon: Target, color: "text-violet-300", box: "bg-violet-500/15 border-violet-500/30" },
+          { label: "Total Leads", value: totalLeads.toLocaleString(), icon: Users, color: "text-sky-300", box: "bg-sky-500/15 border-sky-500/30" },
+          { label: "Emails Sent", value: totalEmailsSent.toLocaleString(), icon: Send, color: "text-emerald-300", box: "bg-emerald-500/15 border-emerald-500/30" },
+          { label: "Total Campaigns", value: campaignList.length, icon: BarChart3, color: "text-amber-300", box: "bg-amber-500/15 border-amber-500/30" },
+        ].map((stat) => (
+          <Card3D key={stat.label} className="p-5">
+            <div className="flex items-center gap-3.5 mb-2.5">
+              <div className={cn("w-11 h-11 rounded-xl border flex items-center justify-center", stat.box)}>
+                <stat.icon className={cn("w-5 h-5", stat.color)} />
+              </div>
+              <div className="text-3xl font-display font-bold tabular-nums">{stat.value}</div>
             </div>
-            <div className="text-3xl font-bold">{activeCount}</div>
-          </div>
-          <div className="text-gray-400 text-sm">Active Campaigns</div>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-          className="p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent"
-        >
-          <div className="flex items-center gap-4 mb-4">
-            <div className="w-12 h-12 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center">
-              <Users className="w-6 h-6 text-blue-400" />
-            </div>
-            <div className="text-3xl font-bold">{totalLeads.toLocaleString()}</div>
-          </div>
-          <div className="text-gray-400 text-sm">Total Leads</div>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-          className="p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent"
-        >
-          <div className="flex items-center gap-4 mb-4">
-            <div className="w-12 h-12 rounded-xl bg-green-500/10 border border-green-500/20 flex items-center justify-center">
-              <Send className="w-6 h-6 text-green-400" />
-            </div>
-            <div className="text-3xl font-bold">{totalEmailsSent.toLocaleString()}</div>
-          </div>
-          <div className="text-gray-400 text-sm">Emails Sent</div>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
-          className="p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent"
-        >
-          <div className="flex items-center gap-4 mb-4">
-            <div className="w-12 h-12 rounded-xl bg-yellow-500/10 border border-yellow-500/20 flex items-center justify-center">
-              <BarChart3 className="w-6 h-6 text-yellow-400" />
-            </div>
-            <div className="text-3xl font-bold">{campaignList.length}</div>
-          </div>
-          <div className="text-gray-400 text-sm">Total Campaigns</div>
-        </motion.div>
+            <div className="text-slate-400 text-xs font-mono uppercase tracking-wider">{stat.label}</div>
+          </Card3D>
+        ))}
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-4">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-          <Input
-            placeholder="Search campaigns..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10 bg-white/5 border-white/10"
-          />
-        </div>
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          {statusFilters.map((status) => (
-            <button
-              key={status}
-              onClick={() => setStatusFilter(status)}
-              className={cn(
-                "px-4 py-2 rounded-xl text-sm font-medium transition-all whitespace-nowrap",
-                statusFilter === status
-                  ? "bg-purple-500/10 text-purple-400 border border-purple-500/20"
-                  : "border border-white/10 text-gray-400 hover:text-white hover:border-white/20"
-              )}
-            >
-              {status.charAt(0).toUpperCase() + status.slice(1)}
-            </button>
-          ))}
-        </div>
-      </div>
+      <FilterBar
+        searchValue={searchQuery}
+        onSearchChange={(val) => {
+          setSearchQuery(val);
+          setPage(1);
+        }}
+        searchPlaceholder="Search campaigns..."
+        pillLayoutId="campaign-status-pill"
+        activePill={statusFilter}
+        onPillChange={(val) => {
+          setStatusFilter(val);
+          setPage(1);
+        }}
+        pills={statusFilters.map((s) => ({
+          value: s,
+          label: s === "All" ? "All" : s,
+          count: s === "All" ? campaignList.length : campaignList.filter((c) => c.status === s).length,
+        }))}
+      />
 
-      {filteredCampaigns.length === 0 && (
-        <div className="text-center py-16">
-          <Target className="w-16 h-16 text-gray-600 mx-auto mb-4" />
-          <h3 className="text-xl font-bold mb-2">No campaigns found</h3>
-          <p className="text-gray-400 mb-6">Try adjusting your search or filters</p>
+      {filteredCampaigns.length === 0 ? (
+        <div className="glass-card text-center py-16 px-6">
+          <Target className="w-14 h-14 text-slate-600 mx-auto mb-4" />
+          <h3 className="text-xl font-display font-bold mb-2">No campaigns found</h3>
+          <p className="text-slate-400 text-sm mb-6">Try adjusting your search or launch a new campaign</p>
           <Can permission="campaigns:create">
             <Button className="gap-2" onClick={() => setShowModal(true)}>
               <Plus className="w-4 h-4" />
@@ -296,192 +275,203 @@ export default function CampaignsPage() {
             </Button>
           </Can>
         </div>
+      ) : (
+        <div className="space-y-4">
+          {paginatedCampaigns.map((campaign, i) => (
+            <motion.div
+              key={campaign.id}
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.04 }}
+              className="glass-card glass-card-hover p-5 sm:p-6"
+            >
+              <div className="flex flex-col sm:flex-row items-start gap-5">
+                <div
+                  className={cn(
+                    "w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 border",
+                    campaign.status === "active" || campaign.status === "running"
+                      ? "bg-emerald-500/15 border-emerald-500/30"
+                      : campaign.status === "paused"
+                      ? "bg-amber-500/15 border-amber-500/30"
+                      : "bg-white/5 border-white/10"
+                  )}
+                >
+                  {campaign.status === "active" || campaign.status === "running" ? (
+                    <Play className="w-5 h-5 text-emerald-400" />
+                  ) : campaign.status === "paused" ? (
+                    <Pause className="w-5 h-5 text-amber-400" />
+                  ) : (
+                    <Target className="w-5 h-5 text-slate-400" />
+                  )}
+                </div>
+
+                <div className="flex-1 min-w-0 w-full">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4">
+                    <div>
+                      <div className="flex items-center gap-3 mb-1.5">
+                        <h3
+                          className="text-lg sm:text-xl font-display font-bold cursor-pointer hover:text-violet-300 transition-colors"
+                          onClick={() => handleViewCampaign(campaign.id)}
+                        >
+                          {campaign.name}
+                        </h3>
+                        <Badge className={cn("capitalize", statusColors[campaign.status] || statusColors.draft)}>
+                          {campaign.status}
+                        </Badge>
+                      </div>
+                      {campaign.description && <p className="text-sm text-slate-400">{campaign.description}</p>}
+                    </div>
+
+                    <div className="flex items-center gap-2 relative self-end sm:self-auto">
+                      {(campaign.status === "draft" || campaign.status === "paused") && (
+                        <Can permission="campaigns:start">
+                          <Button
+                            size="sm"
+                            className="gap-1.5"
+                            onClick={() => toggleCampaignStatus(campaign)}
+                            disabled={toggling === campaign.id}
+                          >
+                            {toggling === campaign.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
+                            {campaign.status === "paused" ? "Resume" : "Launch"}
+                          </Button>
+                        </Can>
+                      )}
+                      {(campaign.status === "active" || campaign.status === "running") && (
+                        <Can permission="campaigns:pause">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="gap-1.5"
+                            onClick={() => toggleCampaignStatus(campaign)}
+                            disabled={toggling === campaign.id}
+                          >
+                            {toggling === campaign.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Pause className="w-3.5 h-3.5" />}
+                            Pause
+                          </Button>
+                        </Can>
+                      )}
+                      <Can permission="campaigns:delete">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Delete ${campaign.name}`}
+                          className="text-rose-400 hover:text-rose-300 hover:bg-rose-500/10"
+                          onClick={() => setDeleteTarget(campaign)}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </Can>
+                      <div className="relative">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label="Campaign actions"
+                          onClick={() => setActiveMenu(activeMenu === campaign.id ? null : campaign.id)}
+                        >
+                          <MoreHorizontal className="w-4 h-4" />
+                        </Button>
+                        {activeMenu === campaign.id && (
+                          <div className="absolute right-0 top-full mt-1 z-50 w-40 p-1.5 rounded-xl bg-[#0c0f1b]/95 border border-white/15 shadow-2xl backdrop-blur-xl">
+                            <button
+                              type="button"
+                              onClick={() => handleViewCampaign(campaign.id)}
+                              className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-white/10 hover:text-white"
+                            >
+                              <Eye className="w-4 h-4" />
+                              View
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDuplicateCampaign(campaign)}
+                              className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-white/10 hover:text-white"
+                            >
+                              <Copy className="w-4 h-4" />
+                              Duplicate
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-4 pt-3 border-t border-white/5">
+                    <div>
+                      <div className="flex items-center gap-1.5 text-xs font-mono text-slate-400 mb-1">
+                        <Users className="w-3.5 h-3.5" />
+                        Leads
+                      </div>
+                      <div className="text-base font-mono font-semibold tabular-nums">
+                        {(campaign.total_recipients || 0).toLocaleString()}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-1.5 text-xs font-mono text-slate-400 mb-1">
+                        <Mail className="w-3.5 h-3.5" />
+                        Sent
+                      </div>
+                      <div className="text-base font-mono font-semibold tabular-nums">
+                        {(campaign.emails_sent || 0).toLocaleString()}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-1.5 text-xs font-mono text-slate-400 mb-1">
+                        <Calendar className="w-3.5 h-3.5" />
+                        Created
+                      </div>
+                      <div className="text-sm font-mono font-semibold">
+                        {campaign.created_at ? new Date(campaign.created_at).toLocaleDateString() : "—"}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          ))}
+        </div>
       )}
 
-      <div className="space-y-4">
-        {filteredCampaigns.map((campaign, i) => (
-          <motion.div
-            key={campaign.id}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.05 }}
-            className="p-4 sm:p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent hover:border-white/10 transition-all"
-          >
-            <div className="flex flex-col sm:flex-row items-start gap-4 sm:gap-6">
-              <div
-                className={cn(
-                  "w-12 h-12 sm:w-14 sm:h-14 rounded-xl flex items-center justify-center flex-shrink-0",
-                  campaign.status === "active"
-                    ? "bg-green-500/10 border border-green-500/20"
-                    : campaign.status === "paused"
-                    ? "bg-yellow-500/10 border border-yellow-500/20"
-                    : "bg-gray-500/10 border border-gray-500/20"
-                )}
-              >
-                {campaign.status === "active" ? (
-                  <Play className="w-5 h-5 sm:w-6 sm:h-6 text-green-400" />
-                ) : campaign.status === "paused" ? (
-                  <Pause className="w-5 h-5 sm:w-6 sm:h-6 text-yellow-400" />
-                ) : (
-                  <Target className="w-5 h-5 sm:w-6 sm:h-6 text-gray-400" />
-                )}
-              </div>
+      <Pagination
+        currentPage={safePage}
+        totalPages={totalPages}
+        totalItems={filteredCampaigns.length}
+        pageSize={pageSize}
+        onPageChange={setPage}
+        onPageSizeChange={(size) => {
+          setPageSize(size);
+          setPage(1);
+        }}
+      />
 
-              <div className="flex-1 min-w-0 w-full">
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4">
-                  <div>
-                    <div className="flex items-center gap-3 mb-2">
-                      <h3 
-                        className="text-lg sm:text-xl font-bold cursor-pointer hover:text-purple-400 transition-colors"
-                        onClick={() => handleViewCampaign(campaign.id)}
-                      >
-                        {campaign.name}
-                      </h3>
-                      <Badge className={cn("capitalize", statusColors[campaign.status] || statusColors.draft)}>
-                        {campaign.status}
-                      </Badge>
-                    </div>
-                    {campaign.description && (
-                      <p className="text-sm text-gray-400">{campaign.description}</p>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2 relative self-end sm:self-auto">
-                    {campaign.status === "draft" && (
-                      <Can permission="campaigns:start">
-                        <Button size="sm" className="gap-2" onClick={() => toggleCampaignStatus(campaign)} disabled={toggling === campaign.id}>
-                          {toggling === campaign.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
-                          Launch
-                        </Button>
-                      </Can>
-                    )}
-                    {campaign.status === "active" && (
-                      <Can permission="campaigns:pause">
-                        <Button size="sm" variant="outline" className="gap-2" onClick={() => toggleCampaignStatus(campaign)} disabled={toggling === campaign.id}>
-                          {toggling === campaign.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Pause className="w-4 h-4" />}
-                          Pause
-                        </Button>
-                      </Can>
-                    )}
-                    {campaign.status === "paused" && (
-                      <Can permission="campaigns:start">
-                        <Button size="sm" className="gap-2" onClick={() => toggleCampaignStatus(campaign)} disabled={toggling === campaign.id}>
-                          {toggling === campaign.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
-                          Resume
-                        </Button>
-                      </Can>
-                    )}
-                    <Can permission="campaigns:delete">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="text-red-400 hover:text-red-300 hover:bg-red-500/10"
-                        onClick={() => deleteCampaign(campaign.id)}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    </Can>
-                    <div className="relative">
-                      <Button variant="ghost" size="icon" onClick={() => setActiveMenu(activeMenu === campaign.id ? null : campaign.id)}>
-                        <MoreHorizontal className="w-4 h-4" />
-                      </Button>
-                      {activeMenu === campaign.id && (
-                        <div className="absolute right-0 top-full mt-1 z-50 w-40 p-1 rounded-lg bg-gray-900 border border-white/10 shadow-xl">
-                          <button
-                            onClick={() => handleViewCampaign(campaign.id)}
-                            className="w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm text-gray-300 hover:bg-white/5 hover:text-white"
-                          >
-                            <Eye className="w-4 h-4" />
-                            View
-                          </button>
-                          <button
-                            onClick={() => handleDuplicateCampaign(campaign)}
-                            className="w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm text-gray-300 hover:bg-white/5 hover:text-white"
-                          >
-                            <Copy className="w-4 h-4" />
-                            Duplicate
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 sm:gap-4 mb-4">
-                  <div>
-                    <div className="flex items-center gap-2 text-sm text-gray-400 mb-1">
-                      <Users className="w-4 h-4" />
-                      Leads
-                    </div>
-                    <div className="text-lg font-semibold">{(campaign.total_recipients || 0).toLocaleString()}</div>
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2 text-sm text-gray-400 mb-1">
-                      <Mail className="w-4 h-4" />
-                      Sent
-                    </div>
-                    <div className="text-lg font-semibold">{(campaign.emails_sent || 0).toLocaleString()}</div>
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2 text-sm text-gray-400 mb-1">
-                      <Calendar className="w-4 h-4" />
-                      Created
-                    </div>
-                    <div className="text-sm font-semibold">{campaign.created_at ? new Date(campaign.created_at).toLocaleDateString() : "—"}</div>
-                  </div>
-                </div>
-              </div>
+      <Modal isOpen={showModal} onClose={() => setShowModal(false)} size="md">
+        <form onSubmit={handleCreate}>
+          <ModalHeader icon={<Target className="w-5 h-5" />}>
+            <ModalTitle description="Launch a new outreach campaign in your workspace.">Create New Campaign</ModalTitle>
+          </ModalHeader>
+          <ModalContent className="space-y-4">
+            <div>
+              <label className="block text-xs font-mono uppercase text-slate-400 mb-1.5" htmlFor="name">
+                Campaign Name
+              </label>
+              <Input id="name" name="name" required placeholder="e.g., Summer Product Launch" />
             </div>
-          </motion.div>
-        ))}
-      </div>
-
-      <AnimatePresence>
-        {showModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4"
-            onClick={() => setShowModal(false)}
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-lg p-6 rounded-2xl border border-white/10 bg-[#0a0a0f]/95 backdrop-blur-xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <form onSubmit={handleCreate}>
-                <div className="flex items-center justify-between mb-6">
-                  <h2 className="text-2xl font-bold">Create New Campaign</h2>
-                  <Button variant="ghost" size="icon" onClick={() => setShowModal(false)} type="button">
-                    <X className="w-5 h-5" />
-                  </Button>
-                </div>
-
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-sm text-gray-400 mb-2" htmlFor="name">Campaign Name</label>
-                    <Input id="name" name="name" required placeholder="e.g., Summer Product Launch" className="bg-white/5 border-white/10" />
-                  </div>
-                  <div>
-                    <label className="block text-sm text-gray-400 mb-2" htmlFor="description">Description</label>
-                    <Input id="description" name="description" placeholder="Brief description" className="bg-white/5 border-white/10" />
-                  </div>
-                </div>
-
-                <div className="flex justify-end gap-3 mt-6">
-                  <Button variant="outline" onClick={() => setShowModal(false)} type="button">Cancel</Button>
-                  <Button className="gap-2" type="submit" disabled={creating}>
-                    {creating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-                    Create Campaign
-                  </Button>
-                </div>
-              </form>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            <div>
+              <label className="block text-xs font-mono uppercase text-slate-400 mb-1.5" htmlFor="description">
+                Description
+              </label>
+              <Input id="description" name="description" placeholder="Brief description" />
+            </div>
+          </ModalContent>
+          <ModalFooter>
+            <Button variant="outline" onClick={() => setShowModal(false)} type="button">
+              Cancel
+            </Button>
+            <Button className="gap-2" type="submit" disabled={creating}>
+              {creating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+              Create Campaign
+            </Button>
+          </ModalFooter>
+        </form>
+      </Modal>
     </div>
   );
 }

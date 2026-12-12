@@ -14,13 +14,13 @@ class LeadService:
             "email": lead_in.get("email"),
             "first_name": lead_in.get("first_name"),
             "last_name": lead_in.get("last_name"),
-            "company": lead_in.get("company_name"),
+            "company": lead_in.get("company_name") or lead_in.get("company"),
             "company_domain": lead_in.get("company_domain"),
             "company_size": lead_in.get("company_size"),
             "job_title": lead_in.get("job_title"),
             "linkedin_url": lead_in.get("linkedin_url"),
             "phone": lead_in.get("phone"),
-            "location": lead_in.get("city"),
+            "location": lead_in.get("city") or lead_in.get("location"),
             "country": lead_in.get("country"),
             "industry": lead_in.get("industry"),
             "source": lead_in.get("source"),
@@ -48,19 +48,8 @@ class LeadService:
             return await self.repo.bulk_create(leads_in)
 
     async def enrich_lead(self, lead_id: str, fields: List[str]) -> Optional[dict]:
-        lead = await self.repo.get_by_id(lead_id)
-        if not lead:
-            return None
-
-        enriched = lead.get("enriched_data", {})
-
-        if "company_info" in fields and lead.get("company_domain"):
-            enriched["company"] = await self._enrich_company_info(lead.get("company_domain"))
-
-        if "job_title" in fields and not lead.get("job_title"):
-            enriched["job_title"] = lead.get("job_title", "Unknown")
-
-        return await self.repo.update(lead_id, {"enriched_data": enriched})
+        from app.services.automation_service import enrich_lead_real
+        return await enrich_lead_real(lead_id, self.repo.organization_id)
 
     async def _enrich_company_info(self, domain: str) -> dict:
         return {"domain": domain, "enriched": True}

@@ -1,0 +1,316 @@
+"""
+Outflo Desktop Launcher (Windows Local Executable Engine)
+Powered by SSP • MIT Licensed
+
+Boots:
+  1. Persistent SQLite-backed LocalDB (in %LOCALAPPDATA%\\Outflo\\outflo_local.db)
+     with automatic MongoDB upgrade if MONGODB_URL / OUTFLO_USE_MONGO=1 is enabled.
+  2. FastAPI + APScheduler autonomous backend in-process on 127.0.0.1:8000.
+  3. Next.js Standalone PWA server via bundled Node runtime on 127.0.0.1:3000.
+  4. Native Desktop App Window via Edge/Chrome `--app` mode (or system browser).
+
+CLI flags:
+  --check       Verify API + UI boot, pass healthchecks, print JSON report, and exit cleanly.
+  --no-browser  Start servers cleanly without opening a browser window.
+"""
+
+from __future__ import annotations
+
+import argparse
+import atexit
+import json
+import os
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+import webbrowser
+from pathlib import Path
+from typing import Optional
+
+
+def _app_data_dir() -> Path:
+    base = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "Outflo"
+    base.mkdir(parents=True, exist_ok=True)
+    return base
+
+
+def _resource_root() -> Path:
+    """Resolve root folder containing bundled `frontend` and `runtime` assets."""
+    if getattr(sys, "frozen", False):
+        exe_dir = Path(sys.executable).resolve().parent
+        meipass = getattr(sys, "_MEIPASS", None)
+        if meipass and (Path(meipass) / "frontend" / "server.js").exists():
+            return Path(meipass)
+        if (exe_dir / "_internal" / "frontend" / "server.js").exists():
+            return exe_dir / "_internal"
+        if (exe_dir / "frontend" / "server.js").exists():
+            return exe_dir
+        return exe_dir
+    # Running from source tree: m:\GUC\Outflo\deploy\windows\outflo_desktop.py
+    return Path(__file__).resolve().parents[2]
+
+
+def _backend_root() -> Optional[Path]:
+    root = _resource_root()
+    if (root / "apps" / "backend" / "app" / "main.py").exists():
+        return root / "apps" / "backend"
+    return None
+
+
+def _find_frontend_server() -> Optional[Path]:
+    root = _resource_root()
+    candidates = [
+        root / "frontend" / "server.js",
+        root / "apps" / "frontend" / ".next" / "standalone" / "server.js",
+        root / "apps" / "frontend" / ".next" / "standalone" / "apps" / "frontend" / "server.js",
+    ]
+    for cand in candidates:
+        if cand.exists():
+            return cand
+    return None
+
+
+def _find_node_exe() -> Optional[str]:
+    root = _resource_root()
+    candidates = [
+        root / "runtime" / "node" / "node.exe",
+        root / "node.exe",
+        Path(sys.executable).resolve().parent / "runtime" / "node" / "node.exe",
+    ]
+    for cand in candidates:
+        if cand.exists():
+            return str(cand)
+    return shutil.which("node")
+
+
+def _is_port_open(host: str, port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.settimeout(0.3)
+        return sock.connect_ex((host, port)) == 0
+
+
+def _wait_http_ok(url: str, timeout: float = 35.0) -> bool:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            req = urllib.request.Request(url, method="GET")
+            with urllib.request.urlopen(req, timeout=2.0) as resp:
+                if 200 <= resp.status < 400:
+                    return True
+        except Exception:
+            pass
+        time.sleep(0.25)
+    return False
+
+
+def _find_desktop_browser() -> Optional[str]:
+    edge_paths = [
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+    ]
+    chrome_paths = [
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+    ]
+    for p in edge_paths + chrome_paths:
+        if Path(p).exists():
+            return p
+    return shutil.which("msedge") or shutil.which("chrome")
+
+
+def _load_or_create_desktop_secrets(data_dir: Path) -> dict[str, str]:
+    secrets_file = data_dir / "desktop_secrets.json"
+    if secrets_file.exists():
+        try:
+            loaded = json.loads(secrets_file.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict) and loaded.get("SECRET_KEY") and loaded.get("SYSTEM_OWNER_JWT_SECRET"):
+                return loaded
+        except Exception:
+            pass
+    import secrets
+    generated = {
+        "SECRET_KEY": secrets.token_hex(32),
+        "SYSTEM_OWNER_JWT_SECRET": secrets.token_hex(32),
+    }
+    try:
+        secrets_file.write_text(json.dumps(generated, indent=2), encoding="utf-8")
+    except Exception:
+        pass
+    return generated
+
+
+def _configure_environment() -> None:
+    data_dir = _app_data_dir()
+    local_secrets = _load_or_create_desktop_secrets(data_dir)
+    os.environ.setdefault("APP_ENV", "production")
+    os.environ.setdefault("DEBUG", "false")
+    os.environ.setdefault("SECRET_KEY", local_secrets["SECRET_KEY"])
+    os.environ.setdefault("SYSTEM_OWNER_JWT_SECRET", local_secrets["SYSTEM_OWNER_JWT_SECRET"])
+    os.environ.setdefault("SYSTEM_OWNER_EMAIL", "admin@outflo.com")
+    os.environ.setdefault("SYSTEM_OWNER_PASSWORD", "Admin@123")
+    os.environ.setdefault("USE_LOCAL_DB", "false" if os.environ.get("OUTFLO_USE_MONGO") == "1" else "true")
+    os.environ.setdefault("LOCAL_DB_FALLBACK", "true")
+    os.environ.setdefault("LOCAL_DB_PATH", str(data_dir / "outflo_local.db"))
+    os.environ.setdefault("AUTO_SEED_DEMO", "true")
+    os.environ.setdefault("OUTFLO_STORAGE_DIR", str(data_dir / "storage"))
+    os.environ.setdefault("NEXT_PUBLIC_API_URL", "http://127.0.0.1:8000")
+
+    backend_dir = _backend_root()
+    if backend_dir and str(backend_dir) not in sys.path:
+        sys.path.insert(0, str(backend_dir))
+
+
+class DesktopSupervisor:
+    def __init__(self, api_port: int = 8000, ui_port: int = 3000) -> None:
+        self.api_port = api_port
+        self.ui_port = ui_port
+        self.ui_proc: Optional[subprocess.Popen] = None
+        self.uvicorn_server = None
+        self._stop_event = threading.Event()
+
+    def start_backend(self) -> None:
+        import uvicorn
+        from app.main import app as fastapi_app
+
+        config = uvicorn.Config(
+            fastapi_app,
+            host="127.0.0.1",
+            port=self.api_port,
+            log_level="warning",
+            access_log=False,
+        )
+        self.uvicorn_server = uvicorn.Server(config)
+
+        thread = threading.Thread(target=self.uvicorn_server.run, name="outflo-api", daemon=True)
+        thread.start()
+
+    def start_frontend(self) -> bool:
+        server_js = _find_frontend_server()
+        node_exe = _find_node_exe()
+        if not server_js or not node_exe:
+            return False
+
+        env = os.environ.copy()
+        env["PORT"] = str(self.ui_port)
+        env["HOSTNAME"] = "127.0.0.1"
+        env["NODE_ENV"] = "production"
+        env["NEXT_PUBLIC_API_URL"] = f"http://127.0.0.1:{self.api_port}"
+
+        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        self.ui_proc = subprocess.Popen(
+            [node_exe, str(server_js)],
+            cwd=str(server_js.parent),
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=creationflags,
+        )
+        return True
+
+    def stop(self) -> None:
+        self._stop_event.set()
+        if self.uvicorn_server is not None:
+            self.uvicorn_server.should_exit = True
+        if self.ui_proc is not None and self.ui_proc.poll() is None:
+            try:
+                self.ui_proc.terminate()
+                self.ui_proc.wait(timeout=5)
+            except Exception:
+                try:
+                    self.ui_proc.kill()
+                except Exception:
+                    pass
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Outflo Desktop Application (Powered by SSP)")
+    parser.add_argument("--check", action="store_true", help="Verify backend & frontend health then exit")
+    parser.add_argument("--no-browser", action="store_true", help="Do not launch desktop browser window")
+    parser.add_argument("--api-port", type=int, default=8000)
+    parser.add_argument("--ui-port", type=int, default=3000)
+    args = parser.parse_args()
+
+    _configure_environment()
+
+    supervisor = DesktopSupervisor(api_port=args.api_port, ui_port=args.ui_port)
+    atexit.register(supervisor.stop)
+
+    def _handle_signal(_signum, _frame):
+        supervisor.stop()
+        sys.exit(0)
+
+    signal.signal(signal.SIGINT, _handle_signal)
+    if hasattr(signal, "SIGTERM"):
+        signal.signal(signal.SIGTERM, _handle_signal)
+
+    if not _is_port_open("127.0.0.1", args.api_port):
+        supervisor.start_backend()
+
+    api_ok = _wait_http_ok(f"http://127.0.0.1:{args.api_port}/health", timeout=35.0)
+    ready_ok = _wait_http_ok(f"http://127.0.0.1:{args.api_port}/api/v1/ready", timeout=15.0)
+
+    ui_started = True
+    if not _is_port_open("127.0.0.1", args.ui_port):
+        ui_started = supervisor.start_frontend()
+
+    ui_ok = _wait_http_ok(f"http://127.0.0.1:{args.ui_port}/landing", timeout=30.0) if ui_started else False
+
+    if args.check:
+        report = {
+            "app": "Outflo Desktop",
+            "powered_by": "SSP",
+            "license": "MIT",
+            "local_db_path": os.environ.get("LOCAL_DB_PATH"),
+            "api_url": f"http://127.0.0.1:{args.api_port}",
+            "ui_url": f"http://127.0.0.1:{args.ui_port}",
+            "api_healthy": api_ok,
+            "db_ready": ready_ok,
+            "ui_healthy": ui_ok,
+        }
+        print(json.dumps(report, indent=2))
+        supervisor.stop()
+        return 0 if (api_ok and ready_ok and ui_ok) else 1
+
+    if not api_ok:
+        print("[Outflo] Backend failed to start on port", args.api_port, file=sys.stderr)
+        supervisor.stop()
+        return 1
+
+    target_url = f"http://127.0.0.1:{args.ui_port}/app/dashboard" if ui_ok else f"http://127.0.0.1:{args.api_port}/docs"
+    print(f"Outflo Desktop running -> {target_url}")
+    print(f"LocalDB persisted at -> {os.environ.get('LOCAL_DB_PATH')}")
+
+    if not args.no_browser:
+        browser = _find_desktop_browser()
+        if browser:
+            data_profile = _app_data_dir() / "browser-profile"
+            data_profile.mkdir(parents=True, exist_ok=True)
+            proc = subprocess.Popen([
+                browser,
+                f"--app={target_url}",
+                "--window-size=1440,920",
+                f"--user-data-dir={data_profile}",
+            ])
+            proc.wait()
+            supervisor.stop()
+            return 0
+        webbrowser.open(target_url)
+
+    try:
+        while not supervisor._stop_event.is_set():
+            time.sleep(0.5)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        supervisor.stop()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

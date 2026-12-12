@@ -44,8 +44,12 @@ class Settings(BaseSettings):
     mongo_database: str = "outflo"
     mongo_min_pool_size: int = 10
     mongo_max_pool_size: int = 100
+    use_local_db: bool = False
+    local_db_fallback: bool = True
+    local_db_path: str = ""
+    auto_seed_demo: bool = True
 
-    cors_origins: list[str] = ["http://localhost:3000"]
+    cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
     cors_credentials: bool = True
 
     # AI — set AI_PROVIDER=openai|anthropic (custom OpenAI-compatible providers are DB-configured)

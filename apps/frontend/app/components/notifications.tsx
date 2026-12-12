@@ -95,24 +95,24 @@ function NotificationItem({
     scraping_failure: Search,
   };
 
-  const typeColorMap: Record<string, string> = {
-    campaign: "purple",
-    ai: "cyan",
-    scraping: "green",
-    email: "blue",
-    meeting: "yellow",
-    lead: "pink",
-    system: "gray",
-    security: "red",
-    billing_alert: "yellow",
-    smtp_failure: "green",
-    subscription_expiry: "red",
-    ai_usage_alert: "cyan",
-    scraping_failure: "green",
-  };
+const TYPE_STYLES: Record<string, { bg: string; text: string }> = {
+  campaign: { bg: "bg-violet-500/15", text: "text-violet-400" },
+  ai: { bg: "bg-cyan-500/15", text: "text-cyan-400" },
+  scraping: { bg: "bg-emerald-500/15", text: "text-emerald-400" },
+  email: { bg: "bg-blue-500/15", text: "text-blue-400" },
+  meeting: { bg: "bg-amber-500/15", text: "text-amber-400" },
+  lead: { bg: "bg-pink-500/15", text: "text-pink-400" },
+  system: { bg: "bg-slate-500/15", text: "text-slate-400" },
+  security: { bg: "bg-rose-500/15", text: "text-rose-400" },
+  billing_alert: { bg: "bg-amber-500/15", text: "text-amber-400" },
+  smtp_failure: { bg: "bg-rose-500/15", text: "text-rose-400" },
+  subscription_expiry: { bg: "bg-rose-500/15", text: "text-rose-400" },
+  ai_usage_alert: { bg: "bg-cyan-500/15", text: "text-cyan-400" },
+  scraping_failure: { bg: "bg-rose-500/15", text: "text-rose-400" },
+};
 
   const Icon = typeIconMap[notification.type] || Bell;
-  const color = typeColorMap[notification.type] || "gray";
+  const style = TYPE_STYLES[notification.type] || TYPE_STYLES.system;
 
   return (
     <motion.div
@@ -127,8 +127,8 @@ function NotificationItem({
       )}
     >
       <div className="flex items-start gap-3">
-        <div className={cn("w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0", `bg-${color}-500/10`)}>
-          <Icon className={cn("w-5 h-5", `text-${color}-400`)} />
+        <div className={cn("w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0", style.bg)}>
+          <Icon className={cn("w-5 h-5", style.text)} />
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
@@ -221,7 +221,7 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
 
 export function ToastContainer({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: string) => void }) {
   return (
-    <div className="fixed top-4 right-4 z-50 space-y-2">
+    <div className="fixed bottom-5 right-5 z-[200] space-y-2.5">
       <AnimatePresence>
         {toasts.map((toast) => (
           <ToastItem key={toast.id} toast={toast} onDismiss={() => onDismiss(toast.id)} />

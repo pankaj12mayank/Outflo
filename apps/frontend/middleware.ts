@@ -13,20 +13,22 @@ const SUPER_ADMIN_REDIRECTS: Record<string, string> = {
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  const host = request.headers.get("host");
+  const baseUrl = host ? `${request.nextUrl.protocol}//${host}` : request.url;
 
   if (pathname === "/") {
-    return NextResponse.redirect(new URL("/landing", request.url));
+    return NextResponse.redirect(new URL("/landing", baseUrl));
   }
 
   const target = SUPER_ADMIN_REDIRECTS[pathname];
   if (target) {
-    return NextResponse.redirect(new URL(target, request.url));
+    return NextResponse.redirect(new URL(target, baseUrl));
   }
 
   if (pathname.startsWith("/app") && !pathname.startsWith("/app/super-admin")) {
     const token = request.cookies.get("access_token")?.value;
     if (!token) {
-      const login = new URL("/login", request.url);
+      const login = new URL("/login", baseUrl);
       login.searchParams.set("redirect", pathname);
       return NextResponse.redirect(login);
     }

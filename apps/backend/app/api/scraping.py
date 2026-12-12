@@ -16,6 +16,7 @@ router = APIRouter(prefix="/scraping", tags=["Scraping"])
 _scraping_read = require_permission("scraping", "read")
 _scraping_create = require_permission("scraping", "create")
 _scraping_update = require_permission("scraping", "update")
+_scraping_delete = require_permission("scraping", "delete")
 
 
 class ScrapingJobResponse(BaseModel):
@@ -280,6 +281,25 @@ async def get_job(
         "completed_at": doc.get("completed_at"),
         "error": doc.get("error"),
     }
+
+
+@router.delete("/jobs/{job_id}")
+async def delete_job(
+    job_id: str,
+    current_user: dict = Depends(_scraping_delete),
+):
+    from bson import ObjectId
+    org_id = current_user.get("organization_id")
+    coll = MongoDB.get_collection("scraping_jobs")
+    try:
+        oid = ObjectId(job_id)
+    except Exception:
+        raise HTTPException(400, "Invalid job id")
+    result = await coll.delete_one({"_id": oid, "organization_id": org_id})
+    if result.deleted_count == 0:
+        raise HTTPException(404, "Job not found")
+    await MongoDB.get_collection("scraping_results").delete_many({"job_id": job_id, "organization_id": org_id})
+    return {"success": True}
 
 
 @router.post("/jobs/{job_id}/cancel")

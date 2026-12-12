@@ -128,12 +128,77 @@ function ModelCard({ model, isSelected, onClick }: { model: any; isSelected: boo
   );
 }
 
+const AI_COLOR_STYLES: Record<
+  string,
+  { bg: string; text: string; box: string; dot: string; grad: string }
+> = {
+  purple: {
+    bg: "bg-violet-500/15",
+    text: "text-violet-400",
+    box: "border-violet-500/25 bg-violet-500/10",
+    dot: "bg-violet-400",
+    grad: "bg-gradient-to-r from-violet-500 to-violet-400",
+  },
+  blue: {
+    bg: "bg-blue-500/15",
+    text: "text-blue-400",
+    box: "border-blue-500/25 bg-blue-500/10",
+    dot: "bg-blue-400",
+    grad: "bg-gradient-to-r from-blue-500 to-blue-400",
+  },
+  green: {
+    bg: "bg-emerald-500/15",
+    text: "text-emerald-400",
+    box: "border-emerald-500/25 bg-emerald-500/10",
+    dot: "bg-emerald-400",
+    grad: "bg-gradient-to-r from-emerald-500 to-emerald-400",
+  },
+  yellow: {
+    bg: "bg-amber-500/15",
+    text: "text-amber-400",
+    box: "border-amber-500/25 bg-amber-500/10",
+    dot: "bg-amber-400",
+    grad: "bg-gradient-to-r from-amber-500 to-amber-400",
+  },
+  pink: {
+    bg: "bg-pink-500/15",
+    text: "text-pink-400",
+    box: "border-pink-500/25 bg-pink-500/10",
+    dot: "bg-pink-400",
+    grad: "bg-gradient-to-r from-pink-500 to-pink-400",
+  },
+  cyan: {
+    bg: "bg-cyan-500/15",
+    text: "text-cyan-400",
+    box: "border-cyan-500/25 bg-cyan-500/10",
+    dot: "bg-cyan-400",
+    grad: "bg-gradient-to-r from-cyan-500 to-cyan-400",
+  },
+  red: {
+    bg: "bg-rose-500/15",
+    text: "text-rose-400",
+    box: "border-rose-500/25 bg-rose-500/10",
+    dot: "bg-rose-400",
+    grad: "bg-gradient-to-r from-rose-500 to-rose-400",
+  },
+  gray: {
+    bg: "bg-slate-500/15",
+    text: "text-slate-400",
+    box: "border-slate-500/25 bg-slate-500/10",
+    dot: "bg-slate-400",
+    grad: "bg-gradient-to-r from-slate-500 to-slate-400",
+  },
+};
+
+const PALETTE_KEYS = ["purple", "blue", "green", "yellow", "pink", "cyan"];
+
 function StatCard({ label, value, icon: Icon, color, trend }: any) {
+  const st = AI_COLOR_STYLES[color] || AI_COLOR_STYLES.purple;
   return (
-    <div className="p-5 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent">
+    <div className="p-5 rounded-2xl card-3d-surface border border-white/10 bg-white/[0.03]">
       <div className="flex items-start justify-between mb-3">
-        <div className={cn("w-10 h-10 rounded-lg flex items-center justify-center", `bg-${color}-500/10`)}>
-          <Icon className={cn("w-5 h-5", `text-${color}-400`)} />
+        <div className={cn("w-10 h-10 rounded-lg flex items-center justify-center", st.bg)}>
+          <Icon className={cn("w-5 h-5", st.text)} />
         </div>
         {trend && (
           <span className={cn("text-sm font-medium", trend > 0 ? "text-green-400" : "text-red-400")}>
@@ -141,26 +206,27 @@ function StatCard({ label, value, icon: Icon, color, trend }: any) {
           </span>
         )}
       </div>
-      <div className="text-2xl font-bold mb-1">{value}</div>
-      <div className="text-sm text-gray-400">{label}</div>
+      <div className="text-2xl font-bold mb-1 font-display">{value}</div>
+      <div className="text-sm text-slate-400">{label}</div>
     </div>
   );
 }
 
 function PromptCard({ prompt, onEdit, onCopy }: { prompt: any; onEdit: () => void; onCopy: () => void }) {
   const Icon = prompt.icon;
+  const st = AI_COLOR_STYLES[prompt.color] || AI_COLOR_STYLES.purple;
   return (
-    <div className="p-4 rounded-xl border border-white/5 bg-white/5 hover:bg-white/10 transition-all">
+    <div className="p-4 rounded-xl card-3d-surface border border-white/10 bg-white/[0.03] hover:bg-white/[0.06] transition-all">
       <div className="flex items-start gap-3 mb-3">
-        <div className={cn("w-10 h-10 rounded-lg flex items-center justify-center", `bg-${prompt.color}-500/10`)}>
-          <Icon className={cn("w-5 h-5", `text-${prompt.color}-400`)} />
+        <div className={cn("w-10 h-10 rounded-lg flex items-center justify-center", st.bg)}>
+          <Icon className={cn("w-5 h-5", st.text)} />
         </div>
         <div className="flex-1">
           <div className="font-medium mb-1">{prompt.name}</div>
           <Badge variant="outline" className="text-xs">{prompt.category}</Badge>
         </div>
       </div>
-      <p className="text-sm text-gray-400 mb-3">{prompt.description}</p>
+      <p className="text-sm text-slate-400 mb-3">{prompt.description}</p>
       <div className="flex items-center gap-2">
         <Button variant="outline" size="sm" className="gap-1 flex-1" onClick={onEdit}>
           <Edit3 className="w-3 h-3" />
@@ -177,25 +243,28 @@ function PromptCard({ prompt, onEdit, onCopy }: { prompt: any; onEdit: () => voi
 function UsageChart({ data }: { data: any }) {
   return (
     <div className="space-y-3">
-      {Object.entries(data).map(([feature, stats]: [string, any], i: number) => (
-        <div key={feature}>
-          <div className="flex justify-between text-sm mb-1.5">
-            <span className="capitalize flex items-center gap-1.5">
-              <span className={cn("w-2 h-2 rounded-full", `bg-${["purple", "blue", "green", "yellow", "pink", "cyan"][i % 6]}-400`)} />
-              {feature.replace("_", " ")}
-            </span>
-            <span className="text-gray-400">{stats.count} uses</span>
+      {Object.entries(data).map(([feature, stats]: [string, any], i: number) => {
+        const st = AI_COLOR_STYLES[PALETTE_KEYS[i % 6]] || AI_COLOR_STYLES.purple;
+        return (
+          <div key={feature}>
+            <div className="flex justify-between text-sm mb-1.5">
+              <span className="capitalize flex items-center gap-1.5">
+                <span className={cn("w-2 h-2 rounded-full", st.dot)} />
+                {feature.replace("_", " ")}
+              </span>
+              <span className="text-slate-400">{stats.count} uses</span>
+            </div>
+            <div className="h-2 rounded-full bg-white/5 overflow-hidden">
+              <motion.div
+                initial={{ width: 0 }}
+                animate={{ width: `${Math.min((stats.tokens / 50000) * 100, 100)}%` }}
+                transition={{ delay: i * 0.1, duration: 0.5 }}
+                className={cn("h-full rounded-full", st.grad)}
+              />
+            </div>
           </div>
-          <div className="h-2 rounded-full bg-white/5 overflow-hidden">
-            <motion.div
-              initial={{ width: 0 }}
-              animate={{ width: `${Math.min((stats.tokens / 50000) * 100, 100)}%` }}
-              transition={{ delay: i * 0.1, duration: 0.5 }}
-              className={cn("h-full rounded-full", `bg-gradient-to-r from-${["purple", "blue", "green", "yellow", "pink", "cyan"][i % 6]}-500 to-${["purple", "blue", "green", "yellow", "pink", "cyan"][i % 6]}-400`)}
-            />
-          </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -631,11 +700,14 @@ export default function AISettingsPage() {
               <div>
                 <h3 className="text-lg font-bold mb-4">Reply Classification Categories</h3>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                  {replyCategories.map((cat) => (
-                    <div key={cat.value} className={cn("p-3 rounded-lg border text-center", `border-${cat.color}-500/20 bg-${cat.color}-500/5`)}>
-                      <div className={cn("text-sm font-medium", `text-${cat.color}-400`)}>{cat.label}</div>
-                    </div>
-                  ))}
+                  {replyCategories.map((cat) => {
+                    const st = AI_COLOR_STYLES[cat.color] || AI_COLOR_STYLES.gray;
+                    return (
+                      <div key={cat.value} className={cn("p-3 rounded-lg border text-center", st.box)}>
+                        <div className={cn("text-sm font-medium", st.text)}>{cat.label}</div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </div>

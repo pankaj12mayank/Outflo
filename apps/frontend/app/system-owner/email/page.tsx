@@ -7,6 +7,8 @@ import { SoPageLayout } from "@/app/system-owner/components/SoPageLayout";
 import { getAuthHeaders } from "@/app/lib/auth";
 import Link from "next/link";
 import { Plus, RefreshCw, FileText, Zap, Check, X, Link as LinkIcon, AlertTriangle } from "lucide-react";
+import { Select } from "@/app/components/ui/select";
+import { ConfirmModal } from "@/app/components/premium/modal";
 
 const EVENT_TYPES = [
   { value: "welcome", label: "Welcome" },
@@ -24,6 +26,7 @@ export default function EmailAutomationPage() {
   const [activeSection, setActiveSection] = useState<"templates" | "triggers">("templates");
   const [templates, setTemplates] = useState<any[]>([]);
   const [triggers, setTriggers] = useState<any[]>([]);
+  const [deleteTarget, setDeleteTarget] = useState<{ kind: "template" | "trigger"; id: string } | null>(null);
   
   // Template state
   const [showCreateTemplate, setShowCreateTemplate] = useState(false);
@@ -90,15 +93,8 @@ export default function EmailAutomationPage() {
     }
   };
 
-  const deleteTemplate = async (id: string) => {
-    if (!confirm("Delete this template?")) return;
-    try {
-      await api.delete(`/api/v1/email-engine/templates/${id}`, { headers: getAuthHeaders() });
-      toast.success("Template deleted");
-      loadData();
-    } catch {
-      toast.error("Failed to delete template");
-    }
+  const deleteTemplate = (id: string) => {
+    setDeleteTarget({ kind: "template", id });
   };
 
   // Trigger functions
@@ -121,14 +117,24 @@ export default function EmailAutomationPage() {
     }
   };
 
-  const deleteTrigger = async (id: string) => {
-    if (!confirm("Delete this trigger?")) return;
+  const deleteTrigger = (id: string) => {
+    setDeleteTarget({ kind: "trigger", id });
+  };
+
+  const executeDeleteTarget = async () => {
+    if (!deleteTarget) return;
+    const { kind, id } = deleteTarget;
+    setDeleteTarget(null);
     try {
-      await api.delete(`/api/v1/email-engine/triggers/${id}`, { headers: getAuthHeaders() });
-      toast.success("Trigger deleted");
+      const endpoint =
+        kind === "template"
+          ? `/api/v1/email-engine/templates/${id}`
+          : `/api/v1/email-engine/triggers/${id}`;
+      await api.delete(endpoint, { headers: getAuthHeaders() });
+      toast.success(kind === "template" ? "Template deleted" : "Trigger deleted");
       loadData();
     } catch {
-      toast.error("Failed to delete trigger");
+      toast.error(`Failed to delete ${kind}`);
     }
   };
 
@@ -242,16 +248,16 @@ export default function EmailAutomationPage() {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-300 mb-2">Category</label>
-                    <select
+                    <Select
                       value={newTemplate.category}
-                      onChange={(e) => setNewTemplate({ ...newTemplate, category: e.target.value })}
-                      className="w-full px-4 py-3 rounded-xl bg-[#0a0a0f] border border-white/10 text-white"
-                    >
-                      <option value="General">General</option>
-                      <option value="Welcome">Welcome</option>
-                      <option value="Billing">Billing</option>
-                      <option value="Notification">Notification</option>
-                    </select>
+                      onValueChange={(val) => setNewTemplate({ ...newTemplate, category: val })}
+                      options={[
+                        { value: "General", label: "General" },
+                        { value: "Welcome", label: "Welcome" },
+                        { value: "Billing", label: "Billing" },
+                        { value: "Notification", label: "Notification" },
+                      ]}
+                    />
                   </div>
                 </div>
                 <div>
@@ -363,29 +369,24 @@ export default function EmailAutomationPage() {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-300 mb-2">Event Type *</label>
-                    <select
+                    <Select
                       value={newTrigger.event_type}
-                      onChange={(e) => setNewTrigger({ ...newTrigger, event_type: e.target.value })}
-                      className="w-full px-4 py-3 rounded-xl bg-[#0a0a0f] border border-white/10 text-white"
-                    >
-                      {EVENT_TYPES.map((et) => (
-                        <option key={et.value} value={et.value}>{et.label}</option>
-                      ))}
-                    </select>
+                      onValueChange={(val) => setNewTrigger({ ...newTrigger, event_type: val })}
+                      options={EVENT_TYPES.map((et) => ({ value: et.value, label: et.label }))}
+                    />
                   </div>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-300 mb-2">Template (Optional)</label>
-                  <select
+                  <Select
                     value={newTrigger.template_id}
-                    onChange={(e) => setNewTrigger({ ...newTrigger, template_id: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl bg-[#0a0a0f] border border-white/10 text-white"
-                  >
-                    <option value="">Select template (optional)</option>
-                    {templates.map((t) => (
-                      <option key={t.id || t._id} value={t.id || t._id}>{t.name}</option>
-                    ))}
-                  </select>
+                    onValueChange={(val) => setNewTrigger({ ...newTrigger, template_id: val })}
+                    placeholder="Select template (optional)"
+                    options={[
+                      { value: "", label: "Select template (optional)" },
+                      ...templates.map((t) => ({ value: String(t.id || t._id), label: t.name })),
+                    ]}
+                  />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-300 mb-2">Delay (seconds)</label>
@@ -476,6 +477,16 @@ export default function EmailAutomationPage() {
           )}
         </>
       )}
+
+      <ConfirmModal
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={executeDeleteTarget}
+        title={deleteTarget?.kind === "template" ? "Delete Email Template?" : "Delete Email Trigger?"}
+        description="This action permanently deletes the selected item from the email engine."
+        confirmText="Delete"
+        variant="danger"
+      />
     </SoPageLayout>
   );
 }

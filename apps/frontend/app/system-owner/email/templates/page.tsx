@@ -9,6 +9,8 @@ import {
   RefreshCw, CheckCircle, XCircle, MoreVertical
 } from "lucide-react";
 import { getAuthHeaders } from "@/app/lib/auth";
+import { Select } from "@/app/components/ui/select";
+import { ConfirmModal } from "@/app/components/premium/modal";
 
 export default function EmailTemplatesPage() {
   const [loading, setLoading] = useState(true);
@@ -17,6 +19,7 @@ export default function EmailTemplatesPage() {
   const [filter, setFilter] = useState<"all" | "active" | "inactive" | "draft">("all");
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<any>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const loadTemplates = async () => {
     setLoading(true);
@@ -37,17 +40,22 @@ export default function EmailTemplatesPage() {
     loadTemplates();
   }, [filter]);
 
-  const handleDelete = async (templateId: string) => {
-    if (!confirm("Are you sure you want to delete this template?")) return;
-    
+  const handleDelete = (templateId: string) => {
+    setConfirmDeleteId(templateId);
+  };
+
+  const executeDelete = async () => {
+    if (!confirmDeleteId) return;
     try {
-      await api.delete(`/api/v1/email-engine/templates/${templateId}`, {
+      await api.delete(`/api/v1/email-engine/templates/${confirmDeleteId}`, {
         headers: getAuthHeaders()
       });
       toast.success("Template deleted");
+      setConfirmDeleteId(null);
       loadTemplates();
     } catch (error) {
       toast.error("Failed to delete template");
+      setConfirmDeleteId(null);
     }
   };
 
@@ -94,16 +102,17 @@ export default function EmailTemplatesPage() {
             className="w-full pl-10 pr-4 py-2 rounded-xl bg-white/5 border border-white/10 text-white placeholder-gray-500"
           />
         </div>
-        <select
+        <Select
           value={filter}
-          onChange={(e) => setFilter(e.target.value as any)}
-          className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-white"
-        >
-          <option value="all">All Status</option>
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
-          <option value="draft">Draft</option>
-        </select>
+          onValueChange={(val) => setFilter(val as any)}
+          className="w-44"
+          options={[
+            { value: "all", label: "All Status" },
+            { value: "active", label: "Active" },
+            { value: "inactive", label: "Inactive" },
+            { value: "draft", label: "Draft" },
+          ]}
+        />
       </div>
 
       {loading ? (
@@ -187,6 +196,16 @@ export default function EmailTemplatesPage() {
           }}
         />
       )}
+
+      <ConfirmModal
+        isOpen={Boolean(confirmDeleteId)}
+        onClose={() => setConfirmDeleteId(null)}
+        onConfirm={executeDelete}
+        title="Delete Email Template?"
+        description="Are you sure you want to delete this template?"
+        confirmText="Delete Template"
+        variant="danger"
+      />
     </SoPageLayout>
   );
 }
@@ -251,19 +270,18 @@ function CreateTemplateModal({ onClose, onSuccess }: { onClose: () => void; onSu
         <div className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-300 mb-1">Select Trigger *</label>
-            <select
+            <Select
               value={form.trigger_id}
-              onChange={(e) => {
-                setForm({ ...form, trigger_id: e.target.value });
+              onValueChange={(val) => {
+                setForm({ ...form, trigger_id: val });
                 setTriggerError("");
               }}
-              className="w-full px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-white"
-            >
-              <option value="">Choose a trigger for this template...</option>
-              {triggers.map(t => (
-                <option key={t.id || t._id} value={t.id || t._id}>{t.name} ({t.event_type})</option>
-              ))}
-            </select>
+              placeholder="Choose a trigger for this template..."
+              options={[
+                { value: "", label: "Choose a trigger for this template..." },
+                ...triggers.map((t) => ({ value: String(t.id || t._id), label: `${t.name} (${t.event_type})` })),
+              ]}
+            />
             {triggerError && <p className="text-xs text-yellow-400 mt-1">{triggerError}</p>}
             <p className="text-xs text-gray-500 mt-1">Template can only be created when a trigger is selected</p>
           </div>
@@ -292,18 +310,18 @@ function CreateTemplateModal({ onClose, onSuccess }: { onClose: () => void; onSu
           
           <div>
             <label className="block text-sm font-medium text-gray-300 mb-1">Category</label>
-            <select
+            <Select
               value={form.category}
-              onChange={(e) => setForm({ ...form, category: e.target.value })}
-              className="w-full px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-white"
-            >
-              <option value="general">General</option>
-              <option value="auth">Authentication</option>
-              <option value="billing">Billing</option>
-              <option value="outreach">Outreach</option>
-              <option value="meetings">Meetings</option>
-              <option value="notifications">Notifications</option>
-            </select>
+              onValueChange={(val) => setForm({ ...form, category: val })}
+              options={[
+                { value: "general", label: "General" },
+                { value: "auth", label: "Authentication" },
+                { value: "billing", label: "Billing" },
+                { value: "outreach", label: "Outreach" },
+                { value: "meetings", label: "Meetings" },
+                { value: "notifications", label: "Notifications" },
+              ]}
+            />
           </div>
           
           <div>
@@ -402,31 +420,31 @@ function EditTemplateModal({ template, onClose, onSuccess }: { template: any; on
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-300 mb-1">Category</label>
-              <select
+              <Select
                 value={form.category}
-                onChange={(e) => setForm({ ...form, category: e.target.value })}
-                className="w-full px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-white"
-              >
-                <option value="general">General</option>
-                <option value="auth">Authentication</option>
-                <option value="billing">Billing</option>
-                <option value="outreach">Outreach</option>
-                <option value="meetings">Meetings</option>
-                <option value="notifications">Notifications</option>
-              </select>
+                onValueChange={(val) => setForm({ ...form, category: val })}
+                options={[
+                  { value: "general", label: "General" },
+                  { value: "auth", label: "Authentication" },
+                  { value: "billing", label: "Billing" },
+                  { value: "outreach", label: "Outreach" },
+                  { value: "meetings", label: "Meetings" },
+                  { value: "notifications", label: "Notifications" },
+                ]}
+              />
             </div>
             
             <div>
               <label className="block text-sm font-medium text-gray-300 mb-1">Status</label>
-              <select
+              <Select
                 value={form.status}
-                onChange={(e) => setForm({ ...form, status: e.target.value })}
-                className="w-full px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-white"
-              >
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
-                <option value="draft">Draft</option>
-              </select>
+                onValueChange={(val) => setForm({ ...form, status: val })}
+                options={[
+                  { value: "active", label: "Active" },
+                  { value: "inactive", label: "Inactive" },
+                  { value: "draft", label: "Draft" },
+                ]}
+              />
             </div>
           </div>
           

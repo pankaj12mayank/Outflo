@@ -68,17 +68,20 @@ export default function LoginPage() {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
-        className="relative w-full max-w-md p-8 rounded-2xl border border-white/10 bg-gradient-to-b from-white/5 to-transparent backdrop-blur-xl"
+        className="relative w-full max-w-md p-8 rounded-2xl card-3d-surface border border-white/15 bg-[#0b0e18]/90 backdrop-blur-2xl shadow-[0_24px_70px_-16px_rgba(0,0,0,0.85)]"
       >
         <div className="text-center mb-8">
           <Link href="/landing" className="inline-flex items-center gap-3 mb-6">
-            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-purple-500 to-purple-600 flex items-center justify-center shadow-lg shadow-purple-500/20">
+            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-violet-600 to-fuchsia-600 flex items-center justify-center shadow-[0_10px_28px_-6px_rgba(139,92,246,0.65)]">
               <Zap className="w-6 h-6 text-white" />
             </div>
-            <span className="text-2xl font-bold">Outflo</span>
+            <div className="text-left">
+              <span className="text-2xl font-display font-bold tracking-tight block leading-none">Outflo</span>
+              <span className="text-[11px] font-medium text-violet-300/90 tracking-wide">Powered by SSP</span>
+            </div>
           </Link>
-          <h1 className="text-2xl font-bold mb-2">Welcome back</h1>
-          <p className="text-gray-400">Sign in to your account</p>
+          <h1 className="text-2xl font-display font-bold mb-1.5">Welcome back</h1>
+          <p className="text-slate-400 text-sm">Sign in to your autonomous revenue workspace</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">
@@ -157,12 +160,16 @@ export default function LoginPage() {
           </Button>
         </form>
 
-        <p className="text-center text-sm text-gray-400 mt-6">
+        <p className="text-center text-sm text-slate-400 mt-6">
           Don&apos;t have an account?{" "}
-          <Link href="/register" className="text-purple-400 hover:text-purple-300">
+          <Link href="/register" className="text-violet-400 hover:text-violet-300 font-medium">
             Register
           </Link>
         </p>
+        <div className="mt-5 pt-4 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-500">
+          <span>Powered by SSP</span>
+          <span>MIT Licensed</span>
+        </div>
       </motion.div>
     </div>
   );

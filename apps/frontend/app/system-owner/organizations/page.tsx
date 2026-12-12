@@ -6,6 +6,7 @@ import api from "@/app/lib/api";
 import { SoPageLayout } from "@/app/system-owner/components/SoPageLayout";
 import { Building2, RefreshCw, UserCheck, UserX, Trash2, X, ExternalLink } from "lucide-react";
 import { SYSTEM_OWNER_EMAIL } from "@/app/lib/auth-constants";
+import { ConfirmModal } from "@/app/components/premium/modal";
 
 type Org = {
   id: string;
@@ -38,6 +39,7 @@ export default function SystemOwnerOrganizationsPage() {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Org | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -82,11 +84,14 @@ export default function SystemOwnerOrganizationsPage() {
     load();
   }, []);
 
-  const handleDelete = async () => {
+  const handleDelete = () => {
     if (!selected) return;
-    if (!confirm(`Permanently delete "${selected.name}" and all its CRM data? This cannot be undone.`)) {
-      return;
-    }
+    setConfirmDeleteOpen(true);
+  };
+
+  const executeDeleteOrg = async () => {
+    if (!selected) return;
+    setConfirmDeleteOpen(false);
     setDeleting(true);
     try {
       await api.delete(`/api/v1/organizations/${selected.id}`);
@@ -262,6 +267,17 @@ export default function SystemOwnerOrganizationsPage() {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={confirmDeleteOpen && Boolean(selected)}
+        onClose={() => setConfirmDeleteOpen(false)}
+        onConfirm={executeDeleteOrg}
+        title="Delete Organization?"
+        description={selected ? `Permanently delete "${selected.name}" and all its CRM data? This cannot be undone.` : ""}
+        confirmText="Delete Organization"
+        variant="danger"
+        isLoading={deleting}
+      />
     </SoPageLayout>
   );
 }

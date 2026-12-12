@@ -9,6 +9,8 @@ import {
   Clock, AlertCircle, ArrowRight
 } from "lucide-react";
 import { getAuthHeaders } from "@/app/lib/auth";
+import { Select } from "@/app/components/ui/select";
+import { ConfirmModal } from "@/app/components/premium/modal";
 
 const EVENT_TYPES = [
   { value: "welcome", label: "Welcome", category: "Auth" },
@@ -43,6 +45,7 @@ const EVENT_TYPES = [
 export default function EmailTriggersPage() {
   const [loading, setLoading] = useState(true);
   const [triggers, setTriggers] = useState<any[]>([]);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [templates, setTemplates] = useState<any[]>([]);
   const [filter, setFilter] = useState<"all" | "active" | "inactive">("all");
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -74,17 +77,22 @@ export default function EmailTriggersPage() {
     loadData();
   }, [filter]);
 
-  const handleDelete = async (triggerId: string) => {
-    if (!confirm("Are you sure you want to delete this trigger?")) return;
-    
+  const handleDelete = (triggerId: string) => {
+    setConfirmDeleteId(triggerId);
+  };
+
+  const executeDelete = async () => {
+    if (!confirmDeleteId) return;
     try {
-      await api.delete(`/api/v1/email-engine/triggers/${triggerId}`, {
+      await api.delete(`/api/v1/email-engine/triggers/${confirmDeleteId}`, {
         headers: getAuthHeaders()
       });
       toast.success("Trigger deleted");
+      setConfirmDeleteId(null);
       loadData();
     } catch (error) {
       toast.error("Failed to delete trigger");
+      setConfirmDeleteId(null);
     }
   };
 
@@ -127,15 +135,16 @@ export default function EmailTriggersPage() {
       }
     >
       <div className="flex gap-4 mb-6">
-        <select
+        <Select
           value={filter}
-          onChange={(e) => setFilter(e.target.value as any)}
-          className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-white"
-        >
-          <option value="all">All Status</option>
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
-        </select>
+          onValueChange={(val) => setFilter(val as any)}
+          className="w-44"
+          options={[
+            { value: "all", label: "All Status" },
+            { value: "active", label: "Active" },
+            { value: "inactive", label: "Inactive" },
+          ]}
+        />
       </div>
 
       {loading ? (
@@ -248,6 +257,16 @@ export default function EmailTriggersPage() {
           }}
         />
       )}
+
+      <ConfirmModal
+        isOpen={Boolean(confirmDeleteId)}
+        onClose={() => setConfirmDeleteId(null)}
+        onConfirm={executeDelete}
+        title="Delete Email Trigger?"
+        description="Are you sure you want to delete this trigger?"
+        confirmText="Delete Trigger"
+        variant="danger"
+      />
     </SoPageLayout>
   );
 }
@@ -303,17 +322,14 @@ function CreateTriggerModal({ templates, onClose, onSuccess }: { templates: any[
           
           <div>
             <label className="block text-sm font-medium text-gray-300 mb-1">Event Type *</label>
-            <select
+            <Select
               value={form.event_type}
-              onChange={(e) => setForm({ ...form, event_type: e.target.value })}
-              className="w-full px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-white"
-            >
-              {EVENT_TYPES.map(event => (
-                <option key={event.value} value={event.value}>
-                  {event.label} ({event.category})
-                </option>
-              ))}
-            </select>
+              onValueChange={(val) => setForm({ ...form, event_type: val })}
+              options={EVENT_TYPES.map((event) => ({
+                value: event.value,
+                label: `${event.label} (${event.category})`,
+              }))}
+            />
           </div>
           
           <div>
@@ -324,16 +340,15 @@ function CreateTriggerModal({ templates, onClose, onSuccess }: { templates: any[
                 <a href="/system-owner/email/templates" className="underline mt-1 inline-block">Create a template first →</a>
               </div>
             ) : (
-              <select
+              <Select
                 value={form.template_id}
-                onChange={(e) => setForm({ ...form, template_id: e.target.value })}
-                className="w-full px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-white"
-              >
-                <option value="">Select a template</option>
-                {templates.map(t => (
-                  <option key={t._id || t.id} value={t._id || t.id}>{t.name}</option>
-                ))}
-              </select>
+                onValueChange={(val) => setForm({ ...form, template_id: val })}
+                placeholder="Select a template"
+                options={[
+                  { value: "", label: "Select a template" },
+                  ...templates.map((t) => ({ value: String(t._id || t.id), label: t.name })),
+                ]}
+              />
             )}
           </div>
           
@@ -349,15 +364,15 @@ function CreateTriggerModal({ templates, onClose, onSuccess }: { templates: any[
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-300 mb-1">Priority</label>
-              <select
-                value={form.priority}
-                onChange={(e) => setForm({ ...form, priority: parseInt(e.target.value) })}
-                className="w-full px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-white"
-              >
-                <option value={1}>High</option>
-                <option value={5}>Normal</option>
-                <option value={10}>Low</option>
-              </select>
+              <Select
+                value={String(form.priority)}
+                onValueChange={(val) => setForm({ ...form, priority: parseInt(val, 10) })}
+                options={[
+                  { value: "1", label: "High" },
+                  { value: "5", label: "Normal" },
+                  { value: "10", label: "Low" },
+                ]}
+              />
             </div>
           </div>
           
@@ -449,15 +464,11 @@ function EditTriggerModal({ trigger, templates, onClose, onSuccess }: { trigger:
           
           <div>
             <label className="block text-sm font-medium text-gray-300 mb-1">Email Template</label>
-            <select
+            <Select
               value={form.template_id}
-              onChange={(e) => setForm({ ...form, template_id: e.target.value })}
-              className="w-full px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-white"
-            >
-              {templates.map(t => (
-                <option key={t.id || t._id} value={t.id || t._id}>{t.name}</option>
-              ))}
-            </select>
+              onValueChange={(val) => setForm({ ...form, template_id: val })}
+              options={templates.map((t) => ({ value: String(t.id || t._id), label: t.name }))}
+            />
           </div>
           
           <div className="grid grid-cols-2 gap-4">
@@ -472,14 +483,14 @@ function EditTriggerModal({ trigger, templates, onClose, onSuccess }: { trigger:
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-300 mb-1">Status</label>
-              <select
+              <Select
                 value={form.status}
-                onChange={(e) => setForm({ ...form, status: e.target.value })}
-                className="w-full px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-white"
-              >
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
-              </select>
+                onValueChange={(val) => setForm({ ...form, status: val })}
+                options={[
+                  { value: "active", label: "Active" },
+                  { value: "inactive", label: "Inactive" },
+                ]}
+              />
             </div>
           </div>
         </div>

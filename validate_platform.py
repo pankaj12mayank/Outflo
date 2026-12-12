@@ -96,7 +96,7 @@ class PlatformValidator:
             else:
                 self.print_warning(f"Page not found: /{name}")
 
-        component_dirs = ["ui", "premium", "cms", "landing"]
+        component_dirs = ["ui", "premium", "toast"]
         for comp_dir in component_dirs:
             path = frontend / "components" / comp_dir
             if path.exists():
@@ -224,7 +224,7 @@ class PlatformValidator:
         if rbac_model.exists():
             content = rbac_model.read_text()
             
-            role_pattern = r'Role\.(SYSTEM_OWNER|ORGANIZATION_ADMIN|TEAM_MEMBER)'
+            role_pattern = r'["\'](system_owner|organization_admin|team_member)["\']'
             roles = re.findall(role_pattern, content)
             
             self.print_success(f"Found {len(set(roles))} roles defined")

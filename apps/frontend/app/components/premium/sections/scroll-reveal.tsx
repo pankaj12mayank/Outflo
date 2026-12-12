@@ -201,8 +201,13 @@ export function Counter({
           observer.unobserve(element);
         }
       },
-      { threshold: 0.5 }
+      { threshold: 0.05 }
     );
+
+    const rect = element.getBoundingClientRect();
+    if (rect.top < window.innerHeight && !hasStarted) {
+      setHasStarted(true);
+    }
 
     observer.observe(element);
     return () => observer.disconnect();

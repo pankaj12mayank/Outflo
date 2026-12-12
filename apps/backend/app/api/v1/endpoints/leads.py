@@ -3,8 +3,8 @@ Leads API Endpoints (MongoDB)
 """
 
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Query
-from typing import List, Optional
-from pydantic import BaseModel
+from typing import Any, List, Optional
+from pydantic import BaseModel, field_validator
 from datetime import datetime
 import io
 import csv
@@ -19,19 +19,26 @@ _DEFAULT_ENRICH_FIELDS = ["company_info", "job_title"]
 
 class LeadResponse(BaseModel):
     id: str
-    email: str
-    first_name: str = None
-    last_name: str = None
-    company: str = None
-    phone: str = None
-    job_title: str = None
-    linkedin_url: str = None
-    location: str = None
-    country: str = None
-    industry: str = None
-    status: str = "new"
-    source: str = None
-    created_at: str = None
+    email: str = ""
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    company: Optional[str] = None
+    phone: Optional[str] = None
+    job_title: Optional[str] = None
+    linkedin_url: Optional[str] = None
+    location: Optional[str] = None
+    country: Optional[str] = None
+    industry: Optional[str] = None
+    status: Optional[str] = "new"
+    source: Optional[str] = None
+    created_at: Optional[str] = None
+
+    @field_validator("created_at", mode="before")
+    @classmethod
+    def _coerce_created_at(cls, v: Any) -> Optional[str]:
+        if isinstance(v, datetime):
+            return v.isoformat()
+        return None if v is None else str(v)
 
 
 class BulkIdsRequest(BaseModel):

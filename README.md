@@ -1,183 +1,160 @@
-# Outflo - AI Outreach Automation Platform
+<div align="center">
 
-A production-ready, enterprise-grade SaaS platform for AI-powered outreach automation with lead generation, campaign management, and analytics.
+# ⚡ Outflo — Autonomous AI Outreach Platform
 
-## 🚀 Features
+### **Powered by SSP** · Local Windows Desktop App (`.exe`) · Progressive Web App (PWA)
 
-- **Lead Management** - Import, enrich, and manage leads with AI-powered data enrichment
-- **Campaign Automation** - Create and manage email campaigns with sequences
-- **AI Studio** - Generate personalized emails, analyze replies, and optimize outreach
-- **Web Scraping** - Extract leads from websites, LinkedIn, Google Maps
-- **Analytics Dashboard** - Real-time insights into campaign performance
-- **Multi-tenant Architecture** - Organization-level access control
-- **System Owner Panel** - Platform-wide management, plans, and monitoring
-- **SMTP Integration** - Custom email sending configuration
+[![License: MIT](https://img.shields.io/badge/License-MIT-7c3aed.svg)](LICENSE)
+[![Powered by SSP](https://img.shields.io/badge/Powered%20by-SSP-6d28d9.svg)](#credits--license)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20.exe%20%7C%20PWA%20%7C%20Web-059669.svg)](#quick-start)
+[![Backend](https://img.shields.io/badge/Backend-FastAPI%20%2B%20LocalDB%2FMongoDB-0284c7.svg)](docs/ARCHITECTURE.md)
+[![Frontend](https://img.shields.io/badge/Frontend-Next.js%2014%20App%20Router-111827.svg)](docs/ARCHITECTURE.md)
 
-## 🛠️ Tech Stack
+An end-to-end B2B lead discovery, real website enrichment, AI copywriting, multi-step drip sequencing, and outreach automation workspace — architected to eliminate **90%+ of manual outbound setup** via the **Zero-Touch Autopilot** engine, packaged for **offline-ready PWA** browsers and a **standalone Local Windows `.exe`**.
 
-### Backend
-- **FastAPI** - Modern Python web framework
-- **MongoDB** - NoSQL database with motor async driver
-- **JWT Authentication** - Secure token-based auth
-- **RBAC** - Role-based access control
+</div>
 
-### Frontend
-- **Next.js 14** - React framework with App Router
-- **TailwindCSS** - Utility-first CSS framework
-- **Framer Motion** - Animation library
-- **Recharts** - Chart components
-- **Lucide React** - Icon library
-- **ShadCN** - UI component design system
+---
 
-## 📋 Requirements
+## ✨ Key Capabilities
 
-- Python 3.9+
-- Node.js 18+
-- MongoDB (local or cloud)
-- An AI provider API key (OpenAI, Anthropic, or any OpenAI-compatible endpoint)
+- **🤖 Zero-Touch Autopilot (`/app/automation`):** One-click end-to-end pipeline connecting scraping/discovery → automatic CRM ingest & deduplication → domain/website metadata enrichment → AI personalization → sequence creation & lead enrollment → background APScheduler email drip execution.
+- **🎯 Multi-Source Lead Discovery (`/app/scraping`):** Google Maps Business Scraper, Website Contact Crawler, LinkedIn Enrichment, and Smart CSV Column Mapper — auto-ingesting directly into deduplicated CRM leads.
+- **📊 High-Contrast SSP Obsidian 3D UI:** Volumetric 3D hover cards (`Card3D`), `Plus Jakarta Sans` + `Inter` + `JetBrains Mono` typography, accessible WCAG AA violet CTAs, global React Query network progress bar, consolidated bottom-right toast stack, Radix UI Select & Dialog portals (zero native browser `<select>` / `confirm()` traps), and `⌘K` / `Ctrl+K` Command Palette.
+- **🗄️ Zero-Config Persistent `LocalDB` + Optional MongoDB:** Automatic pure-Python SQLite Motor-compatible storage (`%LOCALAPPDATA%\Outflo\outflo_local.db`) with seamless fallback when `mongod` is not running locally.
+- **🖥️ Standalone Windows `.exe` + Installable PWA:** Ships as a self-contained Windows desktop bundle (`deploy/windows/build_exe.ps1` → `dist/Outflo/Outflo.exe`) launching FastAPI + Next.js Standalone + Edge/Chrome App Window mode, plus full PWA support (`/manifest.webmanifest`, `/sw.js`, `/offline`).
+- **🔐 Role-Based Access & System Owner Console:** Fine-grained RBAC across `organization_admin`, `team_member`, and isolated `system_owner` admin console (`/system-owner/dashboard`, billing, SMTP, email engine templates/triggers, CMS, AI providers, and health diagnostics).
 
-## ⚡ Quick Start
+---
 
-### Option 1: Run Script (Windows)
-```bash
-.\run.bat
+## 📸 Platform Screenshots (Redesigned 3D UI)
+
+### Public Landing & Volumetric Obsidian Auth
+
+| Landing Page (`Powered by SSP` · `MIT`) | Sign In (`3D Obsidian Card`) |
+|---|---|
+| ![Outflo Landing Page](docs/screenshots/01-landing.png) | ![Outflo Login](docs/screenshots/02-login.png) |
+
+### Organization Workspace & Zero-Touch Automation
+
+| Executive Dashboard | Zero-Touch Autopilot (`92% Automated`) |
+|---|---|
+| ![Outflo Dashboard](docs/screenshots/03-dashboard.png) | ![Outflo Autopilot](docs/screenshots/04-autopilot.png) |
+
+| Leads CRM + Bottom-Right Toast Stack | Outreach Campaigns (`FilterBar` + `Pagination`) |
+|---|---|
+| ![Outflo Leads CRM](docs/screenshots/05-leads.png) | ![Outflo Campaigns](docs/screenshots/06-campaigns.png) |
+
+| Automated Drip Sequences | `⌘K` Global Command Palette |
+|---|---|
+| ![Outflo Sequences](docs/screenshots/07-sequences.png) | ![Outflo Command Palette](docs/screenshots/08-command-palette.png) |
+
+### System Owner Operations Console
+
+| System Owner Dashboard (`admin@outflo.com`) |
+|---|
+| ![Outflo System Owner Dashboard](docs/screenshots/09-system-owner.png) |
+
+---
+
+## 🚀 Quick Start
+
+### Option 1 — Local Windows Desktop App (`Outflo.exe`, Zero External Dependencies)
+
+Build and self-verify the standalone Windows executable:
+
+```powershell
+# From repository root
+powershell -ExecutionPolicy Bypass -File deploy\windows\build_exe.ps1
 ```
 
-### Option 2: Manual Setup
+Launch the desktop app (opens native Edge/Chrome `--app` window and persists all data in `%LOCALAPPDATA%\Outflo\outflo_local.db`):
 
-**Backend:**
-```bash
-cd apps/backend
-python -m venv venv
-venv\Scripts\activate
-pip install -r requirements.txt
-python -m uvicorn app.main:app --reload
+```powershell
+.\dist\Outflo\Outflo.exe
 ```
 
-**Frontend:**
-```bash
+Useful CLI flags for CI/diagnostics:
+- `.\dist\Outflo\Outflo.exe --check` — Starts FastAPI + Standalone UI + LocalDB, runs `/health` and `/api/v1/ready`, prints JSON verification report, and exits cleanly.
+- `.\dist\Outflo\Outflo.exe --no-browser` — Keeps local API (`127.0.0.1:8000`) & PWA UI (`127.0.0.1:3000`) running headlessly without opening a browser window.
+
+---
+
+### Option 2 — Development Mode (Web + PWA)
+
+**1. Install dependencies:**
+
+```powershell
+# Backend (Python 3.11+)
+pip install -r apps/backend/requirements.txt
+
+# Frontend (Node.js 18+)
 cd apps/frontend
 npm install
+```
+
+**2. Run Backend & Frontend (zero external MongoDB required — `LocalDB` activates automatically if MongoDB is absent):**
+
+```powershell
+# Terminal 1: FastAPI API + APScheduler
+cd apps/backend
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+
+# Terminal 2: Next.js UI + PWA
+cd apps/frontend
 npm run dev
 ```
 
-## 🔐 Login Credentials
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000) (or install as a PWA directly from Chrome/Edge's address bar icon or sidebar topbar **Install App** button).
 
-These seeded accounts are available in a fresh local database. Change the
-passwords before deploying to production.
+---
 
-| Role | Email | Password | Login URL |
-|------|-------|----------|-----------|
-| System Owner (platform admin) | `admin@outflo.com` | `Admin@123` | http://localhost:3000/login |
-| Organization Admin (Test Org) | `orgadmin@test.com` | `Test@1234` | http://localhost:3000/login |
-| Organization Admin (Test Company) | `testorg@demo.com` | `Test@1234` | http://localhost:3000/login |
-| Team Member (Test Company) | `teammember@test.com` | `Test@1234` | http://localhost:3000/login |
+## 🔑 Default Development Credentials
 
-**Team Members:** inviting a member from **Team** creates a real login account
-with the temporary password `Test@1234` (override with
-`TEAM_MEMBER_DEFAULT_PASSWORD`). The invited user can sign in immediately and
-change their password afterwards.
+Zero-touch seeding initializes a ready workspace automatically on first run:
 
-### Role access
+| Persona | Email | Password | Portal |
+|---|---|---|---|
+| **Organization Admin** | `orgadmin@test.com` | `Test@1234` | `/app/dashboard` |
+| **Team Member** | `teammember@test.com` | `Test@1234` | `/app/dashboard` |
+| **System Owner** | `admin@outflo.com` | `Admin@123` (dev only) | `/system-owner/dashboard` |
 
-| Area | System Owner | Org Admin | Team Member |
-|------|--------------|-----------|-------------|
-| System Owner panel (`/system-owner/*`) | ✅ | ❌ | ❌ |
-| Platform-wide AI providers (no organization) | ✅ | ❌ | ❌ |
-| Organization AI providers (`/app/ai-providers`) | ✅ (all orgs) | ✅ (own org) | Read only |
-| Leads, campaigns, sequences | ✅ | ✅ | Per permissions |
-| Billing, plans, organizations | ✅ | Read own | ❌ |
+> [!IMPORTANT]
+> For non-desktop/public deployments (`APP_ENV=production`), explicitly configure `SECRET_KEY`, `SYSTEM_OWNER_JWT_SECRET`, and `SYSTEM_OWNER_PASSWORD` via environment variables. Local `.exe` installs automatically generate and persist random 64-char machine secrets in `%LOCALAPPDATA%\Outflo\desktop_secrets.json`.
 
-### AI provider setup
+---
 
-- Organization users: **AI Providers** → `http://localhost:3000/app/ai-providers`
-- System owners: **System Owner → AI Providers** → `http://localhost:3000/system-owner/ai-providers`
-- Add a provider with a name, type (OpenAI / Anthropic / Custom), base URL, and
-  API key, then **Fetch models**, pick a default model, **Test**, and **Save**.
-- Custom providers use the OpenAI-compatible protocol (Groq, Together, Azure
-  OpenAI, OpenRouter, local gateways, etc.).
+## 🧭 Automation Workflow (90%+ Effort Reduction)
 
-## 📁 Project Structure
+1. **Discover** prospects via Google Maps / Website Crawler / CSV Import / LinkedIn (`/app/scraping`).
+2. **Auto-Ingest & Score** — completed jobs automatically deduplicate and score leads (`0–100`) into `leads`.
+3. **One-Click Autopilot** (`/app/automation`) — creates a Campaign, builds a 3-step AI-personalized Drip Sequence, generates bespoke openers/subjects via active AI provider (or deterministic template fallback), enrolls qualified leads, and queues scheduler tasks.
+4. **Execute & Triage** — `APScheduler` background worker enriches pending domains, sends SMTP or simulated outreach, tracks opens/clicks/bounces, and auto-pauses sequences upon prospect reply.
 
-```
-Outflo/
-├── apps/
-│   ├── backend/          # FastAPI application
-│   │   ├── app/
-│   │   │   ├── api/      # API endpoints
-│   │   │   ├── core/     # Core utilities
-│   │   │   ├── db/       # Database connections
-│   │   │   ├── models/  # MongoDB models
-│   │   │   ├── middleware/ # Auth middleware
-│   │   │   └── services/ # Business logic
-│   │   └── tests/        # Backend tests
-│   └── frontend/         # Next.js application
-│       ├── app/
-│       │   ├── app/      # User dashboard routes
-│       │   ├── system-owner/ # Admin routes
-│       │   ├── components/  # UI components
-│       │   ├── hooks/    # React hooks
-│       │   └── lib/      # Utilities
-│       └── tests/        # Frontend tests
-├── docs/                # Architecture docs
-├── .env                 # Environment variables
-├── run.bat              # Quick start script
-├── Dockerfile.*         # Docker configs
-└── docker-compose.yml   # Docker compose
-```
+---
 
-## 🔧 Environment Variables
+## 🧪 Verification & Quality Checks
 
-### Backend (.env)
-```env
-MONGO_URL=mongodb://localhost:27017
-MONGO_DATABASE=outflo
-SECRET_KEY=your-secret-key
-DEBUG=true
-PORT=8000
-```
+```powershell
+# 1. Platform structure & RBAC validation (68 checks)
+python validate_platform.py
 
-### Frontend (.env.local)
-```env
-NEXT_PUBLIC_API_URL=http://localhost:8000
-NEXT_PUBLIC_APP_URL=http://localhost:3000
-```
-
-## 📡 API Documentation
-
-Once backend is running:
-- Swagger UI: http://localhost:8000/docs
-- ReDoc: http://localhost:8000/redoc
-
-## 🧪 Testing
-
-```bash
-# Backend — use the project virtualenv, not global Python
+# 2. Backend test suite (FastAPI, LocalDB, RBAC, Automation, API)
 cd apps/backend
-venv\Scripts\activate
 python -m pytest -q
 
-# Frontend
+# 3. Frontend unit tests, ESLint, and Next.js production build
 cd apps/frontend
-npm run test
+npm run test -- --run
+npm run lint
+npm run build
 ```
 
-## 🚢 Deploy (no Docker required)
+See [MANUAL_QA_CHECKLIST.md](MANUAL_QA_CHECKLIST.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for full operational details.
 
-Free hosting: **Vercel** (frontend) + **Render** (backend) + **MongoDB Atlas** (database).
+---
 
-Step-by-step guide: [docs/DEPLOY_VERCEL_RENDER.md](docs/DEPLOY_VERCEL_RENDER.md)
+## 📜 Credits & License
 
-System Owner setup & test checklist: http://localhost:3000/system-owner/setup
-
-## 🐳 Docker (optional)
-
-Docker is optional for local/dev only. Production deploy does not require Docker.
-
-## 📄 License
-
-Private - All rights reserved
-
-## 👨‍💻 Support
-
-For issues and questions, contact the development team.
+- **Platform Attribution:** **Powered by SSP**
+- **License:** Distributed under the **MIT License** — see [LICENSE](LICENSE) for full text.

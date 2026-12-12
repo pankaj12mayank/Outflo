@@ -19,6 +19,8 @@ import {
 import { cn } from "@/app/lib/utils";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
+import { Select } from "@/app/components/ui/select";
+import { ConfirmModal } from "@/app/components/premium/modal";
 import { useAuth } from "@/app/hooks/useAuth";
 import { toast } from "@/app/components/toast";
 import { PageError, PageLoading } from "@/app/components/page-state";
@@ -92,6 +94,7 @@ export default function SettingsPage() {
   const [showCreateKeyModal, setShowCreateKeyModal] = useState(false);
   const [newKeyName, setNewKeyName] = useState("");
   const [newKeyPurpose, setNewKeyPurpose] = useState("");
+  const [keyAction, setKeyAction] = useState<{ type: "regenerate" | "delete"; id: number } | null>(null);
 
   const showSaved = (message: string = "Saved successfully!") => {
     setSaveMessage(message);
@@ -181,17 +184,23 @@ export default function SettingsPage() {
   };
 
   const handleRegenerateKey = (id: number) => {
-    if (confirm("Are you sure you want to regenerate this key? The old key will stop working.")) {
-      setApiKeys(apiKeys.map(k => k.id === id ? { ...k, key: `sk_${Math.random().toString(36).substring(2, 18)}` } : k));
-      toast.success("Key regenerated", "Stored locally until API key management ships.");
-    }
+    setKeyAction({ type: "regenerate", id });
   };
 
   const handleDeleteKey = (id: number) => {
-    if (confirm("Are you sure you want to delete this API key?")) {
-      setApiKeys(apiKeys.filter(k => k.id !== id));
+    setKeyAction({ type: "delete", id });
+  };
+
+  const executeKeyAction = () => {
+    if (!keyAction) return;
+    if (keyAction.type === "regenerate") {
+      setApiKeys(apiKeys.map(k => k.id === keyAction.id ? { ...k, key: `sk_${Math.random().toString(36).substring(2, 18)}` } : k));
+      toast.success("Key regenerated", "Stored locally until API key management ships.");
+    } else {
+      setApiKeys(apiKeys.filter(k => k.id !== keyAction.id));
       toast.delete("API key");
     }
+    setKeyAction(null);
   };
 
   const handleCopyKey = (key: string) => {
@@ -297,16 +306,16 @@ export default function SettingsPage() {
                   </div>
                   <div>
                     <label className="block text-sm font-medium mb-2">Timezone</label>
-                    <select
+                    <Select
                       value={profileForm.timezone}
-                      onChange={(e) => setProfileForm({ ...profileForm, timezone: e.target.value })}
-                      className="w-full px-4 py-2 rounded-xl border border-white/10 bg-white/5 text-white"
-                    >
-                      <option value="America/New_York">America/New_York (EST)</option>
-                      <option value="America/Los_Angeles">America/Los_Angeles (PST)</option>
-                      <option value="Europe/London">Europe/London (GMT)</option>
-                      <option value="Asia/Tokyo">Asia/Tokyo (JST)</option>
-                    </select>
+                      onValueChange={(val) => setProfileForm({ ...profileForm, timezone: val })}
+                      options={[
+                        { value: "America/New_York", label: "America/New_York (EST)" },
+                        { value: "America/Los_Angeles", label: "America/Los_Angeles (PST)" },
+                        { value: "Europe/London", label: "Europe/London (GMT)" },
+                        { value: "Asia/Tokyo", label: "Asia/Tokyo (JST)" },
+                      ]}
+                    />
                   </div>
                 </div>
 
@@ -556,6 +565,20 @@ export default function SettingsPage() {
           )}
         </div>
       </div>
+
+      <ConfirmModal
+        isOpen={Boolean(keyAction)}
+        onClose={() => setKeyAction(null)}
+        onConfirm={executeKeyAction}
+        title={keyAction?.type === "regenerate" ? "Regenerate API Key?" : "Delete API Key?"}
+        description={
+          keyAction?.type === "regenerate"
+            ? "The previous API key will immediately stop working."
+            : "This API key will be permanently revoked."
+        }
+        confirmText={keyAction?.type === "regenerate" ? "Regenerate" : "Delete"}
+        variant={keyAction?.type === "regenerate" ? "warning" : "danger"}
+      />
     </div>
   );
 }

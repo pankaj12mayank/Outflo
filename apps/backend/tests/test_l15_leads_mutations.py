@@ -13,12 +13,12 @@ client = TestClient(app)
 
 
 def test_lead_enrich_route_registered():
-    paths = [getattr(r, "path", "") or "" for r in app.routes]
+    paths = list((app.openapi().get("paths") or {}).keys())
     assert any("/leads/{lead_id}/enrich" in p or p.endswith("/enrich") for p in paths)
 
 
 def test_lead_delete_route_registered():
-    paths = [getattr(r, "path", "") or "" for r in app.routes]
+    paths = list((app.openapi().get("paths") or {}).keys())
     assert any("{lead_id}" in p and "leads" in p for p in paths)
 
 

@@ -9,6 +9,7 @@ import {
   Calendar, Bot, Menu, X, Play, Star, Quote, ChevronUp,
 } from "lucide-react";
 import { ScrollProgress, ScrollReveal, Counter } from "@/app/components/premium/sections";
+import { Card3D } from "@/app/components/global";
 
 const DEFAULT_CONTENT = {
   hero: {
@@ -46,9 +47,9 @@ const DEFAULT_CONTENT = {
     { question: "Can I migrate from another platform?", answer: "Absolutely! Our team handles full migration including campaigns, sequences, and historical data.", active: true },
   ],
   footer: {
-    company: "Outflo Inc.",
+    company: "Outflo • Powered by SSP",
     email: "hello@outflo.com",
-    copyright: `© ${new Date().getFullYear()} Outflo. All rights reserved.`,
+    copyright: `© ${new Date().getFullYear()} Outflo — Powered by SSP. Licensed under the MIT License.`,
   },
 };
 
@@ -80,18 +81,16 @@ export default function LandingPage() {
   const [content, setContent] = useState<LandingContent>(DEFAULT_CONTENT);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
-  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
     fetchContent();
   }, []);
 
   const fetchContent = async () => {
     try {
       const [cmsRes, plansRes] = await Promise.all([
-        api.get("/api/v1/cms/landing/content"),
-        api.get("/api/v1/plans/landing"),
+        api.get("/api/v1/cms/landing/content", { skipGlobalErrorToast: true } as any),
+        api.get("/api/v1/plans/landing", { skipGlobalErrorToast: true } as any),
       ]);
       if (cmsRes.data?.content) {
         const merged = { ...cmsRes.data.content };
@@ -101,8 +100,8 @@ export default function LandingPage() {
         }
         setContent(merged);
       }
-    } catch (error) {
-      console.log("Using default landing content");
+    } catch {
+      // Fallback to default static landing content silently
     }
   };
 
@@ -110,35 +109,30 @@ export default function LandingPage() {
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
   };
 
-  if (!mounted) {
-    return (
-      <div className="min-h-screen bg-[#0a0a0f] flex items-center justify-center">
-        <div className="w-12 h-12 border-4 border-purple-500 border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
-  }
-
   return (
-    <div className="min-h-screen bg-[#0a0a0f] text-white overflow-x-hidden">
+    <div className="min-h-screen bg-[#05060b] text-white overflow-x-hidden">
       <ScrollProgress />
 
       {/* Navigation */}
-      <nav className="fixed top-0 left-0 right-0 z-50 bg-[#0a0a0f]/90 backdrop-blur-xl border-b border-white/5">
-        <div className="max-w-[1600px] mx-auto px-8 py-5">
+      <nav className="fixed top-0 left-0 right-0 z-50 bg-[#05060b]/85 backdrop-blur-2xl border-b border-white/10">
+        <div className="max-w-[1600px] mx-auto px-6 sm:px-8 py-4">
           <div className="flex items-center justify-between">
             <Link href="/" className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-purple-500 to-purple-600 flex items-center justify-center shadow-lg shadow-purple-500/20">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#6d28d9] to-[#8b5cf6] flex items-center justify-center shadow-[0_6px_22px_rgba(109,40,217,0.45)]">
                 <Zap className="w-5 h-5 text-white" />
               </div>
-              <span className="text-2xl font-bold">Outflo</span>
+              <div>
+                <span className="text-xl font-display font-bold block leading-none">Outflo</span>
+                <span className="text-[10px] font-mono text-violet-300/80 uppercase tracking-widest">Powered by SSP</span>
+              </div>
             </Link>
 
-            <div className="hidden md:flex items-center gap-10">
-              <button onClick={() => scrollToSection("features")} className="text-base text-gray-300 hover:text-white transition-colors font-medium">Features</button>
-              <button onClick={() => scrollToSection("pricing")} className="text-base text-gray-300 hover:text-white transition-colors font-medium">Pricing</button>
-              <button onClick={() => scrollToSection("faq")} className="text-base text-gray-300 hover:text-white transition-colors font-medium">FAQ</button>
-              <Link href="/login" className="text-base text-gray-300 hover:text-white transition-colors font-medium">Sign in</Link>
-              <Link href="/register" className="px-6 py-3 bg-purple-500 hover:bg-purple-600 rounded-xl text-sm font-semibold transition-all hover:shadow-lg hover:shadow-purple-500/25">
+            <div className="hidden md:flex items-center gap-8">
+              <button onClick={() => scrollToSection("features")} className="text-sm text-slate-300 hover:text-white transition-colors font-medium">Features</button>
+              <button onClick={() => scrollToSection("pricing")} className="text-sm text-slate-300 hover:text-white transition-colors font-medium">Pricing</button>
+              <button onClick={() => scrollToSection("faq")} className="text-sm text-slate-300 hover:text-white transition-colors font-medium">FAQ</button>
+              <Link href="/login" className="text-sm text-slate-300 hover:text-white transition-colors font-medium">Sign in</Link>
+              <Link href="/register" className="px-5 py-2.5 bg-gradient-to-r from-[#6d28d9] to-[#7c3aed] hover:from-[#7c3aed] hover:to-[#8b5cf6] rounded-xl text-sm font-semibold text-white shadow-[0_6px_22px_rgba(109,40,217,0.45)] transition-all">
                 Start Free
               </Link>
             </div>
@@ -170,27 +164,32 @@ export default function LandingPage() {
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[900px] h-[900px] bg-purple-500/20 rounded-full blur-[140px]" />
         
         <div className="max-w-6xl mx-auto text-center relative z-10">
-          <div className="animate-fade-up">
-            <span className="inline-block px-6 py-3 bg-purple-500/15 border border-purple-500/30 rounded-full text-sm text-purple-400 font-semibold mb-10">
-              AI-Powered Outreach Platform
+          <div>
+            <span className="inline-block px-6 py-2.5 bg-violet-500/15 border border-violet-500/35 rounded-full text-sm text-violet-300 font-semibold mb-8">
+              AI-Powered Outreach Platform • Powered by SSP
             </span>
             
-            <h1 className="text-4xl sm:text-5xl md:text-4xl md:text-5xl font-bold mb-8 leading-tight bg-gradient-to-r from-white via-white to-gray-400 bg-clip-text text-transparent">
-              Scale Your Outreach with AI That Actually Works
+            <h1 className="text-4xl sm:text-5xl md:text-6xl font-display font-bold mb-7 leading-[1.1] tracking-tight text-white">
+              Scale Your Outreach with{" "}
+              <span className="text-gradient">AI That Actually Works</span>
             </h1>
             
             <p className="text-lg sm:text-xl text-gray-400 mb-12 max-w-2xl mx-auto leading-relaxed">
               Stop wasting time on manual outreach. Outflo's AI discovers, personalizes, and automates your entire outbound process so you can focus on closing deals.
             </p>
             
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-6 mb-10">
-              <Link href="/register" className="w-full sm:w-auto px-8 py-4 bg-purple-500 hover:bg-purple-600 rounded-xl font-bold text-base text-center transition-all hover:scale-105 hover:shadow-2xl hover:shadow-purple-500/30 flex items-center justify-center gap-3">
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-5 mb-10">
+              <Link href="/register" className="w-full sm:w-auto px-8 py-4 bg-gradient-to-r from-[#6d28d9] to-[#7c3aed] hover:from-[#7c3aed] hover:to-[#8b5cf6] rounded-xl font-bold text-base text-white text-center shadow-[0_10px_34px_rgba(109,40,217,0.48)] transition-all hover:-translate-y-0.5 flex items-center justify-center gap-3">
                 Start Free Trial
                 <ArrowRight className="w-5 h-5" />
               </Link>
-              <button className="w-full sm:w-auto px-8 py-4 bg-white/5 hover:bg-white/10 border border-white/15 rounded-xl font-semibold text-base transition-all hover:border-white/25 flex items-center justify-center gap-3">
-                <Play className="w-5 h-5" />
-                Watch Demo
+              <button
+                type="button"
+                onClick={() => scrollToSection("features")}
+                className="w-full sm:w-auto px-8 py-4 bg-white/[0.04] hover:bg-white/[0.09] border border-white/15 rounded-xl font-semibold text-base transition-all hover:border-violet-400/40 flex items-center justify-center gap-3"
+              >
+                <Play className="w-5 h-5 text-violet-300" />
+                Explore Autopilot
               </button>
             </div>
             
@@ -199,19 +198,14 @@ export default function LandingPage() {
         </div>
 
         {/* Stats */}
-        <div className="max-w-6xl mx-auto mt-28 grid grid-cols-2 md:grid-cols-4 gap-8 lg:gap-16">
-          {content.stats.map((stat, i) => (
-            <ScrollReveal
-              key={stat.label}
-              animation="slide-up"
-              delay={i * 100}
-              className="text-center"
-            >
-              <div className="text-4xl md:text-5xl font-bold text-purple-400 mb-3">
-                <Counter end={parseInt(stat.value.replace(/[^0-9]/g, "")) || 0} suffix={stat.value.replace(/[0-9]/g, "")} />
+        <div className="max-w-5xl mx-auto mt-20 grid grid-cols-2 md:grid-cols-4 gap-5">
+          {content.stats.map((stat) => (
+            <Card3D key={stat.label} className="p-6 text-center">
+              <div className="text-3xl md:text-4xl font-display font-bold text-gradient tabular-nums mb-1.5">
+                <Counter end={parseInt(stat.value.replace(/[^0-9]/g, "")) || 0} duration={700} startOnVisible={false} suffix={stat.value.replace(/[0-9]/g, "")} />
               </div>
-              <div className="text-gray-400 text-lg">{stat.label}</div>
-            </ScrollReveal>
+              <div className="text-slate-400 text-sm font-mono">{stat.label}</div>
+            </Card3D>
           ))}
         </div>
       </section>
@@ -365,8 +359,9 @@ export default function LandingPage() {
               </div>
               <span className="text-xl font-semibold">{content.footer.company}</span>
             </div>
-            <div className="text-gray-400 text-base">
-              {content.footer.copyright}
+            <div className="text-slate-400 text-sm text-center">
+              <span>{content.footer.copyright}</span>
+              <span className="block text-xs text-violet-300/90 mt-1">Powered by SSP • MIT License</span>
             </div>
             <div className="text-gray-400 text-base">
               <a href={`mailto:${content.footer.email}`} className="hover:text-white transition-colors">

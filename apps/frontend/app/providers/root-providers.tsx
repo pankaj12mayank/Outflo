@@ -1,13 +1,13 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ToastContainer } from "@/app/components/toast/toast-container";
 import ErrorBoundary from "@/app/components/error-boundary";
 import { GlobalRouteProgress } from "@/app/components/global-loading";
 import { SystemOwnerAuthProvider } from "@/app/hooks/useSystemOwnerAuth";
 
-/** Query + toasts + system owner auth — safe for public pages (landing, login). */
+/** Query + toasts + system owner auth + PWA service worker registration. */
 export function RootProviders({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
     () =>
@@ -17,6 +17,12 @@ export function RootProviders({ children }: { children: React.ReactNode }) {
         },
       })
   );
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && "serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+    }
+  }, []);
 
   return (
     <ErrorBoundary>

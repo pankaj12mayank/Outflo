@@ -31,6 +31,7 @@ import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Label } from "@/app/components/ui/label";
 import { Select } from "@/app/components/ui/select";
+import { ConfirmModal } from "@/app/components/premium/modal";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/app/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/components/ui/table";
 
@@ -151,6 +152,7 @@ export function AIProvidersManager({ scope = "organization" }: { scope?: Scope }
   const [fetchingModels, setFetchingModels] = useState(false);
   const [testingDraft, setTestingDraft] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AIProvider | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [orgFilter, setOrgFilter] = useState<string>("all");
 
@@ -436,10 +438,14 @@ export function AIProvidersManager({ scope = "organization" }: { scope?: Scope }
     }
   };
 
-  const handleDelete = async (provider: AIProvider) => {
-    if (!window.confirm(`Delete the AI provider "${provider.name}"? This cannot be undone.`)) {
-      return;
-    }
+  const handleDelete = (provider: AIProvider) => {
+    setDeleteTarget(provider);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    const provider = deleteTarget;
+    setDeleteTarget(null);
     setBusy(`${provider.id}:delete`);
     try {
       await aiAPI.deleteProvider(provider.id);
@@ -479,6 +485,15 @@ export function AIProvidersManager({ scope = "organization" }: { scope?: Scope }
 
   return (
     <div className="space-y-6">
+      <ConfirmModal
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+        title="Delete AI Provider?"
+        description={deleteTarget ? `Remove "${deleteTarget.name}" permanently? This cannot be undone.` : ""}
+        confirmText="Delete Provider"
+        variant="danger"
+      />
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-white">

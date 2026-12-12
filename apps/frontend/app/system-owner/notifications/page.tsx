@@ -6,7 +6,8 @@ import { Button } from '@/app/components/ui/button';
 import { Input } from '@/app/components/ui/input';
 import { Label } from '@/app/components/ui/label';
 import { Badge } from '@/app/components/ui/badge';
-import { Tabs, TabList, TabTrigger, TabContent, Modal, ModalHeader, ModalContent, ModalFooter, ModalTitle } from '@/app/components/premium';
+import { Tabs, TabList, TabTrigger, TabContent, Modal, ModalHeader, ModalContent, ModalFooter, ModalTitle, ConfirmModal } from '@/app/components/premium';
+import { Select } from '@/app/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/app/components/ui/table';
 import { useSystemOwnerAuth } from "@/app/hooks/useSystemOwnerAuth";
 import { notificationsAPI, emailTemplatesAPI } from '@/app/lib/api';
@@ -50,6 +51,7 @@ export default function NotificationsPage() {
   const [loading, setLoading] = useState(true);
   const [showTemplateDialog, setShowTemplateDialog] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<EmailTemplate | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const [templateForm, setTemplateForm] = useState({
     name: '',
@@ -100,9 +102,14 @@ export default function NotificationsPage() {
     fetchData();
   };
 
-  const handleDeleteTemplate = async (id: string) => {
-    if (!confirm('Delete this template?')) return;
-    await emailTemplatesAPI.delete(id);
+  const handleDeleteTemplate = (id: string) => {
+    setConfirmDeleteId(id);
+  };
+
+  const executeDeleteTemplate = async () => {
+    if (!confirmDeleteId) return;
+    await emailTemplatesAPI.delete(confirmDeleteId);
+    setConfirmDeleteId(null);
     fetchData();
   };
 
@@ -287,15 +294,19 @@ export default function NotificationsPage() {
             <div className="grid grid-cols-2 gap-4">
               <div><Label>Template Name</Label><Input value={templateForm.name} onChange={e => setTemplateForm({...templateForm, name: e.target.value})} /></div>
               <div><Label>Type</Label>
-                <select className="w-full p-2 border rounded" value={templateForm.type} onChange={e => setTemplateForm({...templateForm, type: e.target.value})}>
-                  <option value="billing_alert">Billing Alert</option>
-                  <option value="smtp_failure">SMTP Failure</option>
-                  <option value="subscription_expiry">Subscription Expiry</option>
-                  <option value="ai_usage_alert">AI Usage Alert</option>
-                  <option value="scraping_failure">Scraping Failure</option>
-                  <option value="system_alert">System Alert</option>
-                  <option value="user_invite">User Invite</option>
-                </select>
+                <Select
+                  value={templateForm.type}
+                  onValueChange={(val) => setTemplateForm({ ...templateForm, type: val })}
+                  options={[
+                    { value: 'billing_alert', label: 'Billing Alert' },
+                    { value: 'smtp_failure', label: 'SMTP Failure' },
+                    { value: 'subscription_expiry', label: 'Subscription Expiry' },
+                    { value: 'ai_usage_alert', label: 'AI Usage Alert' },
+                    { value: 'scraping_failure', label: 'Scraping Failure' },
+                    { value: 'system_alert', label: 'System Alert' },
+                    { value: 'user_invite', label: 'User Invite' },
+                  ]}
+                />
               </div>
             </div>
             <div><Label>Subject</Label><Input value={templateForm.subject} onChange={e => setTemplateForm({...templateForm, subject: e.target.value})} /></div>
@@ -317,6 +328,16 @@ export default function NotificationsPage() {
           </ModalFooter>
         </ModalContent>
       </Modal>
+
+      <ConfirmModal
+        isOpen={Boolean(confirmDeleteId)}
+        onClose={() => setConfirmDeleteId(null)}
+        onConfirm={executeDeleteTemplate}
+        title="Delete Template?"
+        description="This notification template will be permanently removed."
+        confirmText="Delete Template"
+        variant="danger"
+      />
     </div>
   );
 }

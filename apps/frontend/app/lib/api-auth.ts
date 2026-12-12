@@ -17,8 +17,25 @@ const SO_API_PREFIXES = [
   "/billing-owner",
 ];
 
+const PUBLIC_API_PATHS = [
+  "/cms/landing/content",
+  "/cms/landing/pages/slug/",
+  "/cms/pricing",
+  "/cms/faqs",
+  "/plans/landing",
+  "/health",
+];
+
+export function isPublicApiRequest(requestUrl: string): boolean {
+  const url = requestUrl || "";
+  return PUBLIC_API_PATHS.some((p) => url.includes(p));
+}
+
 export function isSystemOwnerApiRequest(requestUrl: string): boolean {
   const url = requestUrl || "";
+  if (isPublicApiRequest(url)) {
+    return false;
+  }
   if (SO_API_PREFIXES.some((p) => url.includes(p))) {
     return true;
   }

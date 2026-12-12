@@ -461,7 +461,8 @@ class AuthService:
         if not user.get("is_active"):
             raise ValueError("Account is inactive")
 
-        if not await verify_password(data["password"], user["password_hash"]):
+        stored_hash = user.get("password_hash") or user.get("hashed_password") or ""
+        if not stored_hash or not await verify_password(data["password"], stored_hash):
             RateLimiter.record_failed_attempt(email_normalized, AUTH_CONFIG["MAX_LOGIN_ATTEMPTS"], AUTH_CONFIG["LOCKOUT_DURATION_MINUTES"])
             await self._log_login(user["id"], user.get("organization_id"), "failed", client_info, "invalid_password")
             raise ValueError("Invalid email or password")

@@ -14,6 +14,7 @@ import {
 import { cn } from "@/app/lib/utils";
 import { Button } from "@/app/components/ui/button";
 import { Badge } from "@/app/components/ui/badge";
+import { Select } from "@/app/components/ui/select";
 import { useParseCSV, useImportCSV } from "@/app/hooks/use-scraping";
 import { toast } from "@/app/components/toast";
 import { PageError } from "@/app/components/page-state";
@@ -296,18 +297,12 @@ export default function CSVImportPage() {
                 </div>
                 <ChevronRight className="w-4 h-4 text-gray-400 hidden sm:block" />
                 <div className="flex-1">
-                  <select
+                  <Select
                     value={mappings[col.name] || ""}
-                    onChange={(e) => handleMappingChange(col.name, e.target.value)}
-                    className="w-full px-4 py-2 rounded-xl border border-white/10 bg-white/5 text-white"
-                  >
-                    <option value="">Select field...</option>
-                    {fieldOptions.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
+                    onValueChange={(val) => handleMappingChange(col.name, val)}
+                    placeholder="Select field..."
+                    options={[{ value: "", label: "Select field..." }, ...fieldOptions]}
+                  />
                 </div>
                 <Badge className="bg-purple-500/10 text-purple-400 text-xs shrink-0">
                   {col.type} ({Math.round(col.confidence * 100)}%)

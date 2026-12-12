@@ -110,6 +110,7 @@ async def _execute_job(job: Dict[str, Any]) -> None:
         )
         return
 
+    ingested_info = {"ingested": 0, "skipped_duplicates": 0, "lead_ids": []}
     if results:
         docs = [
             {
@@ -121,6 +122,11 @@ async def _execute_job(job: Dict[str, Any]) -> None:
             for item in results
         ]
         await results_coll.insert_many(docs)
+        try:
+            from app.services.automation_service import auto_ingest_scrape_results
+            ingested_info = await auto_ingest_scrape_results(job, results, auto_enrich=True)
+        except Exception as ingest_exc:
+            logger.warning("Auto-ingest skipped for job %s: %s", job_id_str, ingest_exc)
 
     await coll.update_one(
         {"_id": job_id},
@@ -130,10 +136,12 @@ async def _execute_job(job: Dict[str, Any]) -> None:
                 "completed_at": datetime.utcnow(),
                 "total_items": len(results),
                 "results_count": len(results),
+                "ingested_leads_count": ingested_info.get("ingested", 0),
+                "skipped_duplicates": ingested_info.get("skipped_duplicates", 0),
             }
         },
     )
-    logger.info("Scraping job %s completed with %d result(s)", job_id_str, len(results))
+    logger.info("Scraping job %s completed with %d result(s), ingested %d lead(s)", job_id_str, len(results), ingested_info.get("ingested", 0))
 
 
 async def _dispatch(job_type: str, params: Dict[str, Any], org_id: Any) -> List[Dict[str, Any]]:

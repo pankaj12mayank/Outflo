@@ -1,4 +1,5 @@
 import os
+import tempfile
 import pytest
 import asyncio
 from typing import Generator, AsyncGenerator
@@ -9,6 +10,8 @@ os.environ.update({
     "SECRET_KEY": "test-secret-key-for-testing-only",
     "DATABASE_URL": "postgresql+asyncpg://postgres:password@localhost:5432/outflo_test",
     "DEBUG": "true",
+    "USE_LOCAL_DB": "true",
+    "LOCAL_DB_PATH": os.path.join(tempfile.gettempdir(), "outflo_pytest_local.db"),
 })
 
 

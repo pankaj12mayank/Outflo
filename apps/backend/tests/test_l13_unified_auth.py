@@ -13,7 +13,7 @@ client = TestClient(app)
 
 
 def _paths():
-    return [getattr(r, "path", "") or "" for r in app.routes]
+    return list((app.openapi().get("paths") or {}).keys())
 
 
 def test_unified_auth_exported():
