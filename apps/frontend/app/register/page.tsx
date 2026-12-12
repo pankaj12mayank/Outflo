@@ -159,6 +159,54 @@ export default function RegisterPage() {
     }
   };
 
+  const handleQuickRegister = async () => {
+    if (!canQuickSignup()) {
+      setError("Please fill in Full Name, valid Email, Workspace/Company, and matching 8+ char password.");
+      return;
+    }
+    setIsLoading(true);
+    setError("");
+    try {
+      await register(
+        data.email.trim(),
+        data.password,
+        data.fullName.trim(),
+        (data.organizationName || `${data.fullName.split(" ")[0]}'s Workspace`).trim(),
+        {
+          primary_goal: data.primaryGoal || "lead_generation",
+          timezone: data.timezone || "America/New_York (EST)",
+        }
+      );
+    } catch (err: any) {
+      const detail = err.response?.data?.detail;
+      setError(
+        Array.isArray(detail)
+          ? detail.map((d: any) => d.msg || d).join(", ")
+          : detail || "Registration failed. Please try again."
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const canQuickSignup = (): boolean => {
+    return (
+      data.fullName.trim().length >= 2 &&
+      data.email.includes("@") &&
+      data.password.length >= 8 &&
+      data.password === data.confirmPassword
+    );
+  };
+
+  const validationHint = (): string | null => {
+    if (currentStep !== 1) return null;
+    if (!data.fullName.trim()) return "Enter your full name to continue";
+    if (!data.email.includes("@")) return "Enter a valid work email address";
+    if (data.password.length < 8) return "Password must be at least 8 characters";
+    if (data.password !== data.confirmPassword) return "Passwords do not match yet";
+    return null;
+  };
+
   const handleComplete = async () => {
     setIsLoading(true);
     setError("");
@@ -267,10 +315,28 @@ export default function RegisterPage() {
                   <div className="relative">
                     <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
                     <input
+                      id="fullName"
+                      name="full_name"
                       type="text"
                       value={data.fullName}
                       onChange={(e) => updateData("fullName", e.target.value)}
-                      placeholder="John Smith"
+                      placeholder="Alex Rivera"
+                      className="w-full pl-12 pr-4 py-4 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-purple-500/50 focus:ring-2 focus:ring-purple-500/20"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-gray-300">Company / Workspace Name (optional)</label>
+                  <div className="relative">
+                    <Building2 className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                    <input
+                      id="organizationName"
+                      name="organization_name"
+                      type="text"
+                      value={data.organizationName}
+                      onChange={(e) => updateData("organizationName", e.target.value)}
+                      placeholder="Acme Growth Labs"
                       className="w-full pl-12 pr-4 py-4 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-purple-500/50 focus:ring-2 focus:ring-purple-500/20"
                     />
                   </div>
@@ -281,10 +347,12 @@ export default function RegisterPage() {
                   <div className="relative">
                     <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
                     <input
+                      id="email"
+                      name="email"
                       type="email"
                       value={data.email}
                       onChange={(e) => updateData("email", e.target.value)}
-                      placeholder="john@company.com"
+                      placeholder="alex@company.com"
                       className="w-full pl-12 pr-4 py-4 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-purple-500/50 focus:ring-2 focus:ring-purple-500/20"
                     />
                   </div>
@@ -563,8 +631,19 @@ export default function RegisterPage() {
           </AnimatePresence>
 
           {/* Navigation Buttons */}
+          {currentStep === 1 && error && (
+            <div className="mt-4 p-3 rounded-xl bg-red-500/10 border border-red-500/25 flex items-center gap-2 text-xs text-red-300">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {currentStep === 1 && validationHint() && (
+            <p className="mt-4 text-xs text-slate-400">{validationHint()}</p>
+          )}
+
           {currentStep < 5 && (
-            <div className="flex items-center justify-between mt-8">
+            <div className="flex flex-wrap items-center justify-between gap-3 mt-6">
               {currentStep > 1 ? (
                 <button
                   onClick={handleBack}
@@ -574,15 +653,24 @@ export default function RegisterPage() {
                   Back
                 </button>
               ) : (
-                <div />
+                <Button
+                  type="button"
+                  onClick={handleQuickRegister}
+                  isLoading={isLoading}
+                  disabled={!canQuickSignup()}
+                  rightIcon={<Zap className="w-4 h-4" />}
+                >
+                  Create Workspace Now
+                </Button>
               )}
 
               <Button
+                variant={currentStep === 1 ? "outline" : "primary"}
                 onClick={handleNext}
                 disabled={!canProceed()}
                 rightIcon={<ArrowRight className="w-4 h-4" />}
               >
-                Continue
+                {currentStep === 1 ? "Full Setup Wizard" : "Continue"}
               </Button>
             </div>
           )}

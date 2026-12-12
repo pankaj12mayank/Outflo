@@ -55,12 +55,16 @@ async def get_unread_count(
 
 @router.patch("/{notification_id}")
 async def patch_notification(notification_id: str, data: dict, current_user: dict = Depends(get_current_user_or_system_owner)):
-    from app.db.mongodb import MongoDB
+    from app.db.mongodb import MongoDB, parse_object_id
+    oid = parse_object_id(notification_id, "Notification")
     coll = MongoDB.get_collection("notifications")
     allowed = {k: v for k, v in data.items() if k in ("read", "archived")}
     if not allowed:
         raise HTTPException(status_code=400, detail="No valid fields to update")
-    result = await coll.update_one({"_id": ObjectId(notification_id)}, {"$set": allowed})
+    flt = {"_id": oid}
+    if current_user.get("organization_id"):
+        flt["organization_id"] = current_user["organization_id"]
+    result = await coll.update_one(flt, {"$set": allowed})
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Notification not found")
     return {"success": True}

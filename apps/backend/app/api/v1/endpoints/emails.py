@@ -4,7 +4,7 @@ from pydantic import BaseModel
 from datetime import datetime
 
 from app.middleware.rbac import require_permissions
-from app.db.mongodb import MongoDB, serialize_doc
+from app.db.mongodb import MongoDB, serialize_doc, parse_object_id
 
 router = APIRouter(prefix="/emails", tags=["Emails"])
 
@@ -134,8 +134,8 @@ async def get_email(
     await MongoDB.connect()
     org_id = current_user.get("organization_id")
     coll = MongoDB.get_collection("email_messages")
-    from bson import ObjectId
-    doc = await coll.find_one({"_id": ObjectId(email_id), "organization_id": org_id})
+    oid = parse_object_id(email_id, "Email")
+    doc = await coll.find_one({"_id": oid, "organization_id": org_id})
     if not doc:
         raise HTTPException(status_code=404, detail="Email not found")
     return serialize_doc(doc)
@@ -149,9 +149,9 @@ async def track_email(
     await MongoDB.connect()
     org_id = current_user.get("organization_id")
     coll = MongoDB.get_collection("email_messages")
-    from bson import ObjectId
+    oid = parse_object_id(email_id, "Email")
     result = await coll.update_one(
-        {"_id": ObjectId(email_id), "organization_id": org_id},
+        {"_id": oid, "organization_id": org_id},
         {"$set": {"opened_at": datetime.utcnow(), "status": "opened"}},
     )
     if result.matched_count == 0:

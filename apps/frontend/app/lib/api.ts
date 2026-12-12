@@ -1,6 +1,13 @@
 import axios from "axios";
 import { toast } from "@/app/components/toast/toast-store";
 import { isPublicApiRequest, isSystemOwnerApiRequest, pickAuthToken } from "@/app/lib/api-auth";
+import {
+  enqueueOfflineMutation,
+  isCacheableGetUrl,
+  isQueueableMutationUrl,
+  loadCachedGet,
+  saveCachedGet,
+} from "@/app/lib/offline-sync";
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ||
@@ -31,12 +38,55 @@ api.interceptors.request.use(
 );
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const method = (response.config?.method || "get").toLowerCase();
+    const requestUrl = `${response.config?.url || ""}`;
+    if (method === "get" && response.status >= 200 && response.status < 300 && isCacheableGetUrl(requestUrl)) {
+      saveCachedGet(requestUrl, response.config?.params, response.data);
+    }
+    return response;
+  },
   async (error) => {
     const originalRequest = error.config;
 
     if (!error.response) {
       const requestUrl = `${error.config?.url || ""}`;
+      const method = (error.config?.method || "get").toLowerCase();
+      const isReplay = Boolean(error.config?.headers?.["X-Outflo-Offline-Replay"]);
+
+      if (method === "get" && isCacheableGetUrl(requestUrl)) {
+        const cached = loadCachedGet(requestUrl, error.config?.params);
+        if (cached) {
+          return {
+            data: cached.data,
+            status: 200,
+            statusText: "OK (Offline Cache)",
+            headers: { "x-outflo-offline-cache": "1" },
+            config: error.config,
+          };
+        }
+      }
+
+      if (!isReplay && ["post", "put", "patch", "delete"].includes(method) && isQueueableMutationUrl(requestUrl)) {
+        const queued = enqueueOfflineMutation(error.config);
+        let parsedBody: any = {};
+        if (typeof queued.data === "object" && queued.data !== null) {
+          parsedBody = queued.data;
+        }
+        toast.info("Saved offline", `${queued.label} queued for automatic sync.`);
+        return {
+          data: {
+            ...parsedBody,
+            id: parsedBody.id || queued.id,
+            offline_queued: true,
+          },
+          status: 202,
+          statusText: "Accepted (Offline Queue)",
+          headers: { "x-outflo-offline-queued": "1" },
+          config: error.config,
+        };
+      }
+
       const skipToast = Boolean((error.config as any)?.skipGlobalErrorToast) || isPublicApiRequest(requestUrl);
       if (isSystemOwnerApiRequest(requestUrl)) {
         localStorage.removeItem("system_owner_token");

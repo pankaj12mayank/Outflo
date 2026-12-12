@@ -268,11 +268,11 @@ async def remove_device(
 ):
     """Remove a device from tracking"""
     
-    from bson import ObjectId
-    from app.db.mongodb import MongoDB
-    
-    result = MongoDB.get_collection("devices").delete_one({
-        "_id": ObjectId(device_id),
+    from app.db.mongodb import MongoDB, parse_object_id
+
+    oid = parse_object_id(device_id, "Device")
+    result = await MongoDB.get_collection("devices").delete_one({
+        "_id": oid,
         "user_id": current_user["user_id"]
     })
     

@@ -13,8 +13,10 @@ const SUPER_ADMIN_REDIRECTS: Record<string, string> = {
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const host = request.headers.get("host");
-  const baseUrl = host ? `${request.nextUrl.protocol}//${host}` : request.url;
+  const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
+  const protoHeader = request.headers.get("x-forwarded-proto");
+  const protocol = protoHeader ? `${protoHeader}:` : request.nextUrl.protocol;
+  const baseUrl = host ? `${protocol}//${host}` : request.url;
 
   if (pathname === "/") {
     return NextResponse.redirect(new URL("/landing", baseUrl));

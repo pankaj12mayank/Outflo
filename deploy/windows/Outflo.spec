@@ -5,6 +5,7 @@ from PyInstaller.utils.hooks import collect_submodules
 datas = [('M:/GUC/Outflo/build/windows-stage/frontend', 'frontend'), ('M:/GUC/Outflo/build/windows-stage/runtime/node', 'runtime/node')]
 hiddenimports = ['app.main', 'app.db.local_store', 'app.db.seed_local', 'app.services.automation_service', 'app.tasks.scheduler', 'aiosmtplib', 'apscheduler', 'email.mime.text', 'email.mime.multipart', 'email_validator', 'bcrypt', 'pydantic_settings', 'uvicorn.logging', 'uvicorn.loops.auto', 'uvicorn.protocols.http.auto', 'uvicorn.lifespan.on']
 datas += collect_data_files('reportlab')
+datas += collect_data_files('playwright_stealth')
 hiddenimports += collect_submodules('app')
 
 

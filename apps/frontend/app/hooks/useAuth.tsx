@@ -134,6 +134,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const clearAuth = useCallback(() => {
     localStorage.removeItem("access_token");
     localStorage.removeItem("refresh_token");
+    localStorage.removeItem("outflo_cached_user_v1");
     clearSystemOwnerAuthTokens();
     delete api.defaults.headers.common["Authorization"];
     syncAccessTokenCookie(null);
@@ -154,6 +155,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         headers: { Authorization: `Bearer ${accessToken}` },
       });
       const userWithPermissions = addPermissionsToUser(response.data);
+      try {
+        localStorage.setItem("outflo_cached_user_v1", JSON.stringify(userWithPermissions));
+      } catch {
+        // Ignore storage quota errors
+      }
       setState({
         user: userWithPermissions,
         isAuthenticated: true,
@@ -163,6 +169,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       syncAccessTokenCookie(accessToken);
       return true;
     } catch (error: any) {
+      if (!error.response) {
+        // Offline / local server unreachable: keep cached session active cleanly
+        try {
+          const cachedRaw = localStorage.getItem("outflo_cached_user_v1");
+          if (cachedRaw) {
+            const cachedUser = addPermissionsToUser(JSON.parse(cachedRaw));
+            setState({ user: cachedUser, isAuthenticated: true, isLoading: false });
+            api.defaults.headers.common["Authorization"] = `Bearer ${accessToken}`;
+            syncAccessTokenCookie(accessToken);
+            return true;
+          }
+        } catch {
+          // Fall through if cached user invalid
+        }
+        setState(prev => ({ ...prev, isAuthenticated: true, isLoading: false }));
+        return true;
+      }
       if (error.response?.status === 401) {
         if (isRefreshing && refreshPromiseRef.current) {
           const refreshed = await refreshPromiseRef.current;
@@ -237,7 +260,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const user = addPermissionsToUser(rawUser);
 
       setTokens(tokens.access_token, tokens.refresh_token);
-
+      try {
+        localStorage.setItem("outflo_cached_user_v1", JSON.stringify(user));
+      } catch {
+        // Ignore storage quota errors
+      }
       setState({ user, isAuthenticated: true, isLoading: false });
 
       if (user.role === "system_owner") {
@@ -270,7 +297,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const user = addPermissionsToUser(rawUser);
 
       setTokens(tokens.access_token, tokens.refresh_token);
-
+      try {
+        localStorage.setItem("outflo_cached_user_v1", JSON.stringify(user));
+      } catch {
+        // Ignore storage quota errors
+      }
       setState({ user, isAuthenticated: true, isLoading: false });
 
       if (onboarding && Object.values(onboarding).some(Boolean)) {

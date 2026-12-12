@@ -349,6 +349,17 @@ class BaseDocument:
         return await cursor.to_list(length=None)
 
 
+def parse_object_id(raw_id: Any, resource: str = "Resource", status_code: int = 404):
+    """Safely parse a string into a BSON ObjectId or raise a clean HTTP error."""
+    from bson import ObjectId
+    from fastapi import HTTPException
+
+    raw_str = str(raw_id or "").strip()
+    if not raw_str or not ObjectId.is_valid(raw_str):
+        raise HTTPException(status_code=status_code, detail=f"{resource} not found")
+    return ObjectId(raw_str)
+
+
 def serialize_doc(doc: Dict) -> Dict:
     if doc is None:
         return None

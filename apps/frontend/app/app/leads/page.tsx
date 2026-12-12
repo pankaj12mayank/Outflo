@@ -21,6 +21,9 @@ import {
   Pencil,
   Trash2,
   FileDown,
+  Sparkles,
+  Calendar,
+  Send,
 } from "lucide-react";
 import { cn } from "@/app/lib/utils";
 import { Can } from "@/app/components/Can";
@@ -60,6 +63,7 @@ type LeadRow = {
   score: number;
   source: string;
   lastContact: string;
+  enrichedData?: Record<string, any> | null;
 };
 
 function mapApiLead(row: Record<string, any>): LeadRow {
@@ -76,6 +80,7 @@ function mapApiLead(row: Record<string, any>): LeadRow {
     score: row.score ?? 0,
     source: row.source || "API",
     lastContact: row.updated_at?.slice?.(0, 10) || row.created_at?.slice?.(0, 10) || "",
+    enrichedData: row.enriched_data || null,
   };
 }
 
@@ -104,6 +109,7 @@ export default function LeadsPage() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [editingLead, setEditingLead] = useState<LeadRow | null>(null);
+  const [viewingLead, setViewingLead] = useState<LeadRow | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<LeadRow | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -465,15 +471,20 @@ export default function LeadsPage() {
                       />
                     </td>
                     <td className="p-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#6d28d9] to-[#8b5cf6] flex items-center justify-center font-bold text-xs text-white shadow-md">
+                      <button
+                        type="button"
+                        data-testid="lead-intel-trigger"
+                        onClick={() => setViewingLead(lead)}
+                        className="flex items-center gap-3 text-left group/lead focus:outline-none"
+                      >
+                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#6d28d9] to-[#8b5cf6] flex items-center justify-center font-bold text-xs text-white shadow-md group-hover/lead:scale-105 transition-transform">
                           {lead.name.charAt(0)}
                         </div>
                         <div>
-                          <div className="font-semibold text-white">{lead.name}</div>
+                          <div className="font-semibold text-white group-hover/lead:text-violet-300 transition-colors">{lead.name}</div>
                           <div className="text-xs text-slate-400">{lead.title || lead.email || "—"}</div>
                         </div>
-                      </div>
+                      </button>
                     </td>
                     <td className="p-4">
                       <div className="flex items-center gap-2 text-sm text-slate-200">
@@ -547,7 +558,7 @@ export default function LeadsPage() {
                                 type="button"
                                 onClick={() => {
                                   setActiveMenu(null);
-                                  toast.info("Lead Profile", `${lead.name} (${lead.email || "no email"})`);
+                                  setViewingLead(lead);
                                 }}
                                 className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-white/10 hover:text-white"
                               >
@@ -645,7 +656,7 @@ export default function LeadsPage() {
             <Input placeholder="Job title" value={editForm.job_title} onChange={(e) => setEditForm({ ...editForm, job_title: e.target.value })} />
             <Input placeholder="Phone" value={editForm.phone} onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} />
           </ModalContent>
-          <ModalFooter>
+            <ModalFooter>
             <Button type="button" variant="outline" onClick={() => setShowEditModal(false)}>
               Cancel
             </Button>
@@ -654,6 +665,91 @@ export default function LeadsPage() {
             </Button>
           </ModalFooter>
         </form>
+      </Modal>
+
+      <Modal isOpen={Boolean(viewingLead)} onClose={() => setViewingLead(null)} size="lg">
+        {viewingLead && (
+          <>
+            <ModalHeader icon={<Sparkles className="w-5 h-5" />}>
+              <ModalTitle description={`${viewingLead.title || "Decision Maker"} at ${viewingLead.company || "Prospect Org"}`}>
+                {viewingLead.name}
+              </ModalTitle>
+            </ModalHeader>
+            <ModalContent className="space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="p-3 rounded-xl bg-white/5 border border-white/10">
+                  <div className="text-[11px] text-slate-400">Lead Score</div>
+                  <div className="text-xl font-display font-bold text-emerald-400">{viewingLead.score || 60}/100</div>
+                </div>
+                <div className="p-3 rounded-xl bg-white/5 border border-white/10">
+                  <div className="text-[11px] text-slate-400">Status</div>
+                  <div className="text-sm font-semibold capitalize text-white mt-1">{viewingLead.enrichment}</div>
+                </div>
+                <div className="p-3 rounded-xl bg-white/5 border border-white/10 col-span-2">
+                  <div className="text-[11px] text-slate-400">Direct Contact</div>
+                  <div className="text-sm font-mono text-violet-300 truncate mt-1">{viewingLead.email || viewingLead.phone || "Pending"}</div>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl bg-violet-500/10 border border-violet-500/25 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-violet-300">
+                    AI Outreach Opener Preview
+                  </span>
+                  <span className="text-[11px] text-slate-400">Powered by SSP</span>
+                </div>
+                <p className="text-sm text-slate-200 leading-relaxed">
+                  &ldquo;Hi {viewingLead.name.split(" ")[0] || "there"}, saw what {viewingLead.company || "your team"} is scaling
+                  {viewingLead.enrichedData?.industry_hint ? ` in ${viewingLead.enrichedData.industry_hint}` : ""}. Teams use Outflo to automate discovery &amp; hyper-personalized follow-ups with 90%+ less manual work. Worth a 10-min look?&rdquo;
+                </p>
+              </div>
+            </ModalContent>
+            <ModalFooter className="flex-wrap gap-2 justify-between">
+              <Button
+                type="button"
+                variant="outline"
+                className="gap-2"
+                disabled={bulkEnrich.isPending}
+                onClick={() => {
+                  bulkEnrich.mutate([String(viewingLead.id)], {
+                    onSuccess: () => {
+                      toast.success("Lead Enriched", `${viewingLead.name} signals & score updated.`);
+                      refetch();
+                    },
+                  });
+                }}
+              >
+                <Zap className="w-4 h-4 text-amber-400" />
+                Enrich Now
+              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="gap-2"
+                  onClick={() => {
+                    setViewingLead(null);
+                    router.push("/app/calendar");
+                  }}
+                >
+                  <Calendar className="w-4 h-4 text-emerald-400" />
+                  Book Meeting
+                </Button>
+                <Button
+                  type="button"
+                  className="gap-2"
+                  onClick={() => {
+                    setViewingLead(null);
+                    router.push("/app/automation");
+                  }}
+                >
+                  <Send className="w-4 h-4" />
+                  Launch Autopilot
+                </Button>
+              </div>
+            </ModalFooter>
+          </>
+        )}
       </Modal>
     </div>
   );

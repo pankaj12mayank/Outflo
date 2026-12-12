@@ -11,6 +11,7 @@ from urllib.parse import quote_plus
 from playwright.async_api import async_playwright, Page, Browser, BrowserContext
 
 from .base import BaseScraper, ScrapeResult, ScrapeSource
+from .browser import launch_browser_with_fallback
 from .config import SafetyConfig, DEFAULT_SAFETY_CONFIG
 
 
@@ -42,13 +43,14 @@ class GoogleMapsScraper(BaseScraper):
     async def initialize(self) -> None:
         """Initialize Playwright browser"""
         self.playwright = await async_playwright().start()
-        self.browser = await self.playwright.chromium.launch(
+        self.browser = await launch_browser_with_fallback(
+            self.playwright,
             headless=self.safety_config.headless,
-            args=[
+            extra_args=[
                 "--disable-blink-features=AutomationControlled",
                 "--no-sandbox",
                 "--disable-dev-shm-usage",
-            ]
+            ],
         )
         self.context = await self.browser.new_context(
             user_agent=self.safety_config.get_random_user_agent(),

@@ -18,6 +18,9 @@ import {
   Activity,
   X,
   Loader2,
+  CheckCircle2,
+  Rocket,
+  Search,
 } from "lucide-react";
 import { useAuth } from "@/app/hooks/useAuth";
 import { cn } from "@/app/lib/utils";
@@ -381,6 +384,81 @@ export default function DashboardPage() {
           </ScrollReveal>
         ))}
       </div>
+
+      {/* Habit-Forming Next-Step Autopilot Checklist */}
+      <Card3D className="p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 className="text-lg font-display font-bold flex items-center gap-2">
+              <Rocket className="w-5 h-5 text-violet-400" />
+              Connected Revenue Pipeline
+            </h2>
+            <p className="text-xs text-slate-400">One-click flow from prospect discovery to booked meetings</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => router.push("/app/automation")}
+            className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-violet-500/20 text-violet-300 border border-violet-500/35 hover:bg-violet-500/30 transition-colors"
+          >
+            Open Autopilot Studio
+          </button>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {[
+            {
+              title: "1. Discover Prospects",
+              subtitle: stats.totalLeads > 0 ? `${stats.totalLeads} leads captured` : "Google Maps or CSV Import",
+              done: stats.totalLeads > 0,
+              href: "/app/scraping/google-maps",
+              icon: Search,
+            },
+            {
+              title: "2. Launch Autopilot",
+              subtitle: stats.activeCampaigns > 0 ? `${stats.activeCampaigns} campaign(s) live` : "Enrich + AI Copy + Enroll",
+              done: stats.activeCampaigns > 0,
+              href: "/app/automation",
+              icon: Zap,
+            },
+            {
+              title: "3. Track Replies",
+              subtitle: stats.emailAnalyticsSent > 0 ? `${stats.emailAnalyticsSent} emails sent` : "Unified Inbox & Classifier",
+              done: stats.emailAnalyticsSent > 0,
+              href: "/app/inbox",
+              icon: Mail,
+            },
+            {
+              title: "4. Book Meetings",
+              subtitle: "Convert hot leads to calls",
+              done: false,
+              href: "/app/calendar",
+              icon: Calendar,
+            },
+          ].map((step) => {
+            const StepIcon = step.icon;
+            return (
+              <button
+                key={step.title}
+                type="button"
+                onClick={() => router.push(step.href)}
+                className="flex items-start gap-3 p-3.5 rounded-xl bg-white/[0.03] border border-white/10 hover:border-violet-500/40 hover:bg-white/[0.06] text-left transition-all"
+              >
+                <div className={cn(
+                  "w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border",
+                  step.done
+                    ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-400"
+                    : "bg-violet-500/15 border-violet-500/30 text-violet-300"
+                )}>
+                  {step.done ? <CheckCircle2 className="w-4 h-4" /> : <StepIcon className="w-4 h-4" />}
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-white truncate">{step.title}</div>
+                  <div className="text-xs text-slate-400 truncate mt-0.5">{step.subtitle}</div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </Card3D>
 
       {hasData && (
         <div className="grid lg:grid-cols-3 gap-6">

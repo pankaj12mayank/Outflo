@@ -105,6 +105,7 @@ try {
     --hidden-import "uvicorn.lifespan.on" `
     --collect-submodules "app" `
     --collect-data "reportlab" `
+    --collect-data "playwright_stealth" `
     --distpath $DistDir `
     --workpath (Join-Path $Root "build\pyinstaller-work") `
     --specpath $PSScriptRoot `

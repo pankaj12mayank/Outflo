@@ -95,6 +95,31 @@ def _is_port_open(host: str, port: int) -> bool:
         return sock.connect_ex((host, port)) == 0
 
 
+def _probe_outflo_api(host: str, port: int) -> bool:
+    try:
+        req = urllib.request.Request(f"http://{host}:{port}/health", method="GET")
+        with urllib.request.urlopen(req, timeout=1.0) as resp:
+            if resp.status == 200:
+                payload = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                return isinstance(payload, dict) and payload.get("status") == "healthy"
+    except Exception:
+        pass
+    return False
+
+
+def _find_free_port(preferred: int, host: str = "127.0.0.1") -> int:
+    if not _is_port_open(host, preferred):
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                s.bind((host, preferred))
+                return preferred
+        except OSError:
+            pass
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind((host, 0))
+        return int(s.getsockname()[1])
+
+
 def _wait_http_ok(url: str, timeout: float = 35.0) -> bool:
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -238,7 +263,19 @@ def main() -> int:
 
     _configure_environment()
 
-    supervisor = DesktopSupervisor(api_port=args.api_port, ui_port=args.ui_port)
+    existing_api = _probe_outflo_api("127.0.0.1", args.api_port)
+    existing_ui = _wait_http_ok(f"http://127.0.0.1:{args.ui_port}/landing", timeout=1.0) if _is_port_open("127.0.0.1", args.ui_port) else False
+
+    if existing_api and existing_ui:
+        api_port = args.api_port
+        ui_port = args.ui_port
+    else:
+        api_port = args.api_port if existing_api else _find_free_port(args.api_port)
+        ui_port = _find_free_port(args.ui_port)
+
+    os.environ["NEXT_PUBLIC_API_URL"] = f"http://127.0.0.1:{api_port}"
+
+    supervisor = DesktopSupervisor(api_port=api_port, ui_port=ui_port)
     atexit.register(supervisor.stop)
 
     def _handle_signal(_signum, _frame):
@@ -249,17 +286,17 @@ def main() -> int:
     if hasattr(signal, "SIGTERM"):
         signal.signal(signal.SIGTERM, _handle_signal)
 
-    if not _is_port_open("127.0.0.1", args.api_port):
+    if not existing_api:
         supervisor.start_backend()
 
-    api_ok = _wait_http_ok(f"http://127.0.0.1:{args.api_port}/health", timeout=35.0)
-    ready_ok = _wait_http_ok(f"http://127.0.0.1:{args.api_port}/api/v1/ready", timeout=15.0)
+    api_ok = _wait_http_ok(f"http://127.0.0.1:{api_port}/health", timeout=35.0)
+    ready_ok = _wait_http_ok(f"http://127.0.0.1:{api_port}/api/v1/ready", timeout=15.0)
 
     ui_started = True
-    if not _is_port_open("127.0.0.1", args.ui_port):
+    if not (existing_api and existing_ui):
         ui_started = supervisor.start_frontend()
 
-    ui_ok = _wait_http_ok(f"http://127.0.0.1:{args.ui_port}/landing", timeout=30.0) if ui_started else False
+    ui_ok = _wait_http_ok(f"http://127.0.0.1:{ui_port}/landing", timeout=30.0) if ui_started else False
 
     if args.check:
         report = {
@@ -267,8 +304,9 @@ def main() -> int:
             "powered_by": "SSP",
             "license": "MIT",
             "local_db_path": os.environ.get("LOCAL_DB_PATH"),
-            "api_url": f"http://127.0.0.1:{args.api_port}",
-            "ui_url": f"http://127.0.0.1:{args.ui_port}",
+            "api_url": f"http://127.0.0.1:{api_port}",
+            "ui_url": f"http://127.0.0.1:{ui_port}",
+            "reused_existing": bool(existing_api and existing_ui),
             "api_healthy": api_ok,
             "db_ready": ready_ok,
             "ui_healthy": ui_ok,
@@ -278,11 +316,11 @@ def main() -> int:
         return 0 if (api_ok and ready_ok and ui_ok) else 1
 
     if not api_ok:
-        print("[Outflo] Backend failed to start on port", args.api_port, file=sys.stderr)
+        print("[Outflo] Backend failed to start on port", api_port, file=sys.stderr)
         supervisor.stop()
         return 1
 
-    target_url = f"http://127.0.0.1:{args.ui_port}/app/dashboard" if ui_ok else f"http://127.0.0.1:{args.api_port}/docs"
+    target_url = f"http://127.0.0.1:{ui_port}/app/dashboard" if ui_ok else f"http://127.0.0.1:{api_port}/docs"
     print(f"Outflo Desktop running -> {target_url}")
     print(f"LocalDB persisted at -> {os.environ.get('LOCAL_DB_PATH')}")
 
@@ -297,10 +335,14 @@ def main() -> int:
                 "--window-size=1440,920",
                 f"--user-data-dir={data_profile}",
             ])
-            proc.wait()
-            supervisor.stop()
+            if not (existing_api and existing_ui):
+                proc.wait()
+                supervisor.stop()
             return 0
         webbrowser.open(target_url)
+
+    if existing_api and existing_ui:
+        return 0
 
     try:
         while not supervisor._stop_event.is_set():

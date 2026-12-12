@@ -117,7 +117,7 @@ export default function LandingPage() {
       <nav className="fixed top-0 left-0 right-0 z-50 bg-[#05060b]/85 backdrop-blur-2xl border-b border-white/10">
         <div className="max-w-[1600px] mx-auto px-6 sm:px-8 py-4">
           <div className="flex items-center justify-between">
-            <Link href="/" className="flex items-center gap-3">
+            <Link href="/landing" className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#6d28d9] to-[#8b5cf6] flex items-center justify-center shadow-[0_6px_22px_rgba(109,40,217,0.45)]">
                 <Zap className="w-5 h-5 text-white" />
               </div>

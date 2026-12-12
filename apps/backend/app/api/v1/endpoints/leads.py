@@ -31,9 +31,12 @@ class LeadResponse(BaseModel):
     industry: Optional[str] = None
     status: Optional[str] = "new"
     source: Optional[str] = None
+    score: Optional[int] = 0
+    enriched_data: Optional[dict] = None
     created_at: Optional[str] = None
+    updated_at: Optional[str] = None
 
-    @field_validator("created_at", mode="before")
+    @field_validator("created_at", "updated_at", mode="before")
     @classmethod
     def _coerce_created_at(cls, v: Any) -> Optional[str]:
         if isinstance(v, datetime):
@@ -78,7 +81,19 @@ async def export_leads(
     if format == "csv":
         output = io.StringIO()
         if leads:
-            writer = csv.DictWriter(output, fieldnames=leads[0].keys())
+            fieldnames: List[str] = []
+            seen_keys = set()
+            for lead_row in leads:
+                for key in lead_row.keys():
+                    if key not in seen_keys:
+                        seen_keys.add(key)
+                        fieldnames.append(key)
+            writer = csv.DictWriter(
+                output,
+                fieldnames=fieldnames,
+                extrasaction="ignore",
+                restval="",
+            )
             writer.writeheader()
             writer.writerows(leads)
         else:
@@ -96,8 +111,8 @@ async def export_leads(
 @router.get("/search", response_model=List[LeadResponse])
 async def search_leads(
     q: str = Query(..., min_length=1),
-    skip: int = 0,
-    limit: int = 100,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=500),
     current_user: dict = Depends(require_permissions(["leads:read"])),
 ):
     org_id = current_user.get("organization_id")
@@ -159,8 +174,8 @@ async def import_leads(
 
 @router.get("", response_model=List[LeadResponse])
 async def list_leads(
-    skip: int = 0,
-    limit: int = 100,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=500),
     current_user: dict = Depends(require_permissions(["leads:read"])),
 ):
     org_id = current_user.get("organization_id")
@@ -172,8 +187,23 @@ async def create_lead(
     lead_in: dict,
     current_user: dict = Depends(require_permissions(["leads:create"])),
 ):
+    email = (lead_in.get("email") or "").strip().lower()
+    if not email or "@" not in email:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="A valid lead email is required",
+        )
     org_id = current_user.get("organization_id")
-    return await _lead_service(org_id).create_lead(lead_in)
+    existing = await MongoDB.get_collection("leads").find_one(
+        {"organization_id": org_id, "email": email, "deleted_at": None}
+    )
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A lead with this email already exists",
+        )
+    payload = {**lead_in, "email": email}
+    return await _lead_service(org_id).create_lead(payload)
 
 
 # --- Dynamic /{lead_id} paths ---
@@ -190,6 +220,7 @@ async def get_lead(
     return lead
 
 
+@router.put("/{lead_id}", response_model=LeadResponse)
 @router.patch("/{lead_id}", response_model=LeadResponse)
 async def update_lead(
     lead_id: str,

@@ -9,7 +9,7 @@ from typing import List, Optional
 from pydantic import BaseModel
 
 from app.middleware.auth import require_permission
-from app.db.mongodb import MongoDB
+from app.db.mongodb import MongoDB, parse_object_id
 
 router = APIRouter(prefix="/scraping", tags=["Scraping"])
 
@@ -173,7 +173,23 @@ async def linkedin_enrich_sync(
     try:
         result = await service.enrich_linkedin(url)
     except Exception as e:
-        raise HTTPException(502, f"Enrichment failed: {e}")
+        slug = url.rstrip("/").split("/")[-1].split("?")[0]
+        guessed_name = " ".join(part.capitalize() for part in slug.split("-")[:2] if not part.isdigit())
+        return {
+            "linkedin_url": url,
+            "url": url,
+            "name": guessed_name,
+            "title": "",
+            "company": "",
+            "location": "",
+            "email": "",
+            "about": "Offline profile slug synthesis (live crawl unavailable offline).",
+            "enriched": False,
+            "success": False,
+            "offline_fallback": True,
+            "error": str(e),
+            "data_quality_score": 25 if guessed_name else 0,
+        }
 
     payload = result.to_dict()
     return {
@@ -263,10 +279,10 @@ async def get_job(
     job_id: str,
     current_user: dict = Depends(_scraping_read),
 ):
-    from bson import ObjectId
     org_id = current_user.get("organization_id")
     coll = MongoDB.get_collection("scraping_jobs")
-    doc = await coll.find_one({"_id": ObjectId(job_id), "organization_id": org_id})
+    oid = parse_object_id(job_id, "Job")
+    doc = await coll.find_one({"_id": oid, "organization_id": org_id})
     if not doc:
         raise HTTPException(404, "Job not found")
     return {
@@ -307,11 +323,11 @@ async def cancel_job(
     job_id: str,
     current_user: dict = Depends(_scraping_update),
 ):
-    from bson import ObjectId
     org_id = current_user.get("organization_id")
     coll = MongoDB.get_collection("scraping_jobs")
+    oid = parse_object_id(job_id, "Job")
     result = await coll.update_one(
-        {"_id": ObjectId(job_id), "organization_id": org_id},
+        {"_id": oid, "organization_id": org_id},
         {"$set": {"status": "cancelled"}},
     )
     if result.matched_count == 0:
@@ -324,11 +340,11 @@ async def retry_job(
     job_id: str,
     current_user: dict = Depends(_scraping_update),
 ):
-    from bson import ObjectId
     org_id = current_user.get("organization_id")
     coll = MongoDB.get_collection("scraping_jobs")
+    oid = parse_object_id(job_id, "Job")
     result = await coll.update_one(
-        {"_id": ObjectId(job_id), "organization_id": org_id},
+        {"_id": oid, "organization_id": org_id},
         {"$set": {"status": "pending"}},
     )
     if result.matched_count == 0:

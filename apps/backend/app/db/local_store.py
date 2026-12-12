@@ -362,11 +362,11 @@ class LocalCollection:
             self._db._conn.commit()
             return cur.rowcount
 
-    def find(self, flt: Optional[Dict[str, Any]] = None, projection: Optional[Dict[str, Any]] = None) -> LocalCursor:
+    def find(self, flt: Optional[Dict[str, Any]] = None, projection: Optional[Dict[str, Any]] = None, **_kwargs: Any) -> LocalCursor:
         matched = [doc for _, doc in self._load_all() if matches_filter(doc, flt)]
         return LocalCursor(matched, projection=projection)
 
-    async def find_one(self, flt: Optional[Dict[str, Any]] = None, projection: Optional[Dict[str, Any]] = None, sort: Optional[List[Tuple[str, int]]] = None) -> Optional[Dict[str, Any]]:
+    async def find_one(self, flt: Optional[Dict[str, Any]] = None, projection: Optional[Dict[str, Any]] = None, sort: Optional[List[Tuple[str, int]]] = None, **_kwargs: Any) -> Optional[Dict[str, Any]]:
         matched = [doc for _, doc in self._load_all() if matches_filter(doc, flt)]
         if not matched:
             return None
@@ -376,7 +376,7 @@ class LocalCollection:
             return items[0] if items else None
         return _apply_projection(matched[0], projection)
 
-    async def insert_one(self, document: Dict[str, Any]) -> InsertOneResult:
+    async def insert_one(self, document: Dict[str, Any], **_kwargs: Any) -> InsertOneResult:
         doc = copy.deepcopy(document)
         if "_id" not in doc or doc["_id"] is None:
             doc["_id"] = ObjectId()
@@ -384,7 +384,7 @@ class LocalCollection:
         self._upsert_raw(doc_id, doc)
         return InsertOneResult(doc["_id"])
 
-    async def insert_many(self, documents: List[Dict[str, Any]]) -> InsertManyResult:
+    async def insert_many(self, documents: List[Dict[str, Any]], **_kwargs: Any) -> InsertManyResult:
         ids = []
         rows = []
         for raw in documents:
@@ -402,7 +402,7 @@ class LocalCollection:
             self._db._conn.commit()
         return InsertManyResult(ids)
 
-    async def update_one(self, flt: Dict[str, Any], update: Dict[str, Any], upsert: bool = False) -> UpdateResult:
+    async def update_one(self, flt: Dict[str, Any], update: Dict[str, Any], upsert: bool = False, **_kwargs: Any) -> UpdateResult:
         for doc_id, doc in self._load_all():
             if matches_filter(doc, flt):
                 updated = apply_update(doc, update, is_insert=False)
@@ -420,7 +420,7 @@ class LocalCollection:
             return UpdateResult(0, 0, upserted_id=new_doc["_id"])
         return UpdateResult(0, 0)
 
-    async def update_many(self, flt: Dict[str, Any], update: Dict[str, Any]) -> UpdateResult:
+    async def update_many(self, flt: Dict[str, Any], update: Dict[str, Any], **_kwargs: Any) -> UpdateResult:
         matched = 0
         for doc_id, doc in self._load_all():
             if matches_filter(doc, flt):
@@ -436,6 +436,7 @@ class LocalCollection:
         upsert: bool = False,
         sort: Optional[List[Tuple[str, int]]] = None,
         return_document: Any = ReturnDocument.BEFORE,
+        **_kwargs: Any,
     ) -> Optional[Dict[str, Any]]:
         matched = [(doc_id, doc) for doc_id, doc in self._load_all() if matches_filter(doc, flt)]
         if sort and matched:
@@ -463,22 +464,22 @@ class LocalCollection:
             return after if want_after else None
         return None
 
-    async def delete_one(self, flt: Dict[str, Any]) -> DeleteResult:
+    async def delete_one(self, flt: Dict[str, Any], **_kwargs: Any) -> DeleteResult:
         for doc_id, doc in self._load_all():
             if matches_filter(doc, flt):
                 self._delete_raw([doc_id])
                 return DeleteResult(1)
         return DeleteResult(0)
 
-    async def delete_many(self, flt: Optional[Dict[str, Any]] = None) -> DeleteResult:
+    async def delete_many(self, flt: Optional[Dict[str, Any]] = None, **_kwargs: Any) -> DeleteResult:
         to_del = [doc_id for doc_id, doc in self._load_all() if matches_filter(doc, flt)]
         deleted = self._delete_raw(to_del)
         return DeleteResult(deleted)
 
-    async def count_documents(self, flt: Optional[Dict[str, Any]] = None) -> int:
+    async def count_documents(self, flt: Optional[Dict[str, Any]] = None, **_kwargs: Any) -> int:
         return sum(1 for _, doc in self._load_all() if matches_filter(doc, flt))
 
-    async def distinct(self, key: str, flt: Optional[Dict[str, Any]] = None) -> List[Any]:
+    async def distinct(self, key: str, flt: Optional[Dict[str, Any]] = None, **_kwargs: Any) -> List[Any]:
         seen = []
         for _, doc in self._load_all():
             if matches_filter(doc, flt):
@@ -493,7 +494,7 @@ class LocalCollection:
     async def create_index(self, *_args: Any, **_kwargs: Any) -> str:
         return "local_idx"
 
-    def aggregate(self, pipeline: List[Dict[str, Any]]) -> LocalCursor:
+    def aggregate(self, pipeline: List[Dict[str, Any]], **_kwargs: Any) -> LocalCursor:
         docs = [doc for _, doc in self._load_all()]
         for stage in pipeline:
             if "$match" in stage:
@@ -633,6 +634,9 @@ class LocalDatabase:
         self._lock = threading.RLock()
         self._conn = sqlite3.connect(str(self.path), check_same_thread=False)
         self._conn.execute("PRAGMA journal_mode=WAL")
+        self._conn.execute("PRAGMA synchronous=NORMAL")
+        self._conn.execute("PRAGMA temp_store=MEMORY")
+        self._conn.execute("PRAGMA cache_size=-16384")
         self._conn.execute(
             "CREATE TABLE IF NOT EXISTS documents ("
             "collection TEXT NOT NULL, "
@@ -668,12 +672,47 @@ class LocalDatabase:
             self._conn.close()
 
 
+class LocalTransaction:
+    """Async context manager shim mimicking Motor transaction sessions."""
+
+    async def __aenter__(self) -> "LocalTransaction":
+        return self
+
+    async def __aexit__(self, _exc_type, _exc, _tb) -> bool:
+        return False
+
+
+class LocalClientSession:
+    """Async context manager shim mimicking Motor ClientSession for LocalDB."""
+
+    async def __aenter__(self) -> "LocalClientSession":
+        return self
+
+    async def __aexit__(self, _exc_type, _exc, _tb) -> bool:
+        return False
+
+    def start_transaction(self) -> LocalTransaction:
+        return LocalTransaction()
+
+    async def commit_transaction(self) -> None:
+        return None
+
+    async def abort_transaction(self) -> None:
+        return None
+
+    async def end_session(self) -> None:
+        return None
+
+
 class LocalMongoClient:
     def __init__(self, db_path: Optional[Path] = None):
         self._db_path = db_path
         self._dbs: Dict[str, LocalDatabase] = {}
         self.admin = LocalAdminDB()
         self.is_local_fallback = True
+
+    async def start_session(self, **_kwargs: Any) -> LocalClientSession:
+        return LocalClientSession()
 
     def __getitem__(self, name: str) -> LocalDatabase:
         if name not in self._dbs:

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   Search,
@@ -21,6 +22,7 @@ import {
   ChevronRight,
   RefreshCw,
   X,
+  Calendar,
 } from "lucide-react";
 import { cn } from "@/app/lib/utils";
 import { Button } from "@/app/components/ui/button";
@@ -78,6 +80,7 @@ function mapInboxEmail(row: Record<string, unknown>): Email {
 }
 
 export default function InboxPage() {
+  const router = useRouter();
   const { data, isLoading, isError, error, refetch } = useInbox();
   const [selectedTab, setSelectedTab] = useState("all");
   const [selectedEmail, setSelectedEmail] = useState<Email | null>(null);
@@ -315,6 +318,15 @@ export default function InboxPage() {
                 <Button size="sm" variant="outline" className="gap-2">
                   <Forward className="w-4 h-4" />
                   Forward
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-2 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/15"
+                  onClick={() => router.push("/app/calendar")}
+                >
+                  <Calendar className="w-4 h-4" />
+                  Schedule Follow-Up
                 </Button>
                 <Button
                   size="sm"

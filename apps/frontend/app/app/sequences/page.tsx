@@ -28,7 +28,7 @@ import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Badge } from "@/app/components/ui/badge";
 import { Select } from "@/app/components/ui/select";
-import { ConfirmModal } from "@/app/components/premium/modal";
+import { Modal, ModalHeader, ModalTitle, ModalContent, ModalFooter, ConfirmModal } from "@/app/components/premium/modal";
 import { Card3D } from "@/app/components/global";
 import { toast } from "@/app/components/toast";
 import { Can } from "@/app/components/Can";
@@ -309,24 +309,23 @@ export default function SequencesPage() {
         </Can>
       </div>
 
-      {/* New Sequence Modal */}
-      {showNewSequenceModal && (
-        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50">
-          <div className="bg-gray-900 p-6 rounded-xl border border-white/10 w-96">
-            <h3 className="text-lg font-bold mb-4">Create New Sequence</h3>
-            <Input
-              value={newSequenceName}
-              onChange={(e) => setNewSequenceName(e.target.value)}
-              placeholder="Sequence name"
-              className="mb-4"
-            />
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setShowNewSequenceModal(false)}>Cancel</Button>
-              <Button onClick={handleCreateSequence}>Create</Button>
-            </div>
-          </div>
-        </div>
-      )}
+      <Modal isOpen={showNewSequenceModal} onClose={() => setShowNewSequenceModal(false)} size="md">
+        <ModalHeader icon={<Zap className="w-5 h-5" />}>
+          <ModalTitle description="Launch a new multi-step automated outreach sequence.">Create New Sequence</ModalTitle>
+        </ModalHeader>
+        <ModalContent>
+          <Input
+            value={newSequenceName}
+            onChange={(e) => setNewSequenceName(e.target.value)}
+            placeholder="Sequence name"
+            className="bg-white/5 border-white/10"
+          />
+        </ModalContent>
+        <ModalFooter>
+          <Button type="button" variant="outline" onClick={() => setShowNewSequenceModal(false)}>Cancel</Button>
+          <Button type="button" onClick={handleCreateSequence}>Create</Button>
+        </ModalFooter>
+      </Modal>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card3D className="p-6">
@@ -574,124 +573,99 @@ export default function SequencesPage() {
         </div>
       )}
 
-      <AnimatePresence>
-        {showStepModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50"
-            onClick={() => setShowStepModal(false)}
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-md p-6 rounded-2xl border border-white/10 bg-[#0a0a0f]/95 backdrop-blur-xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-2xl font-bold">Add Step</h2>
-                <Button variant="ghost" size="icon" onClick={() => setShowStepModal(false)}>
-                  <X className="w-5 h-5" />
-                </Button>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3 mb-6">
-                {(["email", "delay", "condition"] as const).map((type) => {
-                  const Icon = stepTypeIcons[type];
-                  return (
-                    <button
-                      key={type}
-                      onClick={() => setSelectedStepType(type)}
-                      className={cn(
-                        "p-4 rounded-xl border flex flex-col items-center gap-2 transition-all",
-                        selectedStepType === type
-                          ? stepTypeColors[type]
-                          : "bg-white/5 border-white/10 text-gray-400 hover:border-white/20"
-                      )}
-                    >
-                      <Icon className="w-6 h-6" />
-                      <span className="text-sm font-medium capitalize">{type}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm text-gray-400 mb-2">Step Name</label>
-                  <Input
-                    value={stepTitle}
-                    onChange={(e) => setStepTitle(e.target.value)}
-                    placeholder="e.g., Follow-up Email"
-                    className="bg-white/5 border-white/10"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm text-gray-400 mb-2">Description</label>
-                  <Input
-                    value={stepDescription}
-                    onChange={(e) => setStepDescription(e.target.value)}
-                    placeholder="Brief description"
-                    className="bg-white/5 border-white/10"
-                  />
-                </div>
-                {selectedStepType === "email" && (
-                  <>
-                    <div>
-                      <label className="block text-sm text-gray-400 mb-2">Subject Line</label>
-                      <Input
-                        value={String(stepConfig.subject || "")}
-                        onChange={(e) => setStepConfig({ ...stepConfig, subject: e.target.value })}
-                        placeholder="e.g., Quick question about {{company}}"
-                        className="bg-white/5 border-white/10"
-                      />
-                    </div>
-                  </>
-                )}
-                {selectedStepType === "delay" && (
-                  <div>
-                    <label className="block text-sm text-gray-400 mb-2">Delay (days)</label>
-                    <Input
-                      type="number"
-                      value={String(stepConfig.days ?? "")}
-                      onChange={(e) => setStepConfig({ ...stepConfig, days: Number(e.target.value) || 0 })}
-                      placeholder="2"
-                      className="bg-white/5 border-white/10"
-                    />
-                  </div>
-                )}
-                {selectedStepType === "condition" && (
-                  <div>
-                    <label className="block text-sm text-gray-400 mb-2">Condition</label>
-                    <Select
-                      value={String(stepConfig.condition || "no_reply")}
-                      onValueChange={(val) => setStepConfig({ ...stepConfig, condition: val })}
-                      options={[
-                        { value: "no_reply", label: "If no reply" },
-                        { value: "opened", label: "If opened email" },
-                        { value: "clicked", label: "If clicked link" },
-                        { value: "replied", label: "If replied" },
-                      ]}
-                    />
-                  </div>
-                )}
-              </div>
-
-              <div className="flex justify-end gap-3 mt-6">
-                <Button variant="outline" onClick={() => setShowStepModal(false)}>
-                  Cancel
-                </Button>
-                <Button className="gap-2" onClick={handleAddStep} disabled={updateSequence.isPending}>
-                  <Plus className="w-4 h-4" />
-                  Add Step
-                </Button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <Modal isOpen={showStepModal} onClose={() => setShowStepModal(false)} size="md">
+        <ModalHeader icon={<Plus className="w-5 h-5" />}>
+          <ModalTitle description="Configure an email, wait delay, or conditional branch.">Add Step</ModalTitle>
+        </ModalHeader>
+        <ModalContent className="space-y-4">
+          <div className="grid grid-cols-3 gap-3">
+            {(["email", "delay", "condition"] as const).map((type) => {
+              const Icon = stepTypeIcons[type];
+              return (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => setSelectedStepType(type)}
+                  className={cn(
+                    "p-4 rounded-xl border flex flex-col items-center gap-2 transition-all",
+                    selectedStepType === type
+                      ? stepTypeColors[type]
+                      : "bg-white/5 border-white/10 text-gray-400 hover:border-white/20"
+                  )}
+                >
+                  <Icon className="w-6 h-6" />
+                  <span className="text-sm font-medium capitalize">{type}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div>
+            <label className="block text-sm text-gray-400 mb-2">Step Name</label>
+            <Input
+              value={stepTitle}
+              onChange={(e) => setStepTitle(e.target.value)}
+              placeholder="e.g., Follow-up Email"
+              className="bg-white/5 border-white/10"
+            />
+          </div>
+          <div>
+            <label className="block text-sm text-gray-400 mb-2">Description</label>
+            <Input
+              value={stepDescription}
+              onChange={(e) => setStepDescription(e.target.value)}
+              placeholder="Brief description"
+              className="bg-white/5 border-white/10"
+            />
+          </div>
+          {selectedStepType === "email" && (
+            <div>
+              <label className="block text-sm text-gray-400 mb-2">Subject Line</label>
+              <Input
+                value={String(stepConfig.subject || "")}
+                onChange={(e) => setStepConfig({ ...stepConfig, subject: e.target.value })}
+                placeholder="e.g., Quick question about {{company}}"
+                className="bg-white/5 border-white/10"
+              />
+            </div>
+          )}
+          {selectedStepType === "delay" && (
+            <div>
+              <label className="block text-sm text-gray-400 mb-2">Delay (days)</label>
+              <Input
+                type="number"
+                value={String(stepConfig.days ?? "")}
+                onChange={(e) => setStepConfig({ ...stepConfig, days: Number(e.target.value) || 0 })}
+                placeholder="2"
+                className="bg-white/5 border-white/10"
+              />
+            </div>
+          )}
+          {selectedStepType === "condition" && (
+            <div>
+              <label className="block text-sm text-gray-400 mb-2">Condition</label>
+              <Select
+                value={String(stepConfig.condition || "no_reply")}
+                onValueChange={(val) => setStepConfig({ ...stepConfig, condition: val })}
+                options={[
+                  { value: "no_reply", label: "If no reply" },
+                  { value: "opened", label: "If opened email" },
+                  { value: "clicked", label: "If clicked link" },
+                  { value: "replied", label: "If replied" },
+                ]}
+              />
+            </div>
+          )}
+        </ModalContent>
+        <ModalFooter>
+          <Button type="button" variant="outline" onClick={() => setShowStepModal(false)}>
+            Cancel
+          </Button>
+          <Button type="button" className="gap-2" onClick={handleAddStep} disabled={updateSequence.isPending}>
+            <Plus className="w-4 h-4" />
+            Add Step
+          </Button>
+        </ModalFooter>
+      </Modal>
 
       <ConfirmModal
         isOpen={Boolean(confirmDeleteId)}

@@ -1,10 +1,26 @@
 import asyncio
 import logging
-from typing import Optional
+import shutil
+from pathlib import Path
+from typing import List, Optional
 from contextlib import asynccontextmanager
 
 from playwright.async_api import async_playwright, Browser, BrowserContext, Page, Playwright
-from playwright_stealth import stealth_async
+try:
+    from playwright_stealth import stealth_async as _stealth_async
+except ImportError:
+    _stealth_async = None
+    try:
+        from playwright_stealth import Stealth as _PlaywrightStealth
+    except ImportError:
+        _PlaywrightStealth = None
+
+
+async def _apply_stealth(context: BrowserContext) -> None:
+    if _stealth_async is not None:
+        await _stealth_async(context)
+    elif "_PlaywrightStealth" in globals() and _PlaywrightStealth is not None:
+        await _PlaywrightStealth().apply_stealth_async(context)
 
 from app.core.config import settings
 
@@ -13,24 +29,64 @@ logger = logging.getLogger(__name__)
 _browser: Optional[Browser] = None
 _playwright: Optional[Playwright] = None
 
+_DEFAULT_BROWSER_ARGS = [
+    "--disable-blink-features=AutomationControlled",
+    "--no-sandbox",
+    "--disable-setuid-sandbox",
+    "--disable-dev-shm-usage",
+    "--disable-accelerated-2d-canvas",
+    "--no-first-run",
+    "--no-zygote",
+    "--disable-gpu",
+    "--window-size=1920,1080",
+]
+
+
+def find_local_browser_executable() -> Optional[str]:
+    """Locate an installed Chromium-compatible browser (Edge/Chrome) for portable .exe runs."""
+    candidates = [
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        "/usr/bin/google-chrome",
+        "/usr/bin/chromium",
+        "/usr/bin/chromium-browser",
+    ]
+    for path_str in candidates:
+        if Path(path_str).exists():
+            return path_str
+    return shutil.which("msedge") or shutil.which("chrome") or shutil.which("chromium")
+
+
+async def launch_browser_with_fallback(
+    playwright_instance: Playwright,
+    headless: bool = True,
+    extra_args: Optional[List[str]] = None,
+) -> Browser:
+    """Launch bundled Playwright Chromium or fall back seamlessly to local Edge/Chrome."""
+    args = list(extra_args or _DEFAULT_BROWSER_ARGS)
+    try:
+        return await playwright_instance.chromium.launch(headless=headless, args=args)
+    except Exception as bundled_exc:
+        exe_path = find_local_browser_executable()
+        if not exe_path:
+            raise bundled_exc
+        logger.info("Using system browser executable for Playwright fallback: %s", exe_path)
+        return await playwright_instance.chromium.launch(
+            executable_path=exe_path,
+            headless=headless,
+            args=args,
+        )
+
 
 async def get_browser() -> Browser:
     global _browser, _playwright
     if _browser is None or not _browser.is_connected():
         _playwright = await async_playwright().start()
-        _browser = await _playwright.chromium.launch(
+        _browser = await launch_browser_with_fallback(
+            _playwright,
             headless=settings.playwright_headless,
-            args=[
-                "--disable-blink-features=AutomationControlled",
-                "--no-sandbox",
-                "--disable-setuid-sandbox",
-                "--disable-dev-shm-usage",
-                "--disable-accelerated-2d-canvas",
-                "--no-first-run",
-                "--no-zygote",
-                "--disable-gpu",
-                "--window-size=1920,1080",
-            ],
         )
     return _browser
 
@@ -60,7 +116,7 @@ async def create_stealth_context(**kwargs) -> BrowserContext:
         **kwargs,
     )
 
-    await stealth_async(context)
+    await _apply_stealth(context)
 
     yield context
 

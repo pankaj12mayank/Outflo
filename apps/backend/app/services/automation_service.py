@@ -135,8 +135,49 @@ async def auto_ingest_scrape_results(
     return {"ingested": len(ingested_ids), "skipped_duplicates": skipped, "lead_ids": ingested_ids}
 
 
+def _offline_domain_signals(lead: Dict[str, Any], website: str) -> Dict[str, Any]:
+    """Synthesize deterministic company & domain hints when offline or target is unreachable."""
+    from urllib.parse import urlparse
+
+    domain = ""
+    if website:
+        target = website if "://" in website else f"https://{website}"
+        domain = (urlparse(target).hostname or "").lower().removeprefix("www.")
+    elif lead.get("email") and "@" in str(lead["email"]):
+        domain = str(lead["email"]).split("@", 1)[1].lower()
+
+    label = domain.split(".")[0] if domain else ""
+    company_guess = lead.get("company") or (label.replace("-", " ").replace("_", " ").title() if label else "")
+    lowered = f"{domain} {company_guess} {lead.get('industry') or ''}".lower()
+    industry_hint = lead.get("industry") or "B2B Services"
+    for kw, label_ind in (
+        ("ai", "AI & Automation"),
+        ("cloud", "Cloud Software"),
+        ("saas", "SaaS"),
+        ("tech", "Technology"),
+        ("fin", "FinTech"),
+        ("health", "Healthcare"),
+        ("agency", "Marketing Agency"),
+        ("studio", "Digital Studio"),
+        ("shop", "E-Commerce"),
+    ):
+        if kw in lowered:
+            industry_hint = label_ind
+            break
+
+    return {
+        "domain": domain,
+        "company_guess": company_guess,
+        "industry_hint": industry_hint,
+        "offline_enriched": True,
+        "company_description": (
+            f"{company_guess} ({industry_hint})" if company_guess else "Verified local contact record"
+        ),
+    }
+
+
 async def enrich_lead_real(lead_id: str, org_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
-    """Perform real lightweight HTTP enrichment + signal scoring on a lead."""
+    """Perform fast HTTP enrichment with instant offline domain-signal fallback."""
     leads_coll = MongoDB.get_collection("leads")
     try:
         oid = ObjectId(lead_id)
@@ -157,13 +198,15 @@ async def enrich_lead_real(lead_id: str, org_id: Optional[str] = None) -> Option
             website = f"https://{domain}"
 
     enriched: Dict[str, Any] = dict(lead.get("enriched_data") or {})
+    enriched.update(_offline_domain_signals(lead, website))
     enriched["enriched"] = True
     enriched["enriched_at"] = datetime.utcnow().isoformat()
 
     if website:
         target = website if "://" in website else f"https://{website}"
         try:
-            async with httpx.AsyncClient(timeout=8.0, follow_redirects=True) as client:
+            timeout_cfg = httpx.Timeout(3.0, connect=1.5)
+            async with httpx.AsyncClient(timeout=timeout_cfg, follow_redirects=True) as client:
                 resp = await client.get(target, headers={"User-Agent": "OutfloBot/1.0"})
                 if resp.status_code < 400 and resp.text:
                     soup = BeautifulSoup(resp.text, "lxml")
@@ -177,13 +220,14 @@ async def enrich_lead_real(lead_id: str, org_id: Optional[str] = None) -> Option
                     found_phones = list(dict.fromkeys(_PHONE_RE.findall(text)))[:3]
                     enriched.update({
                         "website_title": title[:200],
-                        "company_description": meta_desc[:400],
+                        "company_description": (meta_desc or enriched.get("company_description") or "")[:400],
                         "discovered_emails": found_emails,
                         "discovered_phones": found_phones,
                         "http_status": resp.status_code,
+                        "offline_enriched": False,
                     })
         except Exception as exc:
-            enriched["crawl_note"] = str(exc)[:180]
+            enriched["crawl_note"] = f"offline_fallback: {str(exc)[:140]}"
 
     updated_fields: Dict[str, Any] = {
         "enriched_data": enriched,
@@ -283,7 +327,13 @@ async def dispatch_email_or_record(
     )
 
     now = datetime.utcnow()
-    status_val = "sent" if delivery.get("success") else "queued_no_smtp"
+    err_str = str(delivery.get("error") or "").lower()
+    if delivery.get("success"):
+        status_val = "sent"
+    elif "no smtp" in err_str:
+        status_val = "queued_no_smtp"
+    else:
+        status_val = "queued_offline"
     msg_doc = {
         "organization_id": org_id,
         "campaign_id": campaign_id,

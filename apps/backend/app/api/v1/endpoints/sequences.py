@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field
 from datetime import datetime
 
 from app.middleware.rbac import require_permissions
-from app.db.mongodb import MongoDB, serialize_doc
+from app.db.mongodb import MongoDB, serialize_doc, parse_object_id
 
 router = APIRouter(prefix="/sequences", tags=["Sequences"])
 
@@ -67,8 +67,8 @@ async def get_sequence(
     await MongoDB.connect()
     org_id = current_user.get("organization_id")
     coll = MongoDB.get_collection("campaign_sequences")
-    from bson import ObjectId
-    doc = await coll.find_one({"_id": ObjectId(sequence_id), "organization_id": org_id})
+    oid = parse_object_id(sequence_id, "Sequence")
+    doc = await coll.find_one({"_id": oid, "organization_id": org_id})
     if not doc:
         raise HTTPException(status_code=404, detail="Sequence not found")
     return serialize_doc(doc)
@@ -103,7 +103,7 @@ async def update_sequence(
     await MongoDB.connect()
     org_id = current_user.get("organization_id")
     coll = MongoDB.get_collection("campaign_sequences")
-    from bson import ObjectId
+    oid = parse_object_id(sequence_id, "Sequence")
 
     allowed = {
         "name",
@@ -128,12 +128,12 @@ async def update_sequence(
         update_data["status"] = "active" if update_data["is_active"] else "paused"
     update_data["updated_at"] = datetime.utcnow()
     result = await coll.update_one(
-        {"_id": ObjectId(sequence_id), "organization_id": org_id},
+        {"_id": oid, "organization_id": org_id},
         {"$set": update_data},
     )
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Sequence not found")
-    doc = await coll.find_one({"_id": ObjectId(sequence_id)})
+    doc = await coll.find_one({"_id": oid})
     return serialize_doc(doc)
 
 
@@ -145,8 +145,8 @@ async def delete_sequence(
     await MongoDB.connect()
     org_id = current_user.get("organization_id")
     coll = MongoDB.get_collection("campaign_sequences")
-    from bson import ObjectId
-    result = await coll.delete_one({"_id": ObjectId(sequence_id), "organization_id": org_id})
+    oid = parse_object_id(sequence_id, "Sequence")
+    result = await coll.delete_one({"_id": oid, "organization_id": org_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Sequence not found")
     return None
@@ -160,8 +160,8 @@ async def duplicate_sequence(
     await MongoDB.connect()
     org_id = current_user.get("organization_id")
     coll = MongoDB.get_collection("campaign_sequences")
-    from bson import ObjectId
-    original = await coll.find_one({"_id": ObjectId(sequence_id), "organization_id": org_id})
+    oid = parse_object_id(sequence_id, "Sequence")
+    original = await coll.find_one({"_id": oid, "organization_id": org_id})
     if not original:
         raise HTTPException(status_code=404, detail="Sequence not found")
     duplicate = {k: v for k, v in original.items() if k not in ("_id", "created_at", "updated_at")}

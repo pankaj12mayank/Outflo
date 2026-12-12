@@ -161,15 +161,17 @@ async def update_faq(
 ):
     """Update an FAQ"""
     require_system_owner(current_user)
+    from app.db.mongodb import get_database, parse_object_id
+    oid = parse_object_id(faq_id, "FAQ")
     try:
-        from app.db.mongodb import get_database
-        from bson import ObjectId
         db = await get_database()
         await db.cms_faqs.update_one(
-            {"_id": ObjectId(faq_id)},
+            {"_id": oid},
             {"$set": {"question": faq.question, "answer": faq.answer, "category": faq.category}}
         )
         return {"success": True}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -181,12 +183,14 @@ async def delete_faq(
 ):
     """Delete an FAQ"""
     require_system_owner(current_user)
+    from app.db.mongodb import get_database, parse_object_id
+    oid = parse_object_id(faq_id, "FAQ")
     try:
-        from app.db.mongodb import get_database
-        from bson import ObjectId
         db = await get_database()
-        await db.cms_faqs.delete_one({"_id": ObjectId(faq_id)})
+        await db.cms_faqs.delete_one({"_id": oid})
         return {"success": True}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -247,12 +251,14 @@ async def delete_testimonial(
 ):
     """Delete a testimonial"""
     require_system_owner(current_user)
+    from app.db.mongodb import get_database, parse_object_id
+    oid = parse_object_id(testimonial_id, "Testimonial")
     try:
-        from app.db.mongodb import get_database
-        from bson import ObjectId
         db = await get_database()
-        await db.cms_testimonials.delete_one({"_id": ObjectId(testimonial_id)})
+        await db.cms_testimonials.delete_one({"_id": oid})
         return {"success": True}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

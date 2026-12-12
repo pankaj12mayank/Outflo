@@ -2,9 +2,10 @@
 Campaigns API Endpoints (MongoDB)
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from typing import List
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from typing import Any, List, Optional
+from datetime import datetime
+from pydantic import BaseModel, field_validator
 from app.middleware.rbac import get_current_user_with_role, require_permissions
 
 router = APIRouter(prefix="/campaigns", tags=["Campaigns"])
@@ -13,15 +14,22 @@ router = APIRouter(prefix="/campaigns", tags=["Campaigns"])
 class CampaignResponse(BaseModel):
     id: str
     name: str
-    description: str = None
-    status: str = "draft"
-    created_at: str = None
+    description: Optional[str] = None
+    status: Optional[str] = "draft"
+    created_at: Optional[str] = None
+
+    @field_validator("created_at", mode="before")
+    @classmethod
+    def _coerce_created_at(cls, v: Any) -> Optional[str]:
+        if isinstance(v, datetime):
+            return v.isoformat()
+        return None if v is None else str(v)
 
 
 @router.get("", response_model=List[CampaignResponse])
 async def list_campaigns(
-    skip: int = 0,
-    limit: int = 100,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=500),
     current_user: dict = Depends(get_current_user_with_role),
 ):
     from app.services.campaign_service import CampaignService

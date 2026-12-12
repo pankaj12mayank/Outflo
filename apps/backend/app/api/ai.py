@@ -11,7 +11,7 @@ from datetime import datetime
 from app.middleware import get_current_user_or_system_owner
 from app.services.ai.bootstrap import ai_runtime_status, generate_text, get_active_org_provider
 from app.core.config import settings
-from app.db.mongodb import MongoDB
+from app.db.mongodb import MongoDB, parse_object_id
 from app.services.auth_service import PermissionChecker
 
 router = APIRouter(prefix="/ai", tags=["AI"])
@@ -299,13 +299,13 @@ async def update_prompt(
     data: dict,
     current_user: dict = Depends(ai_write_user),
 ):
-    from bson import ObjectId
+    oid = parse_object_id(prompt_id, "Prompt")
     org_id = current_user.get("organization_id")
     coll = MongoDB.get_collection("ai_prompts")
     update = {k: v for k, v in data.items() if k in ("name", "content", "category")}
     update["updated_at"] = datetime.utcnow().isoformat()
     result = await coll.update_one(
-        {"_id": ObjectId(prompt_id), "organization_id": org_id},
+        {"_id": oid, "organization_id": org_id},
         {"$set": update},
     )
     if result.matched_count == 0:
@@ -318,10 +318,10 @@ async def delete_prompt(
     prompt_id: str,
     current_user: dict = Depends(ai_write_user),
 ):
-    from bson import ObjectId
+    oid = parse_object_id(prompt_id, "Prompt")
     org_id = current_user.get("organization_id")
     coll = MongoDB.get_collection("ai_prompts")
-    result = await coll.delete_one({"_id": ObjectId(prompt_id), "organization_id": org_id})
+    result = await coll.delete_one({"_id": oid, "organization_id": org_id})
     if result.deleted_count == 0:
         raise HTTPException(404, "Prompt not found")
     return {"success": True}
