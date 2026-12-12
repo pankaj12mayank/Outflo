@@ -96,7 +96,7 @@ try {
     --hidden-import "apscheduler" `
     --hidden-import "email.mime.text" `
     --hidden-import "email.mime.multipart" `
-    --hidden-import "passlib.handlers.bcrypt" `
+    --hidden-import "email_validator" `
     --hidden-import "bcrypt" `
     --hidden-import "pydantic_settings" `
     --hidden-import "uvicorn.logging" `

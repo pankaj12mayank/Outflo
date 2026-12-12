@@ -50,6 +50,7 @@ isort==5.13.2
 flake8==7.0.0
 
 # Additional runtime deps discovered
-jinja2==3.1.6
-reportlab==5.1.0
-psutil==7.2.2
+jinja2>=3.1.0
+reportlab>=4.0.0
+psutil>=5.9.0
+email-validator>=2.1.0

@@ -61,7 +61,10 @@ An end-to-end B2B lead discovery, real website enrichment, AI copywriting, multi
 
 ### Option 1 — Local Windows Desktop App (`Outflo.exe`, Zero External Dependencies)
 
-Build and self-verify the standalone Windows executable:
+**Download Prebuilt Release (Recommended):**
+Download **`Outflo-Windows-x64.zip`** from [**GitHub Releases**](https://github.com/pankaj12mayank/Outflo/releases), extract it anywhere on Windows, and double-click **`Outflo.exe`** (automatically built & verified via `.github/workflows/release-windows.yml`).
+
+**Or build from source:**
 
 ```powershell
 # From repository root

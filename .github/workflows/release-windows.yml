@@ -1,0 +1,97 @@
+name: Release Windows Desktop App (.exe)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.0)"
+        required: false
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-release:
+    name: Build & Publish Outflo.exe (Windows x64)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: apps/frontend/package-lock.json
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: apps/backend/requirements.txt
+
+      - name: Install frontend dependencies
+        working-directory: apps/frontend
+        run: npm ci
+
+      - name: Install backend & PyInstaller dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r apps/backend/requirements.txt pyinstaller
+
+      - name: Build Outflo.exe & run --check self-verification
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File deploy\windows\build_exe.ps1
+
+      - name: Package Outflo-Windows-x64.zip & SHA256 checksum
+        shell: pwsh
+        run: |
+          $OutZip = "dist\Outflo-Windows-x64.zip"
+          if (Test-Path $OutZip) { Remove-Item -Force $OutZip }
+          Compress-Archive -Path "dist\Outflo\*" -DestinationPath $OutZip -CompressionLevel Optimal
+          $Hash = (Get-FileHash -Path $OutZip -Algorithm SHA256).Hash
+          "$Hash  Outflo-Windows-x64.zip" | Out-File -Encoding ascii -NoNewline "dist\Outflo-Windows-x64.zip.sha256"
+          Get-Item $OutZip, "dist\Outflo-Windows-x64.zip.sha256" | Format-Table Name, Length
+
+      - name: Upload workflow build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Outflo-Windows-x64
+          path: |
+            dist/Outflo-Windows-x64.zip
+            dist/Outflo-Windows-x64.zip.sha256
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
+          name: "Outflo ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }} — Windows Desktop & PWA (Powered by SSP)"
+          generate_release_notes: true
+          body: |
+            ## ⚡ Outflo — Autonomous AI Outreach Platform (Powered by SSP)
+
+            Standalone Windows x64 Desktop release (`Outflo.exe` + embedded FastAPI + LocalDB SQLite persistence + Next.js Standalone PWA).
+
+            ### Quick Start (Windows)
+            1. Download **`Outflo-Windows-x64.zip`** below and extract it.
+            2. Double-click **`Outflo.exe`** (no Python, Node.js, or MongoDB installation required).
+            3. Sign in with the seeded workspace account (`orgadmin@test.com` / `Test@1234`) or System Owner (`admin@outflo.com` / `Admin@123`).
+
+            ### Self-Check CLI
+            ```powershell
+            .\Outflo.exe --check
+            ```
+
+            Licensed under the **MIT License** · **Powered by SSP**
+          files: |
+            dist/Outflo-Windows-x64.zip
+            dist/Outflo-Windows-x64.zip.sha256
