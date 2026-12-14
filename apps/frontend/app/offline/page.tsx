@@ -14,10 +14,10 @@ export default function OfflinePage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#05060b] text-white flex items-center justify-center p-6">
-      <div className="glass-card max-w-md w-full p-8 text-center space-y-5">
-        <div className="w-14 h-14 rounded-2xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center mx-auto">
-          <WifiOff className="w-7 h-7 text-violet-300" />
+    <div className="min-h-screen bg-[#050508] text-white flex items-center justify-center p-6">
+      <div className="glass-obsidian rounded-[24px] max-w-md w-full p-8 text-center space-y-5">
+        <div className="w-14 h-14 rounded-2xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center mx-auto">
+          <WifiOff className="w-7 h-7 text-sky-400" />
         </div>
         <div>
           <h1 className="text-2xl font-display font-bold mb-2">You are offline</h1>

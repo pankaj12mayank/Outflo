@@ -2,13 +2,12 @@
 
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { motion } from "framer-motion";
 import { useAuth } from "@/app/hooks/useAuth";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Label } from "@/app/components/ui/label";
-import { Loader2, Lock, AlertCircle, Zap, Eye, EyeOff } from "lucide-react";
-import { cn } from "@/app/lib/utils";
+import { AuthVaultShell } from "@/app/components/global";
+import { Loader2, Lock, AlertCircle, Eye, EyeOff, CheckCircle } from "lucide-react";
 
 function ResetPasswordForm() {
   const router = useRouter();
@@ -45,7 +44,6 @@ function ResetPasswordForm() {
     }
 
     setIsLoading(true);
-
     try {
       await resetPassword(token, newPassword);
       setSuccess(true);
@@ -56,158 +54,128 @@ function ResetPasswordForm() {
     }
   };
 
-  if (success) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--color-bg-primary)] relative overflow-hidden">
-        <div className="fixed inset-0 bg-gradient-mesh opacity-30" />
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="relative w-full max-w-md p-8 rounded-2xl border border-white/10 bg-gradient-to-b from-white/5 to-transparent backdrop-blur-xl"
-        >
-          <div className="text-center mb-6">
-            <div className="w-16 h-16 bg-green-500/10 rounded-2xl border border-green-500/20 flex items-center justify-center mx-auto mb-4">
-              <Lock className="w-8 h-8 text-green-400" />
-            </div>
-            <h2 className="text-2xl font-bold mb-2">Password reset</h2>
-            <p className="text-gray-400">Your password has been successfully reset</p>
+  return (
+    <AuthVaultShell
+      headline="Set New Credentials"
+      subtitle="Update your workspace password with an 8+ character credential."
+    >
+      {success ? (
+        <div className="text-center space-y-5">
+          <div className="w-14 h-14 bg-emerald-500/15 rounded-2xl border border-emerald-500/25 flex items-center justify-center mx-auto">
+            <CheckCircle className="w-7 h-7 text-emerald-400" />
           </div>
-          <div className="space-y-4">
-            <p className="text-center text-sm text-gray-400">
-              You can now sign in with your new password
-            </p>
+          <div>
+            <h1 className="text-2xl font-display font-bold text-white mb-1.5">Password updated</h1>
+            <p className="text-sm text-slate-400">Your password has been successfully reset.</p>
           </div>
-          <div className="mt-6">
-            <Button className="w-full" onClick={() => router.push("/login")}>
-              Sign in
-            </Button>
+          <Button className="w-full h-11" onClick={() => router.push("/login")}>
+            Sign in now
+          </Button>
+        </div>
+      ) : !token ? (
+        <div className="text-center space-y-5">
+          <div className="w-14 h-14 bg-rose-500/15 rounded-2xl border border-rose-500/25 flex items-center justify-center mx-auto">
+            <AlertCircle className="w-7 h-7 text-rose-400" />
           </div>
-        </motion.div>
-      </div>
-    );
-  }
-
-  if (!token) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--color-bg-primary)] relative overflow-hidden">
-        <div className="fixed inset-0 bg-gradient-mesh opacity-30" />
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="relative w-full max-w-md p-8 rounded-2xl border border-white/10 bg-gradient-to-b from-white/5 to-transparent backdrop-blur-xl"
-        >
-          <div className="text-center mb-6">
-            <div className="w-16 h-16 bg-red-500/10 rounded-2xl border border-red-500/20 flex items-center justify-center mx-auto mb-4">
-              <AlertCircle className="w-8 h-8 text-red-400" />
-            </div>
-            <h2 className="text-2xl font-bold mb-2">Invalid link</h2>
-            <p className="text-gray-400">This password reset link is invalid or has expired</p>
+          <div>
+            <h1 className="text-2xl font-display font-bold text-white mb-1.5">Invalid link</h1>
+            <p className="text-sm text-slate-400">This password reset link is invalid or expired.</p>
           </div>
-          <Button className="w-full" onClick={() => router.push("/forgot-password")}>
+          <Button className="w-full h-11" onClick={() => router.push("/forgot-password")}>
             Request new link
           </Button>
-        </motion.div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-[var(--color-bg-primary)] relative overflow-hidden">
-      <div className="fixed inset-0 bg-gradient-mesh opacity-30" />
-      <div className="absolute w-96 h-96 bg-purple-600/20 rounded-full blur-3xl -top-48 -left-48" />
-      <div className="absolute w-80 h-80 bg-green-600/20 rounded-full blur-3xl -bottom-40 -right-40" />
-
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="relative w-full max-w-md p-8 rounded-2xl border border-white/10 bg-gradient-to-b from-white/5 to-transparent backdrop-blur-xl"
-      >
-        <div className="text-center mb-8">
-          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-purple-500 to-purple-600 flex items-center justify-center shadow-lg shadow-purple-500/20 mx-auto mb-4">
-            <Zap className="w-6 h-6 text-white" />
-          </div>
-          <h2 className="text-2xl font-bold mb-2">Reset password</h2>
-          <p className="text-gray-400">Enter your new password</p>
         </div>
-
-        <form onSubmit={handleSubmit} className="space-y-5">
-          {error && (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="flex items-center gap-2 p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm"
-            >
-              <AlertCircle className="w-5 h-5 flex-shrink-0" />
-              {error}
-            </motion.div>
-          )}
-
-          <div className="space-y-2">
-            <Label htmlFor="newPassword">New Password</Label>
-            <div className="relative">
-              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-              <Input
-                id="newPassword"
-                type={showNewPassword ? "text" : "password"}
-                placeholder="Enter new password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                className="pl-10 pr-10 bg-white/5 border-white/10"
-                required
-              />
-              <button
-                type="button"
-                onClick={() => setShowNewPassword(!showNewPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white transition-colors"
-              >
-                {showNewPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-              </button>
-            </div>
+      ) : (
+        <>
+          <div className="mb-7">
+            <h1 className="text-2xl font-display font-bold text-white mb-1.5">Reset password</h1>
+            <p className="text-sm text-slate-400">Choose a strong password for your workspace</p>
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="confirmPassword">Confirm Password</Label>
-            <div className="relative">
-              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-              <Input
-                id="confirmPassword"
-                type={showConfirmPassword ? "text" : "password"}
-                placeholder="Confirm new password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                className="pl-10 pr-10 bg-white/5 border-white/10"
-                required
-              />
-              <button
-                type="button"
-                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white transition-colors"
-              >
-                {showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-              </button>
-            </div>
-          </div>
-
-          <Button type="submit" className="w-full" disabled={isLoading}>
-            {isLoading ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Resetting...
-              </>
-            ) : (
-              "Reset password"
+          <form onSubmit={handleSubmit} className="space-y-5">
+            {error && (
+              <div className="flex items-center gap-2.5 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-300 text-sm">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
             )}
-          </Button>
-        </form>
-      </motion.div>
-    </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="newPassword" className="text-slate-300">
+                New Password
+              </Label>
+              <div className="relative">
+                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Input
+                  id="newPassword"
+                  type={showNewPassword ? "text" : "password"}
+                  placeholder="Enter new password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="pl-10 pr-10"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPassword(!showNewPassword)}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors"
+                >
+                  {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="confirmPassword" className="text-slate-300">
+                Confirm Password
+              </Label>
+              <div className="relative">
+                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Input
+                  id="confirmPassword"
+                  type={showConfirmPassword ? "text" : "password"}
+                  placeholder="Confirm new password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="pl-10 pr-10"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors"
+                >
+                  {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <Button type="submit" className="w-full h-11" disabled={isLoading}>
+              {isLoading ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Resetting...
+                </>
+              ) : (
+                "Reset password"
+              )}
+            </Button>
+          </form>
+        </>
+      )}
+    </AuthVaultShell>
   );
 }
 
 export default function ResetPasswordPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-purple-400" /></div>}>
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#050508] flex items-center justify-center">
+          <Loader2 className="w-8 h-8 animate-spin text-sky-400" />
+        </div>
+      }
+    >
       <ResetPasswordForm />
     </Suspense>
   );

@@ -40,6 +40,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+    icon=['M:/GUC/Outflo/apps/frontend/public/icons/outflo.ico'],
 )
 coll = COLLECT(
     exe,

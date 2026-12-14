@@ -94,17 +94,17 @@ function NavItem({ href, icon: Icon, children, collapsed = false, badge, isActiv
           "flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors duration-150 group",
           collapsed && "justify-center px-2",
           isActive
-            ? "bg-gradient-to-r from-violet-600/20 to-violet-500/10 text-violet-200 border border-violet-500/35 shadow-[0_4px_20px_rgba(109,40,217,0.22)]"
+            ? "bg-gradient-to-r from-[#2563eb]/20 to-[#059669]/15 text-sky-100 border border-sky-400/30 shadow-[0_4px_18px_rgba(37,99,235,0.22)]"
             : "text-slate-400 hover:text-white hover:bg-white/[0.045] border border-transparent"
         )}
       >
         <div
           className={cn(
             "p-1.5 rounded-lg transition-colors flex-shrink-0",
-            isActive ? "bg-violet-500/25 text-violet-300" : "bg-transparent group-hover:bg-violet-500/15"
+            isActive ? "bg-sky-500/20 text-sky-300" : "bg-transparent group-hover:bg-sky-500/15"
           )}
         >
-          <Icon className={cn("w-4 h-4", isActive ? "text-violet-300" : "text-slate-400 group-hover:text-violet-300")} />
+          <Icon className={cn("w-4 h-4", isActive ? "text-sky-300" : "text-slate-400 group-hover:text-sky-300")} />
         </div>
 
         {!collapsed && (
@@ -114,7 +114,7 @@ function NavItem({ href, icon: Icon, children, collapsed = false, badge, isActiv
               <span
                 className={cn(
                   "px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold",
-                  isActive ? "bg-violet-600 text-white" : "bg-white/10 text-slate-300"
+                  isActive ? "bg-gradient-to-r from-[#2563eb] to-[#059669] text-white" : "bg-white/10 text-slate-300"
                 )}
               >
                 {badge}
@@ -123,7 +123,7 @@ function NavItem({ href, icon: Icon, children, collapsed = false, badge, isActiv
             {isActive && (
               <motion.div
                 layoutId="nav-indicator"
-                className="w-1.5 h-1.5 rounded-full bg-violet-400 shadow-[0_0_8px_rgba(167,139,250,0.9)]"
+                className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.9)]"
               />
             )}
           </>
@@ -241,21 +241,21 @@ export function Sidebar({
 
       <aside
         className={cn(
-          "fixed left-0 top-0 bottom-0 border-r border-white/10 bg-[#080a12]/95 backdrop-blur-2xl flex flex-col z-40",
+          "fixed left-0 top-0 bottom-0 border-r border-white/[0.07] bg-[#060811]/95 backdrop-blur-2xl flex flex-col z-40",
           "transition-[width,transform] duration-250 ease-out",
           collapsed ? "w-20" : "w-64",
           mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
         )}
       >
-        <div className={cn("p-4 border-b border-white/10 flex items-center", collapsed ? "justify-center" : "justify-between")}>
+        <div className={cn("p-4 border-b border-white/[0.07] flex items-center", collapsed ? "justify-center" : "justify-between")}>
           <Link href="/app/dashboard" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#6d28d9] to-[#8b5cf6] flex items-center justify-center shadow-[0_6px_22px_rgba(109,40,217,0.45)] flex-shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#2563eb] to-[#059669] flex items-center justify-center shadow-[0_6px_22px_rgba(37,99,235,0.42)] flex-shrink-0">
               <Zap className="w-5 h-5 text-white" />
             </div>
             {!collapsed && (
               <div>
                 <span className="text-lg font-display font-bold text-white block leading-none">Outflo</span>
-                <span className="text-[10px] font-mono text-violet-300/80 uppercase tracking-widest">Powered by SSP</span>
+                <span className="text-[10px] font-mono text-sky-300/80 uppercase tracking-widest">Powered by SSP</span>
               </div>
             )}
           </Link>
@@ -266,7 +266,7 @@ export function Sidebar({
             <button
               type="button"
               onClick={onOpenCommand}
-              className="w-full flex items-center justify-between h-9 px-3 rounded-xl bg-[#101424] border border-white/10 text-xs text-slate-400 hover:border-violet-400/35 hover:text-white transition-colors"
+              className="w-full flex items-center justify-between h-9 px-3 rounded-xl bg-[#0b101e] border border-white/10 text-xs text-slate-400 hover:border-sky-400/40 hover:text-white transition-colors"
             >
               <span className="flex items-center gap-2">
                 <Search className="w-3.5 h-3.5" />
@@ -346,7 +346,7 @@ export function Sidebar({
             ) : (
               <>
                 <div className="flex items-center gap-3 mb-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#6d28d9] to-[#8b5cf6] flex items-center justify-center font-bold text-xs text-white flex-shrink-0">
+                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563eb] to-[#059669] flex items-center justify-center font-bold text-xs text-white flex-shrink-0">
                     {user?.full_name?.charAt(0) || "U"}
                   </div>
                   <div className="flex-1 min-w-0">
@@ -373,7 +373,7 @@ export function Sidebar({
           type="button"
           onClick={onToggleCollapsed}
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          className="hidden md:flex absolute -right-3 top-20 w-6 h-6 rounded-full bg-[#121524] border border-white/15 items-center justify-center text-slate-300 hover:text-white hover:border-violet-400/50 transition-all shadow-lg"
+          className="hidden md:flex absolute -right-3 top-20 w-6 h-6 rounded-full bg-[#121524] border border-white/15 items-center justify-center text-slate-300 hover:text-white hover:border-indigo-400/50 transition-all shadow-lg"
         >
           <ChevronRight className={cn("w-3.5 h-3.5 transition-transform duration-200", !collapsed && "rotate-180")} />
         </button>
@@ -423,7 +423,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       <CommandPalette open={commandOpen} onOpenChange={setCommandOpen} />
 
       <div className={cn("transition-[padding] duration-250 ease-out pl-0", collapsed ? "md:pl-20" : "md:pl-64")}>
-        <header className="sticky top-0 z-20 h-14 px-4 sm:px-6 border-b border-white/10 bg-[#060810]/85 backdrop-blur-xl flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-20 h-14 px-4 sm:px-6 border-b border-white/[0.07] bg-[#08080c]/88 backdrop-blur-2xl flex items-center justify-between gap-4">
           <div className="flex items-center gap-2 pl-10 md:pl-0 text-xs sm:text-sm min-w-0">
             <span className="text-slate-500 font-mono hidden sm:inline">Outflo</span>
             <span className="text-slate-600 hidden sm:inline">/</span>
@@ -449,9 +449,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setCommandOpen(true)}
-              className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 text-xs text-slate-300 hover:text-white hover:border-violet-400/35 transition-colors"
+              className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#0f172a]/70 border border-white/10 text-xs text-slate-300 hover:text-white hover:border-sky-400/40 transition-colors"
             >
-              <Sparkles className="w-3.5 h-3.5 text-violet-400" />
+              <Sparkles className="w-3.5 h-3.5 text-sky-400" />
               <span>Command</span>
               <kbd className="font-mono text-[10px] text-slate-400">⌘K</kbd>
             </button>

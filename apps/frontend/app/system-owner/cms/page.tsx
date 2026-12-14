@@ -81,9 +81,9 @@ export default function LandingCmsPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#0a0a0f]">
+      <div className="min-h-screen flex items-center justify-center bg-[#050508]">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-10 h-10 border-4 border-purple-500 border-t-transparent rounded-full animate-spin" />
+          <div className="w-10 h-10 border-4 border-sky-500 border-t-transparent rounded-full animate-spin" />
           <p className="text-gray-400">Loading landing editor...</p>
         </div>
       </div>
@@ -92,13 +92,13 @@ export default function LandingCmsPage() {
 
   if (loadingError && !content) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#0a0a0f]">
+      <div className="min-h-screen flex items-center justify-center bg-[#050508]">
         <div className="text-center">
           <AlertCircle className="w-12 h-12 mx-auto mb-4 text-red-400" />
           <p className="text-red-400 mb-4">{loadingError}</p>
           <button
             onClick={() => window.location.reload()}
-            className="px-4 py-2 bg-purple-600 rounded-lg text-white"
+            className="px-4 py-2 bg-sky-600 rounded-lg text-white"
           >
             Retry
           </button>
@@ -110,13 +110,13 @@ export default function LandingCmsPage() {
   if (!content) return null;
 
   return (
-    <div className="min-h-screen bg-[#0a0a0f]">
+    <div className="min-h-screen bg-[#050508]">
       {/* Header */}
       <header className="sticky top-0 z-50 bg-[#0c0c14] border-b border-white/10 px-8 py-5">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold text-white flex items-center gap-3">
-              <Globe className="w-6 h-6 text-purple-400" />
+              <Globe className="w-6 h-6 text-sky-400" />
               Landing Page Editor
             </h1>
             <p className="text-gray-400 text-sm mt-1">Manage your public landing page content</p>
@@ -125,7 +125,7 @@ export default function LandingCmsPage() {
             <Link
               href="/landing"
               target="_blank"
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-purple-500 hover:from-purple-500 hover:to-purple-400 text-white font-semibold shadow-lg shadow-purple-500/25 transition-all hover:scale-[1.02]"
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-600 to-sky-500 hover:from-sky-500 hover:to-sky-400 text-white font-semibold shadow-lg shadow-sky-500/25 transition-all hover:scale-[1.02]"
             >
               <Eye className="w-4 h-4" />
               Preview Live
@@ -147,7 +147,7 @@ export default function LandingCmsPage() {
                   onClick={() => setTab(section.id)}
                   className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all ${
                     tab === section.id
-                      ? "bg-purple-500/15 text-purple-300 border border-purple-500/30"
+                      ? "bg-sky-500/15 text-sky-300 border border-sky-500/30"
                       : "text-gray-400 hover:text-white hover:bg-white/5 border border-transparent"
                   }`}
                 >
@@ -173,7 +173,7 @@ export default function LandingCmsPage() {
                 type="button"
                 disabled={saving}
                 onClick={saveSection}
-                className="flex items-center gap-2 px-6 py-3 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white font-semibold transition-all hover:shadow-lg hover:shadow-purple-500/25"
+                className="flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-[#2563eb] to-[#059669] hover:from-[#1d4ed8] hover:to-[#047857] disabled:opacity-50 text-white font-semibold transition-all hover:shadow-lg hover:shadow-sky-500/25"
               >
                 {saving ? (
                   <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -191,7 +191,7 @@ export default function LandingCmsPage() {
                 <div className="space-y-6">
                   <div className="p-8 rounded-2xl border border-white/10 bg-white/5">
                     <h3 className="text-lg font-semibold text-white mb-6 flex items-center gap-2">
-                      <Globe className="w-5 h-5 text-purple-400" />
+                      <Globe className="w-5 h-5 text-sky-400" />
                       Brand Identity
                     </h3>
                     <div className="space-y-5">
@@ -202,7 +202,7 @@ export default function LandingCmsPage() {
 
                   <div className="p-8 rounded-2xl border border-white/10 bg-white/5">
                     <h3 className="text-lg font-semibold text-white mb-6 flex items-center gap-2">
-                      <Upload className="w-5 h-5 text-purple-400" />
+                      <Upload className="w-5 h-5 text-sky-400" />
                       Brand Assets
                     </h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -217,7 +217,7 @@ export default function LandingCmsPage() {
               {tab === "hero" && (
                 <div className="p-8 rounded-2xl border border-white/10 bg-white/5">
                   <h3 className="text-lg font-semibold text-white mb-6 flex items-center gap-2">
-                    <Monitor className="w-5 h-5 text-purple-400" />
+                    <Monitor className="w-5 h-5 text-sky-400" />
                     Hero Content
                   </h3>
                   <div className="space-y-5">
@@ -251,14 +251,14 @@ export default function LandingCmsPage() {
                 <div className="space-y-4">
                   <div className="p-6 rounded-2xl border border-white/10 bg-white/5">
                     <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-                      <Tablet className="w-5 h-5 text-purple-400" />
+                      <Tablet className="w-5 h-5 text-sky-400" />
                       Feature Cards ({content.features?.length || 0})
                     </h3>
                   </div>
                   {content.features?.map((f, i) => (
-                    <div key={i} className="p-6 rounded-2xl border border-white/10 bg-white/5 hover:border-purple-500/20 transition-all">
+                    <div key={i} className="p-6 rounded-2xl border border-white/10 bg-white/5 hover:border-sky-500/20 transition-all">
                       <div className="flex items-center justify-between mb-4">
-                        <span className="text-sm font-semibold text-purple-400">Feature {i + 1}</span>
+                        <span className="text-sm font-semibold text-sky-400">Feature {i + 1}</span>
                         <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
                           <input
                             type="checkbox"
@@ -268,7 +268,7 @@ export default function LandingCmsPage() {
                               features[i] = { ...f, active: e.target.checked };
                               setContent({ ...content, features });
                             }}
-                            className="w-4 h-4 rounded border-white/20 bg-white/5 text-purple-500"
+                            className="w-4 h-4 rounded border-white/20 bg-white/5 text-sky-500"
                           />
                           Active
                         </label>
@@ -301,14 +301,14 @@ export default function LandingCmsPage() {
               {tab === "stats" && (
                 <div className="p-8 rounded-2xl border border-white/10 bg-white/5">
                   <h3 className="text-lg font-semibold text-white mb-6 flex items-center gap-2">
-                    <Smartphone className="w-5 h-5 text-purple-400" />
+                    <Smartphone className="w-5 h-5 text-sky-400" />
                     Statistics Display
                   </h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {content.stats?.map((s, i) => (
                       <div key={i} className="p-5 rounded-xl bg-white/5 border border-white/5">
                         <div className="flex items-center gap-3 mb-3">
-                          <span className="text-xs font-semibold text-purple-400">Stat {i + 1}</span>
+                          <span className="text-xs font-semibold text-sky-400">Stat {i + 1}</span>
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                           <Field label="Value" value={s.value} onChange={(v) => {
@@ -333,14 +333,14 @@ export default function LandingCmsPage() {
                 <div className="space-y-4">
                   <div className="p-6 rounded-2xl border border-white/10 bg-white/5">
                     <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-                      <Globe className="w-5 h-5 text-purple-400" />
+                      <Globe className="w-5 h-5 text-sky-400" />
                       Frequently Asked Questions ({content.faqs?.length || 0})
                     </h3>
                   </div>
                   {content.faqs?.map((f, i) => (
-                    <div key={i} className="p-6 rounded-2xl border border-white/10 bg-white/5 hover:border-purple-500/20 transition-all">
+                    <div key={i} className="p-6 rounded-2xl border border-white/10 bg-white/5 hover:border-sky-500/20 transition-all">
                       <div className="flex items-center justify-between mb-4">
-                        <span className="text-sm font-semibold text-purple-400">FAQ {i + 1}</span>
+                        <span className="text-sm font-semibold text-sky-400">FAQ {i + 1}</span>
                         <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
                           <input
                             type="checkbox"
@@ -350,7 +350,7 @@ export default function LandingCmsPage() {
                               faqs[i] = { ...f, active: e.target.checked };
                               setContent({ ...content, faqs });
                             }}
-                            className="w-4 h-4 rounded border-white/20 bg-white/5 text-purple-500"
+                            className="w-4 h-4 rounded border-white/20 bg-white/5 text-sky-500"
                           />
                           Active
                         </label>
@@ -376,7 +376,7 @@ export default function LandingCmsPage() {
               {tab === "footer" && (
                 <div className="p-8 rounded-2xl border border-white/10 bg-white/5">
                   <h3 className="text-lg font-semibold text-white mb-6 flex items-center gap-2">
-                    <Globe className="w-5 h-5 text-purple-400" />
+                    <Globe className="w-5 h-5 text-sky-400" />
                     Footer Information
                   </h3>
                   <div className="space-y-5">
@@ -409,7 +409,7 @@ function Field({
     <div>
       <label className="block text-sm font-medium text-gray-300 mb-2">{label}</label>
       <input
-        className="w-full rounded-xl bg-[#0a0a0f] border border-white/10 px-4 py-3 text-white placeholder-gray-500 focus:border-purple-500/50 focus:outline-none focus:ring-2 focus:ring-purple-500/20 transition-all"
+        className="w-full rounded-xl bg-[#050508] border border-white/10 px-4 py-3 text-white placeholder-gray-500 focus:border-sky-500/50 focus:outline-none focus:ring-2 focus:ring-sky-500/20 transition-all"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
@@ -477,11 +477,11 @@ function BrandingUpload({
             }}
           />
           <div className={`p-4 rounded-xl border-2 border-dashed transition-all ${
-            uploading ? "border-purple-500/50 bg-purple-500/5" : "border-white/10 hover:border-purple-500/30 hover:bg-white/5"
+            uploading ? "border-sky-500/50 bg-sky-500/5" : "border-white/10 hover:border-sky-500/30 hover:bg-white/5"
           }`}>
             <div className="flex flex-col items-center gap-2">
               {uploading ? (
-                <div className="w-8 h-8 border-2 border-purple-500 border-t-transparent rounded-full animate-spin" />
+                <div className="w-8 h-8 border-2 border-sky-500 border-t-transparent rounded-full animate-spin" />
               ) : (
                 <Upload className="w-8 h-8 text-gray-400" />
               )}

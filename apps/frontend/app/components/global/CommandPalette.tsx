@@ -96,7 +96,7 @@ export function CommandPalette({
     <Modal isOpen={open} onClose={() => onOpenChange(false)} size="lg" showClose={false}>
       <ModalTitle className="sr-only">Command Palette</ModalTitle>
       <div className="p-3 border-b border-white/10 flex items-center gap-3">
-        <Zap className="w-4 h-4 text-violet-400 shrink-0 ml-1" />
+        <Zap className="w-4 h-4 text-sky-400 shrink-0 ml-1" />
         <input
           autoFocus
           value={query}
@@ -139,7 +139,7 @@ export function CommandPalette({
                 className={cn(
                   "w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left text-sm transition-colors",
                   active
-                    ? "bg-violet-600/20 text-white border border-violet-500/35"
+                    ? "bg-gradient-to-r from-[#2563eb]/20 to-[#059669]/15 text-white border border-sky-400/35"
                     : "text-slate-300 hover:bg-white/[0.04] border border-transparent"
                 )}
               >
@@ -147,7 +147,7 @@ export function CommandPalette({
                   <span
                     className={cn(
                       "p-1.5 rounded-lg",
-                      active ? "bg-violet-500/25 text-violet-300" : "bg-white/5 text-slate-400"
+                      active ? "bg-sky-500/20 text-sky-300" : "bg-white/5 text-slate-400"
                     )}
                   >
                     <Icon className="w-4 h-4" />
@@ -158,7 +158,7 @@ export function CommandPalette({
                   <span className="text-[10px] font-mono uppercase tracking-wider text-slate-500">
                     {item.group}
                   </span>
-                  <ArrowRight className={cn("w-3.5 h-3.5", active ? "text-violet-300" : "text-slate-600")} />
+                  <ArrowRight className={cn("w-3.5 h-3.5", active ? "text-emerald-300" : "text-slate-600")} />
                 </span>
               </button>
             );

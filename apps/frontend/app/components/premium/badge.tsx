@@ -100,7 +100,7 @@ const Badge = forwardRef<HTMLSpanElement, BadgeProps>(
               "ml-1.5 w-1.5 h-1.5 rounded-full",
               variant === "green" && "bg-green-400",
               variant === "red" && "bg-red-400",
-              variant === "purple" && "bg-purple-400",
+              variant === "purple" && "bg-sky-400",
               variant === "default" && "bg-gray-400"
             )}
           />

@@ -25,6 +25,15 @@ def test_emails_inbox_route_registered():
     assert any("/emails/inbox" in p for p in paths)
 
 
+def test_emails_send_and_mutation_routes_registered():
+    openapi = app.openapi().get("paths") or {}
+    assert any(p.endswith("/emails/send") and "post" in openapi[p] for p in openapi)
+    assert any(
+        "/emails/{email_id}" in p and "patch" in openapi[p] and "delete" in openapi[p]
+        for p in openapi
+    )
+
+
 def test_meetings_routes_registered():
     paths = _paths()
     assert any(p.rstrip("/").endswith("/meetings") or "/meetings" in p for p in paths)

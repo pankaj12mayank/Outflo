@@ -11,6 +11,8 @@ import { useAuth } from "@/app/hooks/useAuth";
 import { Button } from "@/app/components/premium/button";
 import { Input } from "@/app/components/premium/input";
 import { Select } from "@/app/components/ui/select";
+import { AuthVaultShell } from "@/app/components/global";
+import { cn } from "@/app/lib/utils";
 
 type OnboardingStep = 1 | 2 | 3 | 4 | 5;
 
@@ -245,61 +247,52 @@ export default function RegisterPage() {
   const strengthLabels = ["", "Very Weak", "Weak", "Fair", "Strong", "Very Strong"];
 
   return (
-    <div className="min-h-screen bg-[#0a0a0f] flex flex-col">
-      {/* Header */}
-      <header className="p-6">
-        <Link href="/landing" className="inline-flex items-center gap-2">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-purple-600 flex items-center justify-center">
-            <Zap className="w-5 h-5 text-white" />
-          </div>
-          <span className="text-xl font-bold text-white">Outflo</span>
-        </Link>
-      </header>
-
+    <AuthVaultShell
+      wideVault
+      maxWidthClass="max-w-6xl"
+      headline="Launch Your Revenue Engine"
+      subtitle="Provision an isolated workspace with CRM lead discovery, AI outreach cadences, and encrypted local sync in under 60 seconds."
+    >
       {/* Progress Steps */}
-      <div className="px-8 py-4">
-        <div className="flex items-center justify-center gap-2">
+      <div className="mb-6">
+        <div className="flex items-center justify-center gap-1.5 sm:gap-2">
           {STEPS.map((step, index) => (
             <div key={step.id} className="flex items-center">
               <motion.div
-                initial={{ scale: 0 }}
+                initial={{ scale: 0.9 }}
                 animate={{ scale: 1 }}
-                transition={{ delay: index * 0.1 }}
+                transition={{ delay: index * 0.05 }}
                 className={cn(
-                  "w-10 h-10 rounded-xl flex items-center justify-center text-sm font-semibold transition-all duration-300",
+                  "w-9 h-9 rounded-xl flex items-center justify-center text-xs font-semibold transition-all duration-300 border",
                   currentStep >= step.id
-                    ? "bg-purple-500 text-white shadow-lg shadow-purple-500/30"
-                    : "bg-white/5 text-gray-400 border border-white/10"
+                    ? "bg-gradient-to-br from-[#2563eb] to-[#059669] text-white border-sky-400/40 shadow-lg shadow-blue-600/25"
+                    : "bg-white/[0.04] text-slate-400 border-white/10"
                 )}
               >
-                {currentStep > step.id ? (
-                  <Check className="w-5 h-5" />
-                ) : (
-                  step.id
-                )}
+                {currentStep > step.id ? <Check className="w-4 h-4" /> : step.id}
               </motion.div>
               {index < STEPS.length - 1 && (
-                <div className={cn(
-                  "w-16 h-0.5 mx-2",
-                  currentStep > step.id ? "bg-purple-500" : "bg-white/10"
-                )} />
+                <div
+                  className={cn(
+                    "w-7 sm:w-12 h-0.5 mx-1.5 rounded-full transition-colors",
+                    currentStep > step.id
+                      ? "bg-gradient-to-r from-[#2563eb] to-[#059669]"
+                      : "bg-white/10"
+                  )}
+                />
               )}
             </div>
           ))}
         </div>
-        <div className="text-center mt-4">
-          <h2 className="text-lg font-semibold text-white">{STEPS[currentStep - 1].title}</h2>
-          <p className="text-sm text-gray-400">{STEPS[currentStep - 1].description}</p>
+        <div className="text-center mt-3.5">
+          <h1 className="text-xl font-display font-bold text-white">{STEPS[currentStep - 1].title}</h1>
+          <p className="text-xs text-slate-400">{STEPS[currentStep - 1].description}</p>
         </div>
       </div>
 
       {/* Form Content */}
-      <div className="flex-1 flex items-center justify-center p-8">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="w-full max-w-lg"
-        >
+      <div className="w-full">
+        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
           <AnimatePresence mode="wait">
             {/* Step 1: Account */}
             {currentStep === 1 && (
@@ -321,7 +314,7 @@ export default function RegisterPage() {
                       value={data.fullName}
                       onChange={(e) => updateData("fullName", e.target.value)}
                       placeholder="Alex Rivera"
-                      className="w-full pl-12 pr-4 py-4 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-purple-500/50 focus:ring-2 focus:ring-purple-500/20"
+                      className="w-full pl-12 pr-4 py-4 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-sky-500/50 focus:ring-2 focus:ring-sky-500/20"
                     />
                   </div>
                 </div>
@@ -337,7 +330,7 @@ export default function RegisterPage() {
                       value={data.organizationName}
                       onChange={(e) => updateData("organizationName", e.target.value)}
                       placeholder="Acme Growth Labs"
-                      className="w-full pl-12 pr-4 py-4 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-purple-500/50 focus:ring-2 focus:ring-purple-500/20"
+                      className="w-full pl-12 pr-4 py-4 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-sky-500/50 focus:ring-2 focus:ring-sky-500/20"
                     />
                   </div>
                 </div>
@@ -353,7 +346,7 @@ export default function RegisterPage() {
                       value={data.email}
                       onChange={(e) => updateData("email", e.target.value)}
                       placeholder="alex@company.com"
-                      className="w-full pl-12 pr-4 py-4 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-purple-500/50 focus:ring-2 focus:ring-purple-500/20"
+                      className="w-full pl-12 pr-4 py-4 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-sky-500/50 focus:ring-2 focus:ring-sky-500/20"
                     />
                   </div>
                 </div>
@@ -367,7 +360,7 @@ export default function RegisterPage() {
                       value={data.password}
                       onChange={(e) => updateData("password", e.target.value)}
                       placeholder="Create a strong password"
-                      className="w-full pl-12 pr-12 py-4 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-purple-500/50 focus:ring-2 focus:ring-purple-500/20"
+                      className="w-full pl-12 pr-12 py-4 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-sky-500/50 focus:ring-2 focus:ring-sky-500/20"
                     />
                     <button
                       type="button"
@@ -404,7 +397,7 @@ export default function RegisterPage() {
                       value={data.confirmPassword}
                       onChange={(e) => updateData("confirmPassword", e.target.value)}
                       placeholder="Confirm your password"
-                      className="w-full pl-12 pr-12 py-4 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-purple-500/50 focus:ring-2 focus:ring-purple-500/20"
+                      className="w-full pl-12 pr-12 py-4 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-sky-500/50 focus:ring-2 focus:ring-sky-500/20"
                     />
                     <button
                       type="button"
@@ -439,7 +432,7 @@ export default function RegisterPage() {
                       value={data.organizationName}
                       onChange={(e) => updateData("organizationName", e.target.value)}
                       placeholder="Acme Inc."
-                      className="w-full pl-12 pr-4 py-4 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-purple-500/50 focus:ring-2 focus:ring-purple-500/20"
+                      className="w-full pl-12 pr-4 py-4 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-sky-500/50 focus:ring-2 focus:ring-sky-500/20"
                     />
                   </div>
                 </div>
@@ -453,7 +446,7 @@ export default function RegisterPage() {
                       value={data.organizationWebsite}
                       onChange={(e) => updateData("organizationWebsite", e.target.value)}
                       placeholder="https://acme.com"
-                      className="w-full pl-12 pr-4 py-4 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-purple-500/50 focus:ring-2 focus:ring-purple-500/20"
+                      className="w-full pl-12 pr-4 py-4 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-sky-500/50 focus:ring-2 focus:ring-sky-500/20"
                     />
                   </div>
                 </div>
@@ -503,8 +496,8 @@ export default function RegisterPage() {
                         className={cn(
                           "p-4 rounded-xl border text-left transition-all",
                           data.primaryGoal === goal.value
-                            ? "bg-purple-500/20 border-purple-500 text-white"
-                            : "bg-white/5 border-white/10 text-gray-300 hover:border-white/20"
+                            ? "bg-sky-500/15 border-sky-500 text-white shadow-sm shadow-sky-500/15"
+                            : "bg-white/[0.04] border-white/10 text-slate-300 hover:border-white/25"
                         )}
                       >
                         <div className="font-medium mb-1">{goal.label}</div>
@@ -521,7 +514,7 @@ export default function RegisterPage() {
                     value={data.targetAudience}
                     onChange={(e) => updateData("targetAudience", e.target.value)}
                     placeholder="e.g., VP of Sales at SaaS companies"
-                    className="w-full px-4 py-4 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-purple-500/50 focus:ring-2 focus:ring-purple-500/20"
+                    className="w-full px-4 py-4 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-sky-500/50 focus:ring-2 focus:ring-sky-500/20"
                   />
                 </div>
 
@@ -571,13 +564,13 @@ export default function RegisterPage() {
                     value={data.emailProvider}
                     onChange={(e) => updateData("emailProvider", e.target.value)}
                     placeholder="e.g., Gmail, Outlook, Custom SMTP"
-                    className="w-full px-4 py-4 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-purple-500/50 focus:ring-2 focus:ring-purple-500/20"
+                    className="w-full px-4 py-4 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-sky-500/50 focus:ring-2 focus:ring-sky-500/20"
                   />
                 </div>
 
-                <div className="p-4 bg-purple-500/10 border border-purple-500/20 rounded-xl">
+                <div className="p-4 bg-emerald-500/10 border border-emerald-500/25 rounded-xl">
                   <div className="flex items-start gap-3">
-                    <Sparkles className="w-5 h-5 text-purple-400 mt-0.5" />
+                    <Sparkles className="w-5 h-5 text-emerald-400 mt-0.5" />
                     <div>
                       <h4 className="font-medium text-white mb-1">Ready to get started?</h4>
                       <p className="text-sm text-gray-400">
@@ -676,18 +669,14 @@ export default function RegisterPage() {
           )}
 
           {/* Login Link */}
-          <div className="mt-8 text-center">
-            <span className="text-gray-400 text-sm">Already have an account? </span>
-            <Link href="/login" className="text-purple-400 hover:text-purple-300 text-sm font-medium">
+          <div className="mt-6 pt-5 border-t border-white/[0.07] text-center">
+            <span className="text-slate-400 text-sm">Already have an account? </span>
+            <Link href="/login" className="text-sky-400 hover:text-sky-300 text-sm font-medium">
               Sign in
             </Link>
           </div>
         </motion.div>
       </div>
-    </div>
+    </AuthVaultShell>
   );
-}
-
-function cn(...classes: (string | boolean | undefined)[]) {
-  return classes.filter(Boolean).join(" ");
 }

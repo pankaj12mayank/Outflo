@@ -20,6 +20,7 @@ import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Textarea } from "@/app/components/ui/textarea";
 import { Can } from "@/app/components/Can";
+import { Card3D, AIStatusRibbon } from "@/app/components/global";
 import { Modal, ModalHeader, ModalTitle, ModalContent, ModalFooter } from "@/app/components/premium/modal";
 import { PageError, PageLoading } from "@/app/components/page-state";
 import { toast } from "@/app/components/toast";
@@ -180,8 +181,10 @@ export default function CalendarPage() {
         </Can>
       </div>
 
+      <AIStatusRibbon compact />
+
       <div className="grid lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent">
+        <Card3D className="lg:col-span-2 p-6" glowColor="blue" hoverEffect="lift">
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center gap-4">
               <Button variant="ghost" size="icon" onClick={handlePrevMonth}>
@@ -218,27 +221,29 @@ export default function CalendarPage() {
                   "aspect-square rounded-xl flex items-center justify-center text-sm transition-all",
                   day
                     ? selectedDate === day
-                      ? "bg-purple-600 text-white"
+                      ? "bg-sky-600 text-white"
                       : "hover:bg-white/10 text-white"
                     : "text-transparent",
                   day === today.getDate() &&
                     currentDate.getMonth() === today.getMonth() &&
                     currentDate.getFullYear() === today.getFullYear() &&
                     selectedDate !== day &&
-                    "ring-1 ring-purple-500"
+                    "ring-1 ring-sky-500"
                 )}
               >
                 {day}
               </motion.button>
             ))}
           </div>
-        </div>
+        </Card3D>
 
         <div className="space-y-4">
-          <div className="p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent">
+          <Card3D className="p-6" glowColor="emerald" hoverEffect="lift">
             <div className="flex items-center gap-3 mb-4">
-              <CalendarIcon className="w-5 h-5 text-purple-400" />
-              <h2 className="font-bold">May {selectedDate}</h2>
+              <CalendarIcon className="w-5 h-5 text-sky-400" />
+              <h2 className="font-bold">
+                {currentDate.toLocaleString("default", { month: "short" })} {selectedDate}
+              </h2>
             </div>
 
             <div className="space-y-3">
@@ -255,7 +260,7 @@ export default function CalendarPage() {
                     <div
                       className={cn(
                         "w-2 h-2 rounded-full mt-2",
-                        event.color === "purple" && "bg-purple-400",
+                        event.color === "purple" && "bg-sky-400",
                         event.color === "green" && "bg-green-400",
                         event.color === "blue" && "bg-blue-400",
                         event.color === "yellow" && "bg-yellow-400"
@@ -275,9 +280,9 @@ export default function CalendarPage() {
                 <p className="text-center text-gray-400 py-4">No events for this day</p>
               )}
             </div>
-          </div>
+          </Card3D>
 
-          <div className="p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent">
+          <Card3D className="p-6" glowColor="indigo" hoverEffect="lift">
             <h3 className="font-bold mb-4">Quick Add</h3>
             <div className="space-y-2">
               <Button variant="outline" className="w-full justify-start gap-2" onClick={() => handleQuickAdd("meeting")}>
@@ -293,7 +298,7 @@ export default function CalendarPage() {
                 Schedule Email
               </Button>
             </div>
-          </div>
+          </Card3D>
         </div>
       </div>
 

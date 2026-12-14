@@ -7,13 +7,13 @@ import { useEffect, useRef, useState } from "react";
 function OrbitalSpinner() {
   return (
     <span className="relative flex h-14 w-14 items-center justify-center" aria-hidden="true">
-      <span className="absolute inset-0 rounded-full border-2 border-violet-500/20" />
+      <span className="absolute inset-0 rounded-full border-2 border-indigo-500/20" />
       <span className="absolute inset-0 animate-spin rounded-full border-2 border-transparent border-t-violet-500 border-r-cyan-400" />
       <span
         className="absolute inset-2 animate-spin rounded-full border border-transparent border-b-emerald-400"
         style={{ animationDirection: "reverse", animationDuration: "1.4s" }}
       />
-      <span className="h-2.5 w-2.5 rounded-full bg-violet-400 shadow-[0_0_16px_rgba(139,92,246,0.9)]" />
+      <span className="h-2.5 w-2.5 rounded-full bg-indigo-400 shadow-[0_0_16px_rgba(139,92,246,0.9)]" />
     </span>
   );
 }
@@ -21,7 +21,7 @@ function OrbitalSpinner() {
 /** Full-page 3D obsidian loader used by root route segments. */
 export function GlobalLoading({ label = "Initializing Outflo..." }: { label?: string }) {
   return (
-    <div className="fixed inset-0 z-[180] flex items-center justify-center bg-[#05060b]/95 backdrop-blur-xl">
+    <div className="fixed inset-0 z-[180] flex items-center justify-center bg-[#050508]/95 backdrop-blur-xl">
       <div className="flex flex-col items-center gap-4">
         <OrbitalSpinner />
         <p className="text-sm font-medium text-slate-300 tracking-wide">{label}</p>
@@ -112,7 +112,7 @@ export function GlobalRouteProgress() {
 
   return (
     <div
-      className="pointer-events-none fixed inset-x-0 top-0 z-[210] h-[3px] overflow-hidden bg-violet-500/15"
+      className="pointer-events-none fixed inset-x-0 top-0 z-[210] h-[3px] overflow-hidden bg-indigo-500/15"
       role="progressbar"
       aria-label="Loading"
     >

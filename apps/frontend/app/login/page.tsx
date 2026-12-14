@@ -3,14 +3,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
 import { useAuth } from "@/app/hooks/useAuth";
 import { useSystemOwnerAuth } from "@/app/hooks/useSystemOwnerAuth";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Label } from "@/app/components/ui/label";
+import { AuthVaultShell } from "@/app/components/global";
 import { SYSTEM_OWNER_EMAIL } from "@/app/lib/auth-constants";
-import { Loader2, Mail, Lock, AlertCircle, Zap, Eye, EyeOff, Shield } from "lucide-react";
+import { Loader2, Mail, Lock, AlertCircle, Eye, EyeOff, Shield, ArrowRight } from "lucide-react";
 import { cn } from "@/app/lib/utils";
 
 export default function LoginPage() {
@@ -25,14 +25,14 @@ export default function LoginPage() {
 
   const isSystemOwner = email.toLowerCase() === SYSTEM_OWNER_EMAIL.toLowerCase();
 
-  const getDeviceInfo = () => {
-    return {
-      device_id: localStorage.getItem("device_id") || `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-      device_type: /Mobi|Android/i.test(navigator.userAgent) ? "mobile" : "desktop",
-      browser: "Chrome",
-      os: "Windows"
-    };
-  };
+  const getDeviceInfo = () => ({
+    device_id:
+      localStorage.getItem("device_id") ||
+      `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+    device_type: /Mobi|Android/i.test(navigator.userAgent) ? "mobile" : "desktop",
+    browser: "Chrome",
+    os: "Windows",
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -40,7 +40,7 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      if (email.toLowerCase() === SYSTEM_OWNER_EMAIL.toLowerCase()) {
+      if (isSystemOwner) {
         await systemOwnerLogin(email, password, getDeviceInfo());
         router.push("/system-owner/dashboard");
       } else {
@@ -59,118 +59,114 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[var(--color-bg-primary)] relative overflow-hidden">
-      <div className="fixed inset-0 bg-gradient-mesh opacity-30" />
-      <div className="absolute w-96 h-96 bg-purple-600/20 rounded-full blur-3xl -top-48 -left-48" />
-      <div className="absolute w-80 h-80 bg-green-600/20 rounded-full blur-3xl -bottom-40 -right-40" />
-
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="relative w-full max-w-md p-8 rounded-2xl card-3d-surface border border-white/15 bg-[#0b0e18]/90 backdrop-blur-2xl shadow-[0_24px_70px_-16px_rgba(0,0,0,0.85)]"
-      >
-        <div className="text-center mb-8">
-          <Link href="/landing" className="inline-flex items-center gap-3 mb-6">
-            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-violet-600 to-fuchsia-600 flex items-center justify-center shadow-[0_10px_28px_-6px_rgba(139,92,246,0.65)]">
-              <Zap className="w-6 h-6 text-white" />
-            </div>
-            <div className="text-left">
-              <span className="text-2xl font-display font-bold tracking-tight block leading-none">Outflo</span>
-              <span className="text-[11px] font-medium text-violet-300/90 tracking-wide">Powered by SSP</span>
-            </div>
-          </Link>
-          <h1 className="text-2xl font-display font-bold mb-1.5">Welcome back</h1>
-          <p className="text-slate-400 text-sm">Sign in to your autonomous revenue workspace</p>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {error && (
-            <div className="flex items-center gap-2 p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
-              <AlertCircle className="w-5 h-5 flex-shrink-0" />
-              {error}
-            </div>
-          )}
-
-          <div className="space-y-2">
-            <Label htmlFor="email">Email</Label>
-            <div className="relative">
-              <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-              <Input
-                id="email"
-                type="email"
-                placeholder="you@company.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className={cn(
-                  "pl-10 bg-white/5 border-white/10",
-                  email.toLowerCase() === SYSTEM_OWNER_EMAIL.toLowerCase() && "border-purple-500/50"
-                )}
-                required
-              />
-              {email.toLowerCase() === SYSTEM_OWNER_EMAIL.toLowerCase() && (
-                <Shield className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-purple-400" />
-              )}
-            </div>
-            {email.toLowerCase() === SYSTEM_OWNER_EMAIL.toLowerCase() && (
-              <p className="text-xs text-purple-400 flex items-center gap-1">
-                <Shield className="w-3 h-3" />
-                System Owner login detected
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="password">Password</Label>
-              <Link href="/forgot-password" className="text-sm text-purple-400 hover:text-purple-300">
-                Forgot password?
-              </Link>
-            </div>
-            <div className="relative">
-              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-              <Input
-                id="password"
-                type={showPassword ? "text" : "password"}
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="pl-10 pr-10 bg-white/5 border-white/10"
-                required
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400"
-              >
-                {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-              </button>
-            </div>
-          </div>
-
-          <Button type="submit" className="w-full" disabled={isLoading}>
-            {isLoading ? (
-              <>
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                Signing in…
-              </>
-            ) : (
-              "Sign in"
-            )}
-          </Button>
-        </form>
-
-        <p className="text-center text-sm text-slate-400 mt-6">
-          Don&apos;t have an account?{" "}
-          <Link href="/register" className="text-violet-400 hover:text-violet-300 font-medium">
-            Register
-          </Link>
+    <AuthVaultShell>
+      <div className="mb-7">
+        <h1 className="text-2xl font-display font-bold tracking-tight text-white mb-1.5">
+          Welcome back
+        </h1>
+        <p className="text-slate-400 text-sm">
+          Sign in to your autonomous revenue workspace
         </p>
-        <div className="mt-5 pt-4 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-500">
-          <span>Powered by SSP</span>
-          <span>MIT Licensed</span>
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-5">
+        {error && (
+          <div className="flex items-center gap-2.5 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-300 text-sm">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <div className="space-y-2">
+          <Label htmlFor="email" className="text-slate-300">
+            Email Address
+          </Label>
+          <div className="relative">
+            <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Input
+              id="email"
+              type="email"
+              placeholder="you@company.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className={cn(
+                "pl-10 pr-10",
+                isSystemOwner && "border-emerald-500/50 focus:border-emerald-400"
+              )}
+              required
+            />
+            {isSystemOwner && (
+              <Shield className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-emerald-400" />
+            )}
+          </div>
+          {isSystemOwner && (
+            <p className="text-xs text-emerald-400 flex items-center gap-1.5 font-mono">
+              <Shield className="w-3.5 h-3.5" />
+              System Owner login detected
+            </p>
+          )}
         </div>
-      </motion.div>
-    </div>
+
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <Label htmlFor="password" className="text-slate-300">
+              Password
+            </Label>
+            <Link
+              href="/forgot-password"
+              className="text-xs font-medium text-sky-400 hover:text-sky-300 transition-colors"
+            >
+              Forgot password?
+            </Link>
+          </div>
+          <div className="relative">
+            <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              placeholder="••••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="pl-10 pr-10"
+              required
+            />
+            <button
+              type="button"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              onClick={() => setShowPassword(!showPassword)}
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors"
+            >
+              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          </div>
+        </div>
+
+        <Button type="submit" className="w-full h-11 gap-2" disabled={isLoading}>
+          {isLoading ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin" />
+              Signing in…
+            </>
+          ) : (
+            <>
+              Sign in
+              <ArrowRight className="w-4 h-4" />
+            </>
+          )}
+        </Button>
+      </form>
+
+      <div className="mt-6 pt-5 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-2 text-sm text-slate-400">
+        <span>
+          New to Outflo?{" "}
+          <Link href="/register" className="text-emerald-400 hover:text-emerald-300 font-medium">
+            Create workspace
+          </Link>
+        </span>
+        <Link href="/login/magic-link" className="text-xs text-sky-400 hover:text-sky-300">
+          Use magic link →
+        </Link>
+      </div>
+    </AuthVaultShell>
   );
 }

@@ -127,7 +127,7 @@ export default function EmailTriggersPage() {
       actions={
         <button 
           onClick={() => setShowCreateModal(true)}
-          className="flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-500 rounded-lg text-sm font-medium"
+          className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#2563eb] to-[#059669] hover:from-[#1d4ed8] hover:to-[#047857] rounded-lg text-sm font-medium"
         >
           <Plus className="w-4 h-4" />
           Create Trigger
@@ -149,7 +149,7 @@ export default function EmailTriggersPage() {
 
       {loading ? (
         <div className="flex items-center justify-center h-64">
-          <RefreshCw className="w-8 h-8 animate-spin text-purple-500" />
+          <RefreshCw className="w-8 h-8 animate-spin text-sky-500" />
         </div>
       ) : triggers.length === 0 ? (
         <div className="text-center py-12 text-gray-400">
@@ -185,7 +185,7 @@ export default function EmailTriggersPage() {
                   <span className={`px-2 py-1 rounded-md text-xs ${
                     getCategory(trigger.event_type) === 'Auth' ? 'bg-blue-500/10 text-blue-400' :
                     getCategory(trigger.event_type) === 'Billing' ? 'bg-green-500/10 text-green-400' :
-                    getCategory(trigger.event_type) === 'Meetings' ? 'bg-purple-500/10 text-purple-400' :
+                    getCategory(trigger.event_type) === 'Meetings' ? 'bg-sky-500/10 text-sky-400' :
                     getCategory(trigger.event_type) === 'Outreach' ? 'bg-orange-500/10 text-orange-400' :
                     'bg-gray-500/10 text-gray-400'
                   }`}>
@@ -305,7 +305,7 @@ function CreateTriggerModal({ templates, onClose, onSuccess }: { templates: any[
 
   return (
     <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#0a0a0f] p-6">
+      <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#050508] p-6">
         <h2 className="text-xl font-bold mb-6">Create Email Trigger</h2>
         
         <div className="space-y-4">
@@ -409,7 +409,7 @@ function CreateTriggerModal({ templates, onClose, onSuccess }: { templates: any[
           <button 
             onClick={handleSubmit}
             disabled={saving}
-            className="px-6 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50"
+            className="px-6 py-2 rounded-xl bg-gradient-to-r from-[#2563eb] to-[#059669] hover:from-[#1d4ed8] hover:to-[#047857] disabled:opacity-50"
           >
             {saving ? "Creating..." : "Create Trigger"}
           </button>
@@ -448,7 +448,7 @@ function EditTriggerModal({ trigger, templates, onClose, onSuccess }: { trigger:
 
   return (
     <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#0a0a0f] p-6">
+      <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#050508] p-6">
         <h2 className="text-xl font-bold mb-6">Edit Trigger</h2>
         
         <div className="space-y-4">
@@ -502,7 +502,7 @@ function EditTriggerModal({ trigger, templates, onClose, onSuccess }: { trigger:
           <button 
             onClick={handleSubmit}
             disabled={saving}
-            className="px-6 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50"
+            className="px-6 py-2 rounded-xl bg-gradient-to-r from-[#2563eb] to-[#059669] hover:from-[#1d4ed8] hover:to-[#047857] disabled:opacity-50"
           >
             {saving ? "Saving..." : "Save Changes"}
           </button>

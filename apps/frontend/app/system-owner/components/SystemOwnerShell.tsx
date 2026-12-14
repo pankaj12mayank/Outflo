@@ -75,7 +75,7 @@ function NavLinks({ pathname, onNavigate }: { pathname: string; onNavigate?: () 
                 className={cn(
                   "w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors",
                   groupActive
-                    ? "bg-violet-600/20 text-violet-200 border border-violet-500/35"
+                    ? "bg-gradient-to-r from-[#2563eb]/20 to-[#059669]/15 text-sky-100 border border-sky-400/30"
                     : "text-slate-400 hover:text-white hover:bg-white/[0.045] border border-transparent"
                 )}
               >
@@ -97,7 +97,7 @@ function NavLinks({ pathname, onNavigate }: { pathname: string; onNavigate?: () 
                         onClick={onNavigate}
                         className={cn(
                           "flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-colors",
-                          active ? "text-violet-200 bg-violet-500/15" : "text-slate-400 hover:text-white hover:bg-white/5"
+                          active ? "text-sky-200 bg-sky-500/15" : "text-slate-400 hover:text-white hover:bg-white/5"
                         )}
                       >
                         <ChildIcon className="w-3.5 h-3.5 shrink-0" />
@@ -120,7 +120,7 @@ function NavLinks({ pathname, onNavigate }: { pathname: string; onNavigate?: () 
             className={cn(
               "flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors",
               active
-                ? "bg-gradient-to-r from-violet-600/20 to-violet-500/10 text-violet-200 border border-violet-500/35"
+                ? "bg-gradient-to-r from-[#2563eb]/20 to-[#059669]/15 text-sky-100 border border-sky-400/30"
                 : "text-slate-400 hover:text-white hover:bg-white/[0.045] border border-transparent"
             )}
           >
@@ -163,7 +163,7 @@ export function SystemOwnerShell({ children }: { children: React.ReactNode }) {
 
       <header className="lg:hidden flex items-center justify-between px-4 py-3 border-b border-white/10 bg-[#080a12] shrink-0">
         <Link href="/system-owner/dashboard" className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#6d28d9] to-[#8b5cf6] flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#2563eb] to-[#059669] flex items-center justify-center">
             <Zap className="w-4 h-4 text-white" />
           </div>
           <span className="font-display font-semibold text-white text-sm">Outflo • SSP</span>
@@ -175,18 +175,18 @@ export function SystemOwnerShell({ children }: { children: React.ReactNode }) {
 
       <aside
         className={cn(
-          "fixed lg:sticky top-0 left-0 z-40 h-full lg:h-screen w-64 shrink-0 border-r border-white/10 bg-[#080a12]/95 backdrop-blur-2xl flex flex-col transition-transform duration-200",
+          "fixed lg:sticky top-0 left-0 z-40 h-full lg:h-screen w-64 shrink-0 border-r border-white/[0.07] bg-[#060811]/95 backdrop-blur-2xl flex flex-col transition-transform duration-200",
           mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         )}
       >
-        <div className="p-4 border-b border-white/10 hidden lg:block">
+        <div className="p-4 border-b border-white/[0.07] hidden lg:block">
           <Link href="/system-owner/dashboard" className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#6d28d9] to-[#8b5cf6] flex items-center justify-center shadow-[0_6px_20px_rgba(109,40,217,0.4)]">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563eb] to-[#059669] flex items-center justify-center shadow-[0_6px_20px_rgba(37,99,235,0.4)]">
               <Zap className="w-4 h-4 text-white" />
             </div>
             <div>
               <p className="font-display font-bold text-white text-sm">Outflo</p>
-              <p className="text-[10px] font-mono text-violet-300/80 uppercase tracking-wider">System Owner • SSP</p>
+              <p className="text-[10px] font-mono text-sky-300/80 uppercase tracking-wider">System Owner • SSP</p>
             </div>
           </Link>
         </div>

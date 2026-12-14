@@ -20,29 +20,29 @@ const Card = forwardRef<HTMLDivElement, CardProps>(
   ({ className, variant = "default", glow = "none", hover = false, interactive = false, icon: Icon, iconColor, badge, footer, children, ...props }, ref) => {
     const baseStyles = `
       relative overflow-hidden
-      rounded-xl
+      rounded-[20px]
       transition-all duration-300
     `;
 
     const variants = {
       default: `
-        bg-[var(--color-bg-secondary)] border border-[var(--color-border)]
+        bg-[#0f172a]/60 backdrop-blur-xl border border-white/[0.08] shadow-[0_8px_32px_rgba(0,0,0,0.4)]
       `,
       glass: `
-        bg-[rgba(24,24,27,0.8)] backdrop-blur-xl
-        border border-[var(--color-border)]
-        shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]
+        bg-[#0f172a]/60 backdrop-blur-2xl
+        border border-white/[0.08]
+        shadow-[0_8px_32px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.06)]
       `,
       elevated: `
-        bg-[var(--color-bg-tertiary)] border border-[var(--color-border)]
-        shadow-[0_25px_50px_-12px_rgba(0,0,0,0.5)]
+        bg-[#0b101e]/90 backdrop-blur-2xl border border-white/10
+        shadow-[0_20px_48px_-12px_rgba(0,0,0,0.65)]
       `,
       bordered: `
         bg-transparent border border-[var(--color-border-strong)]
       `,
       gradient: `
-        bg-gradient-to-br from-[var(--color-bg-secondary)] to-[var(--color-bg-tertiary)]
-        border border-[var(--color-border)]
+        bg-gradient-to-br from-[#0f172a]/80 to-[#050508]/95
+        border border-white/[0.08]
       `,
     };
 

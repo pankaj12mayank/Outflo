@@ -146,7 +146,7 @@ export default function SystemOwnerOrganizationsPage() {
 
       {loading && (
         <div className="flex items-center justify-center h-64">
-          <RefreshCw className="w-8 h-8 animate-spin text-purple-500" />
+          <RefreshCw className="w-8 h-8 animate-spin text-sky-500" />
         </div>
       )}
 
@@ -249,7 +249,7 @@ export default function SystemOwnerOrganizationsPage() {
             <div className="p-5 border-t border-white/10 flex flex-col sm:flex-row gap-3">
               <Link
                 href={`/system-owner/organizations/${selected.id}`}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-purple-500/20 text-purple-300 border border-purple-500/30 text-sm font-medium hover:bg-purple-500/30"
+                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-500/20 text-sky-300 border border-sky-500/30 text-sm font-medium hover:bg-sky-500/30"
               >
                 <ExternalLink className="w-4 h-4" />
                 Open detail

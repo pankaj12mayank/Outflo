@@ -75,7 +75,7 @@ Copy-Item -Force $NodeExe (Join-Path $RuntimeNodeDir "node.exe")
 
 Write-Host "==> [4/5] Compiling Outflo.exe with PyInstaller..."
 $LauncherPy = Join-Path $PSScriptRoot "outflo_desktop.py"
-$IconPng = Join-Path $FrontendDir "public\icons\icon-192.png"
+$IconIco = Join-Path $FrontendDir "public\icons\outflo.ico"
 
 Push-Location $Root
 try {
@@ -84,6 +84,7 @@ try {
     --clean `
     --onedir `
     --name "Outflo" `
+    --icon "$IconIco" `
     --paths $BackendDir `
     --add-data "$FrontendStage;frontend" `
     --add-data "$RuntimeNodeDir;runtime\node" `
@@ -124,5 +125,13 @@ Write-Host "==> [5/5] Self-testing built executable: $ExePath --check"
 & $ExePath --check
 if ($LASTEXITCODE -ne 0) { throw "Outflo.exe --check self-verification failed!" }
 
+$ZipPath = Join-Path $DistDir "Outflo-Windows-x64.zip"
+$ShaPath = "$ZipPath.sha256"
+if (Test-Path $ZipPath) { Remove-Item $ZipPath -Force }
+Compress-Archive -Path "$DistDir\Outflo\*" -DestinationPath $ZipPath -Force
+$Hash = (Get-FileHash -Path $ZipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+Set-Content -Path $ShaPath -Value "$Hash  Outflo-Windows-x64.zip" -Encoding Ascii
+
 Write-Host ""
 Write-Host "SUCCESS: Windows desktop package built & verified at $ExePath"
+Write-Host "INSTALLER: $ZipPath (SHA256: $Hash)"

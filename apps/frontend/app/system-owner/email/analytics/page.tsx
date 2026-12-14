@@ -98,7 +98,7 @@ export default function EmailAnalyticsPage() {
     >
       {loading ? (
         <div className="flex items-center justify-center h-64">
-          <RefreshCw className="w-8 h-8 animate-spin text-purple-500" />
+          <RefreshCw className="w-8 h-8 animate-spin text-sky-500" />
         </div>
       ) : (
         <div className="space-y-8">
@@ -107,7 +107,7 @@ export default function EmailAnalyticsPage() {
               title="Total Sent" 
               value={analytics?.total_sent || 0} 
               icon={Send} 
-              color="bg-purple-500/10 border border-purple-500/20"
+              color="bg-sky-500/10 border border-sky-500/20"
               subtitle={`Delivery rate: ${analytics?.delivery_rate || 0}%`}
             />
             <StatCard 
@@ -149,8 +149,8 @@ export default function EmailAnalyticsPage() {
             />
             <div className="p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent">
               <div className="flex items-start justify-between mb-4">
-                <div className="w-12 h-12 rounded-xl flex items-center justify-center bg-purple-500/10 border border-purple-500/20">
-                  <Zap className="w-6 h-6 text-purple-400" />
+                <div className="w-12 h-12 rounded-xl flex items-center justify-center bg-sky-500/10 border border-sky-500/20">
+                  <Zap className="w-6 h-6 text-sky-400" />
                 </div>
               </div>
               <div className="text-3xl font-bold mb-1">{retryStats?.total_retries || 0}</div>

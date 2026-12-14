@@ -255,6 +255,7 @@ export const leadsAPI = {
   bulkDelete: (ids: string[]) => api.post("/api/v1/leads/bulk-delete", { ids }),
   enrich: (id: string) => api.post(`/api/v1/leads/${id}/enrich`),
   bulkEnrich: (ids: string[]) => api.post("/api/v1/leads/bulk-enrich", { ids }),
+  recalculateScores: () => api.post("/api/v1/leads/recalculate-scores"),
   export: (params?: { format?: string }) =>
     api.get("/api/v1/leads/export", { params, responseType: "blob" }),
   import: (formData: FormData) =>
@@ -292,6 +293,11 @@ export const emailsAPI = {
     api.get("/api/v1/emails/inbox", { params }),
   get: (id: string) => api.get(`/api/v1/emails/${id}`),
   getThread: (leadId: string) => api.get(`/api/v1/emails/thread/${leadId}`),
+  send: (data: { to: string; subject: string; body: string; lead_id?: string; in_reply_to?: string; mode?: "compose" | "reply" | "forward" }) =>
+    api.post("/api/v1/emails/send", data),
+  update: (id: string, data: { read?: boolean; starred?: boolean; folder?: string; archived?: boolean }) =>
+    api.patch(`/api/v1/emails/${id}`, data),
+  delete: (id: string) => api.delete(`/api/v1/emails/${id}`),
   track: (id: string) => api.post(`/api/v1/emails/${id}/track`),
 };
 
@@ -406,9 +412,9 @@ export const aiAPI = {
     api.get("/api/v1/ai/prompts", { params }),
   createPrompt: (data: any) =>
     api.post("/api/v1/ai/prompts", data),
-  updatePrompt: (id: number, data: any) =>
+  updatePrompt: (id: string | number, data: any) =>
     api.patch(`/api/v1/ai/prompts/${id}`, data),
-  deletePrompt: (id: number) =>
+  deletePrompt: (id: string | number) =>
     api.delete(`/api/v1/ai/prompts/${id}`),
   getSettings: () =>
     api.get("/api/v1/ai/settings"),

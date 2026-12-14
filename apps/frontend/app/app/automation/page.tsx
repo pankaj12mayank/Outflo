@@ -22,7 +22,7 @@ import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Badge } from "@/app/components/ui/badge";
 import { Select } from "@/app/components/ui/select";
-import { Card3D } from "@/app/components/global";
+import { Card3D, AIStatusRibbon } from "@/app/components/global";
 import { Modal, ModalHeader, ModalTitle, ModalContent, ModalFooter } from "@/app/components/premium/modal";
 import { automationAPI } from "@/app/lib/api";
 import { toast } from "@/app/components/toast";
@@ -135,8 +135,8 @@ export default function AutomationPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3 mb-2">
-            <div className="p-2.5 rounded-xl bg-violet-500/15 border border-violet-500/30">
-              <Workflow className="w-6 h-6 text-violet-300" />
+            <div className="p-2.5 rounded-xl bg-indigo-500/15 border border-indigo-500/30">
+              <Workflow className="w-6 h-6 text-indigo-300" />
             </div>
             <div>
               <h1 className="text-3xl font-display font-bold">Zero-Touch Autopilot</h1>
@@ -159,10 +159,12 @@ export default function AutomationPage() {
         </div>
       </div>
 
+      <AIStatusRibbon compact />
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {[
           { label: "Manual Effort Saved", value: `${overview.automation_ratio_pct}%`, sub: `${overview.total_minutes_saved} mins reclaimed`, accent: "text-emerald-400" },
-          { label: "Active Pipelines", value: overview.active_runs, sub: `${overview.total_runs} total runs`, accent: "text-violet-300" },
+          { label: "Active Pipelines", value: overview.active_runs, sub: `${overview.total_runs} total runs`, accent: "text-indigo-300" },
           { label: "Active Enrollments", value: overview.active_enrollments, sub: `${overview.completed_tasks} worker tasks done`, accent: "text-sky-400" },
           { label: "Auto-Enriched Leads", value: overview.enriched_leads, sub: "Ready for AI outreach", accent: "text-amber-300" },
         ].map((kpi) => (
@@ -185,10 +187,10 @@ export default function AutomationPage() {
           >
             <Card3D className="p-5 h-full">
               <div className="flex items-center justify-between mb-3">
-                <span className="font-mono text-xs px-2 py-0.5 rounded-md bg-violet-500/15 text-violet-300 border border-violet-500/25">
+                <span className="font-mono text-xs px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">
                   STEP {stage.step}
                 </span>
-                <stage.icon className="w-5 h-5 text-violet-300" />
+                <stage.icon className="w-5 h-5 text-indigo-300" />
               </div>
               <h3 className="font-display font-semibold text-white mb-1">{stage.title}</h3>
               <p className="text-xs text-slate-400 leading-relaxed">{stage.desc}</p>
@@ -202,10 +204,10 @@ export default function AutomationPage() {
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-display font-bold text-white">Autopilot Runs</h2>
           <div className="flex items-center gap-3 text-xs">
-            <Link href="/app/sequences" className="text-violet-300 hover:text-violet-200 inline-flex items-center gap-1">
+            <Link href="/app/sequences" className="text-indigo-300 hover:text-indigo-200 inline-flex items-center gap-1">
               Sequences <ArrowRight className="w-3.5 h-3.5" />
             </Link>
-            <Link href="/app/campaigns" className="text-violet-300 hover:text-violet-200 inline-flex items-center gap-1">
+            <Link href="/app/campaigns" className="text-indigo-300 hover:text-indigo-200 inline-flex items-center gap-1">
               Campaigns <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -213,7 +215,7 @@ export default function AutomationPage() {
 
         {runs.length === 0 ? (
           <div className="py-12 text-center border border-dashed border-white/10 rounded-2xl">
-            <Workflow className="w-10 h-10 text-violet-400/70 mx-auto mb-3" />
+            <Workflow className="w-10 h-10 text-indigo-400/70 mx-auto mb-3" />
             <p className="text-white font-semibold mb-1">No Autopilot runs yet</p>
             <p className="text-sm text-slate-400 mb-4">
               Launch a 1-click Autopilot pipeline to automatically enrich leads, generate AI copy, and enroll sequences.
@@ -228,7 +230,7 @@ export default function AutomationPage() {
             {runs.map((run) => (
               <div
                 key={run.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl border border-white/10 bg-white/[0.025] hover:border-violet-400/30 transition-colors"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl border border-white/10 bg-white/[0.025] hover:border-indigo-400/30 transition-colors"
               >
                 <div className="space-y-1">
                   <div className="flex items-center gap-2.5">
@@ -360,7 +362,7 @@ export default function AutomationPage() {
                     className={cn(
                       "flex items-center gap-2 p-3 rounded-xl border text-left text-xs font-medium transition-colors",
                       checked
-                        ? "bg-violet-600/20 border-violet-500/40 text-white"
+                        ? "bg-indigo-600/20 border-indigo-500/40 text-white"
                         : "bg-white/[0.02] border-white/10 text-slate-400"
                     )}
                   >

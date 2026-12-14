@@ -20,6 +20,7 @@ import {
   Power,
   RefreshCw,
   Server,
+  Sparkles,
   Star,
   Trash2,
   X,
@@ -32,13 +33,22 @@ import { Input } from "@/app/components/ui/input";
 import { Label } from "@/app/components/ui/label";
 import { Select } from "@/app/components/ui/select";
 import { ConfirmModal } from "@/app/components/premium/modal";
+import { AIStatusRibbon } from "@/app/components/global";
+import { motion } from "framer-motion";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/app/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/components/ui/table";
 
 const PROVIDER_TYPES = [
+  { value: "free", label: "Outflo Free AI (Keyless)", defaultBaseUrl: "https://text.pollinations.ai" },
   { value: "openai", label: "OpenAI", defaultBaseUrl: "https://api.openai.com/v1" },
   { value: "anthropic", label: "Anthropic", defaultBaseUrl: "https://api.anthropic.com/v1" },
   { value: "custom", label: "Custom (OpenAI-compatible)", defaultBaseUrl: "" },
+];
+
+const FREE_MODELS: ProviderModel[] = [
+  { name: "outflo-free-v1", provider: "free" },
+  { name: "outflo-free-pro", provider: "free" },
+  { name: "pollinations-openai-free", provider: "free" },
 ];
 
 type Scope = "organization" | "platform";
@@ -219,7 +229,14 @@ export function AIProvidersManager({ scope = "organization" }: { scope?: Scope }
     return providers.filter((provider) => provider.organization_id === orgFilter);
   }, [isPlatform, orgFilter, providers]);
 
-  const refreshProviders = () => queryClient.invalidateQueries({ queryKey: ["ai", "providers", scope] });
+  const refreshProviders = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["ai", "providers", scope] }),
+      queryClient.invalidateQueries({ queryKey: ["ai-settings"] }),
+      queryClient.invalidateQueries({ queryKey: ["ai-status"] }),
+      queryClient.invalidateQueries({ queryKey: ["ai-models"] }),
+    ]);
+  };
 
   const resetForm = () => {
     setForm(EMPTY_FORM);
@@ -263,12 +280,59 @@ export function AIProvidersManager({ scope = "organization" }: { scope?: Scope }
   };
 
   const handleProviderTypeChange = (providerType: string) => {
+    if (providerType === "free") {
+      updateForm({
+        provider_type: providerType,
+        name: form.name.trim() ? form.name : "Outflo Free AI (Keyless)",
+        base_url: defaultBaseUrl(providerType),
+        api_key: "",
+        models: FREE_MODELS,
+        selected_model: "outflo-free-v1",
+      });
+      return;
+    }
     updateForm({
       provider_type: providerType,
       base_url: defaultBaseUrl(providerType),
       models: [],
       selected_model: "",
     });
+  };
+
+  const hasActiveFreeProvider = useMemo(
+    () => providers.some((p) => p.provider_type === "free" && p.is_active),
+    [providers]
+  );
+
+  const handleEnableFreeProvider = async () => {
+    setBusy("enable-free");
+    try {
+      const existingFree = providers.find((p) => p.provider_type === "free");
+      if (existingFree) {
+        await aiAPI.updateProvider(existingFree.id, {
+          is_active: true,
+          is_default: true,
+          selected_model: existingFree.selected_model || "outflo-free-v1",
+        });
+      } else {
+        await aiAPI.createProvider({
+          name: "Outflo Free AI (Keyless)",
+          provider_type: "free",
+          base_url: "https://text.pollinations.ai",
+          models: FREE_MODELS,
+          selected_model: "outflo-free-v1",
+          is_active: true,
+          is_default: true,
+          organization_id: null,
+        });
+      }
+      toast.success("Free Keyless AI activated", "Ready to test all AI workflows without an API key.");
+      await refreshProviders();
+    } catch (error) {
+      toast.error("Could not activate Free AI", apiErrorMessage(error, "Unknown error"));
+    } finally {
+      setBusy(null);
+    }
   };
 
   const handleFetchModels = async () => {
@@ -484,7 +548,8 @@ export function AIProvidersManager({ scope = "organization" }: { scope?: Scope }
   );
 
   return (
-    <div className="space-y-6">
+    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+      {!isPlatform && <AIStatusRibbon compact />}
       <ConfirmModal
         isOpen={Boolean(deleteTarget)}
         onClose={() => setDeleteTarget(null)}
@@ -516,6 +581,21 @@ export function AIProvidersManager({ scope = "organization" }: { scope?: Scope }
               />
             </div>
           )}
+          {!hasActiveFreeProvider && (
+            <Button
+              variant="outline"
+              onClick={handleEnableFreeProvider}
+              disabled={busy === "enable-free"}
+              className="border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
+            >
+              {busy === "enable-free" ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Sparkles className="mr-2 h-4 w-4" />
+              )}
+              Enable Free Keyless AI
+            </Button>
+          )}
           <Button onClick={openCreate}>
             <Plus className="mr-2 h-4 w-4" />
             Add Provider
@@ -526,7 +606,7 @@ export function AIProvidersManager({ scope = "organization" }: { scope?: Scope }
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
-            <Cpu className="h-5 w-5 text-purple-400" />
+            <Cpu className="h-5 w-5 text-sky-400" />
             Configured providers
           </CardTitle>
           <CardDescription>
@@ -592,7 +672,12 @@ export function AIProvidersManager({ scope = "organization" }: { scope?: Scope }
                           </span>
                         </TableCell>
                         <TableCell>
-                          {provider.api_key_configured ? (
+                          {provider.provider_type === "free" ? (
+                            <span className="inline-flex items-center gap-1.5 text-xs text-emerald-300 font-medium">
+                              <Sparkles className="h-3.5 w-3.5" />
+                              Keyless (Built-in Free)
+                            </span>
+                          ) : provider.api_key_configured ? (
                             <span className="flex items-center gap-1.5 text-xs text-emerald-400">
                               <KeyRound className="h-3.5 w-3.5" />
                               <span className="font-mono text-gray-400">{provider.api_key_hint || "Configured"}</span>
@@ -608,7 +693,7 @@ export function AIProvidersManager({ scope = "organization" }: { scope?: Scope }
                           {provider.models.length > 0 ? (
                             <div className="flex max-w-[220px] flex-wrap gap-1">
                               {selectedModel && (
-                                <span className="rounded-full bg-purple-500/15 px-2 py-0.5 text-xs text-purple-300">
+                                <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-xs text-sky-300">
                                   {selectedModel}
                                 </span>
                               )}
@@ -646,7 +731,7 @@ export function AIProvidersManager({ scope = "organization" }: { scope?: Scope }
                               {provider.organization_id ? (
                                 <Building2 className="h-3.5 w-3.5" />
                               ) : (
-                                <Globe2 className="h-3.5 w-3.5 text-purple-300" />
+                                <Globe2 className="h-3.5 w-3.5 text-sky-300" />
                               )}
                               {orgName(provider.organization_id)}
                             </span>
@@ -802,35 +887,44 @@ export function AIProvidersManager({ scope = "organization" }: { scope?: Scope }
                 </p>
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="ai-provider-api-key">API key</Label>
-                <div className="relative">
-                  <Input
-                    id="ai-provider-api-key"
-                    type={showKey ? "text" : "password"}
-                    value={form.api_key}
-                    onChange={(event) => updateForm({ api_key: event.target.value })}
-                    placeholder={editingId ? "Leave blank to keep the saved key" : "sk-..."}
-                    className="pr-11"
-                    autoComplete="new-password"
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2"
-                    onClick={() => setShowKey((current) => !current)}
-                    aria-label={showKey ? "Hide API key" : "Show API key"}
-                  >
-                    {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </Button>
+              {form.provider_type === "free" ? (
+                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-200 flex items-center gap-2.5">
+                  <Sparkles className="h-4 w-4 text-emerald-400 shrink-0" />
+                  <span>
+                    <strong>Zero API Key Required:</strong> Outflo Free AI runs locally offline (<code className="text-emerald-300">outflo-free-v1</code> / <code className="text-emerald-300">outflo-free-pro</code>) and supports optional keyless cloud inference via <code className="text-emerald-300">pollinations-openai-free</code>.
+                  </span>
                 </div>
-                <p className="text-xs text-gray-500">
-                  {editingId
-                    ? "The stored key is never sent to the browser. Leave the field blank to keep it."
-                    : "Stored securely and never returned in full after saving."}
-                </p>
-              </div>
+              ) : (
+                <div className="space-y-2">
+                  <Label htmlFor="ai-provider-api-key">API key</Label>
+                  <div className="relative">
+                    <Input
+                      id="ai-provider-api-key"
+                      type={showKey ? "text" : "password"}
+                      value={form.api_key}
+                      onChange={(event) => updateForm({ api_key: event.target.value })}
+                      placeholder={editingId ? "Leave blank to keep the saved key" : "sk-..."}
+                      className="pr-11"
+                      autoComplete="new-password"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2"
+                      onClick={() => setShowKey((current) => !current)}
+                      aria-label={showKey ? "Hide API key" : "Show API key"}
+                    >
+                      {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </Button>
+                  </div>
+                  <p className="text-xs text-gray-500">
+                    {editingId
+                      ? "The stored key is never sent to the browser. Leave the field blank to keep it."
+                      : "Stored securely and never returned in full after saving."}
+                  </p>
+                </div>
+              )}
 
               {isPlatform && !editingId && (
                 <div className="space-y-2">
@@ -901,7 +995,7 @@ export function AIProvidersManager({ scope = "organization" }: { scope?: Scope }
                         is_default: event.target.checked ? form.is_default : false,
                       })
                     }
-                    className="h-4 w-4 rounded border-white/20 bg-transparent accent-purple-500"
+                    className="h-4 w-4 rounded border-white/20 bg-transparent accent-sky-500"
                   />
                   Active
                 </label>
@@ -915,7 +1009,7 @@ export function AIProvidersManager({ scope = "organization" }: { scope?: Scope }
                         is_active: event.target.checked ? true : form.is_active,
                       })
                     }
-                    className="h-4 w-4 rounded border-white/20 bg-transparent accent-purple-500"
+                    className="h-4 w-4 rounded border-white/20 bg-transparent accent-sky-500"
                   />
                   Set as default
                 </label>
@@ -960,6 +1054,6 @@ export function AIProvidersManager({ scope = "organization" }: { scope?: Scope }
           </div>
         </div>
       )}
-    </div>
+    </motion.div>
   );
 }

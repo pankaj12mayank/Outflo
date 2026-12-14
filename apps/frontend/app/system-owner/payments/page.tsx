@@ -151,7 +151,7 @@ export default function PaymentsPage() {
         }
       >
         <div className="flex items-center justify-center h-64">
-          <RefreshCw className="w-8 h-8 animate-spin text-purple-500" />
+          <RefreshCw className="w-8 h-8 animate-spin text-sky-500" />
         </div>
       </SoPageLayout>
     );
@@ -187,7 +187,7 @@ export default function PaymentsPage() {
           onClick={() => setTab("gateways")}
           className={`px-4 py-2 rounded-lg font-medium flex items-center gap-2 ${
             tab === "gateways"
-              ? "bg-purple-600 text-white"
+              ? "bg-sky-600 text-white"
               : "bg-white/5 text-gray-400 hover:text-white"
           }`}
         >
@@ -198,7 +198,7 @@ export default function PaymentsPage() {
           onClick={() => setTab("history")}
           className={`px-4 py-2 rounded-lg font-medium flex items-center gap-2 ${
             tab === "history"
-              ? "bg-purple-600 text-white"
+              ? "bg-sky-600 text-white"
               : "bg-white/5 text-gray-400 hover:text-white"
           }`}
         >
@@ -219,8 +219,8 @@ export default function PaymentsPage() {
           <div className="p-6 rounded-2xl border border-white/10 bg-white/5">
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-purple-500/20 flex items-center justify-center">
-                  <CreditCard className="w-5 h-5 text-purple-400" />
+                <div className="w-10 h-10 rounded-lg bg-sky-500/20 flex items-center justify-center">
+                  <CreditCard className="w-5 h-5 text-sky-400" />
                 </div>
                 <div>
                   <h2 className="text-lg font-semibold text-white">Stripe</h2>
@@ -233,7 +233,7 @@ export default function PaymentsPage() {
                   type="checkbox"
                   checked={stripeEnabled}
                   onChange={(e) => handleGatewayToggle("stripe", e.target.checked)}
-                  className="w-5 h-5 rounded bg-white/5 border-white/20 text-purple-500"
+                  className="w-5 h-5 rounded bg-white/5 border-white/20 text-sky-500"
                 />
               </label>
             </div>
@@ -245,7 +245,7 @@ export default function PaymentsPage() {
                   value={stripeKey}
                   onChange={(e) => setStripeKey(e.target.value)}
                   placeholder="pk_live_xxxxxxxxxxxx"
-                  className="w-full px-4 py-3 rounded-xl bg-[#0a0a0f] border border-white/10 text-white placeholder-gray-500 focus:border-purple-500/50 focus:outline-none"
+                  className="w-full px-4 py-3 rounded-xl bg-[#050508] border border-white/10 text-white placeholder-gray-500 focus:border-sky-500/50 focus:outline-none"
                 />
               </div>
               <div>
@@ -255,7 +255,7 @@ export default function PaymentsPage() {
                   value={stripeSecret}
                   onChange={(e) => setStripeSecret(e.target.value)}
                   placeholder="sk_live_xxxxxxxxxxxx"
-                  className="w-full px-4 py-3 rounded-xl bg-[#0a0a0f] border border-white/10 text-white placeholder-gray-500 focus:border-purple-500/50 focus:outline-none"
+                  className="w-full px-4 py-3 rounded-xl bg-[#050508] border border-white/10 text-white placeholder-gray-500 focus:border-sky-500/50 focus:outline-none"
                 />
               </div>
             </div>
@@ -279,7 +279,7 @@ export default function PaymentsPage() {
                   type="checkbox"
                   checked={razorpayEnabled}
                   onChange={(e) => handleGatewayToggle("razorpay", e.target.checked)}
-                  className="w-5 h-5 rounded bg-white/5 border-white/20 text-purple-500"
+                  className="w-5 h-5 rounded bg-white/5 border-white/20 text-sky-500"
                 />
               </label>
             </div>
@@ -291,7 +291,7 @@ export default function PaymentsPage() {
                   value={razorpayKey}
                   onChange={(e) => setRazorpayKey(e.target.value)}
                   placeholder="rzp_live_xxxxxxxxxxxx"
-                  className="w-full px-4 py-3 rounded-xl bg-[#0a0a0f] border border-white/10 text-white placeholder-gray-500 focus:border-purple-500/50 focus:outline-none"
+                  className="w-full px-4 py-3 rounded-xl bg-[#050508] border border-white/10 text-white placeholder-gray-500 focus:border-sky-500/50 focus:outline-none"
                 />
               </div>
               <div>
@@ -301,7 +301,7 @@ export default function PaymentsPage() {
                   value={razorpaySecret}
                   onChange={(e) => setRazorpaySecret(e.target.value)}
                   placeholder="xxxxxxxxxxxxxxxxxxxxxxxx"
-                  className="w-full px-4 py-3 rounded-xl bg-[#0a0a0f] border border-white/10 text-white placeholder-gray-500 focus:border-purple-500/50 focus:outline-none"
+                  className="w-full px-4 py-3 rounded-xl bg-[#050508] border border-white/10 text-white placeholder-gray-500 focus:border-sky-500/50 focus:outline-none"
                 />
               </div>
             </div>
@@ -312,7 +312,7 @@ export default function PaymentsPage() {
             <button
               onClick={saveSettings}
               disabled={saving}
-              className="flex items-center gap-2 px-6 py-3 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 rounded-xl text-white font-semibold transition-all"
+              className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-[#2563eb] to-[#059669] hover:from-[#1d4ed8] hover:to-[#047857] disabled:opacity-50 rounded-xl text-white font-semibold transition-all"
             >
               {saving ? (
                 <RefreshCw className="w-4 h-4 animate-spin" />

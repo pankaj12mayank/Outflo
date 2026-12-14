@@ -20,7 +20,8 @@ import { cn } from "@/app/lib/utils";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Select } from "@/app/components/ui/select";
-import { ConfirmModal } from "@/app/components/premium/modal";
+import { ConfirmModal, Modal, ModalHeader, ModalTitle, ModalContent, ModalFooter } from "@/app/components/premium/modal";
+import { AIStatusRibbon } from "@/app/components/global";
 import { useAuth } from "@/app/hooks/useAuth";
 import { toast } from "@/app/components/toast";
 import { PageError, PageLoading } from "@/app/components/page-state";
@@ -226,8 +227,10 @@ export default function SettingsPage() {
         )}
       </div>
 
-      <div className="flex gap-8">
-        <div className="w-64 flex-shrink-0">
+      <AIStatusRibbon compact />
+
+      <div className="flex flex-col lg:flex-row gap-6">
+        <div className="w-full lg:w-64 shrink-0">
           <nav className="space-y-1">
             {tabs.map((tab) => (
               <button
@@ -236,7 +239,7 @@ export default function SettingsPage() {
                 className={cn(
                   "w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all",
                   activeTab === tab.id
-                    ? "bg-purple-500/10 text-purple-400 border border-purple-500/20"
+                    ? "bg-sky-500/10 text-sky-400 border border-sky-500/20"
                     : "text-gray-400 hover:text-white hover:bg-white/5"
                 )}
               >
@@ -259,10 +262,10 @@ export default function SettingsPage() {
                 
                 <div className="flex items-center gap-6 mb-8">
                   <div className="relative">
-                    <div className="w-24 h-24 rounded-2xl bg-gradient-to-br from-purple-500 to-purple-600 flex items-center justify-center text-3xl font-bold">
+                    <div className="w-24 h-24 rounded-2xl bg-gradient-to-br from-sky-500 to-sky-600 flex items-center justify-center text-3xl font-bold">
                       {user?.full_name?.charAt(0) || "U"}
                     </div>
-                    <button className="absolute -bottom-2 -right-2 w-8 h-8 rounded-full bg-purple-600 flex items-center justify-center border-4 border-[var(--color-bg-primary)]">
+                    <button className="absolute -bottom-2 -right-2 w-8 h-8 rounded-full bg-sky-600 flex items-center justify-center border-4 border-[var(--color-bg-primary)]">
                       <Camera className="w-4 h-4" />
                     </button>
                   </div>
@@ -326,7 +329,7 @@ export default function SettingsPage() {
                     value={profileForm.bio}
                     onChange={(e) => setProfileForm({ ...profileForm, bio: e.target.value })}
                     placeholder="Tell us about yourself..."
-                    className="w-full px-4 py-3 rounded-xl border border-white/10 bg-white/5 text-white resize-none focus:border-purple-500/50 transition-colors"
+                    className="w-full px-4 py-3 rounded-xl border border-white/10 bg-white/5 text-white resize-none focus:border-sky-500/50 transition-colors"
                   />
                 </div>
 
@@ -416,7 +419,7 @@ export default function SettingsPage() {
                           setNotificationPrefs({ ...notificationPrefs, [item.key]: e.target.checked })
                         }
                       />
-                      <div className="w-11 h-6 bg-white/10 rounded-full peer peer-checked:bg-purple-600 peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all" />
+                      <div className="w-11 h-6 bg-white/10 rounded-full peer peer-checked:bg-sky-600 peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all" />
                     </label>
                   </div>
                 ))}
@@ -487,7 +490,7 @@ export default function SettingsPage() {
                       checked={twoFactorEnabled}
                       onChange={handleToggle2FA}
                     />
-                    <div className="w-11 h-6 bg-white/10 rounded-full peer peer-checked:bg-purple-600 peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all" />
+                    <div className="w-11 h-6 bg-white/10 rounded-full peer peer-checked:bg-sky-600 peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all" />
                   </label>
                 </div>
               </div>
@@ -530,37 +533,33 @@ export default function SettingsPage() {
                 Create New Key
               </Button>
 
-              {showCreateKeyModal && (
-                <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 mt-32">
-                  <div className="bg-gray-900 p-6 rounded-xl border border-white/10 w-96">
-                    <h3 className="text-lg font-bold mb-4">Create API Key</h3>
-                    <div className="space-y-4">
-                      <div>
-                        <label className="block text-sm mb-2">Key Name</label>
-                        <Input 
-                          value={newKeyName}
-                          onChange={(e) => setNewKeyName(e.target.value)}
-                          placeholder="e.g., Production Key"
-                          className="bg-white/5 border-white/10"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-sm mb-2">Purpose (optional)</label>
-                        <Input 
-                          value={newKeyPurpose}
-                          onChange={(e) => setNewKeyPurpose(e.target.value)}
-                          placeholder="e.g., CRM integration"
-                          className="bg-white/5 border-white/10"
-                        />
-                      </div>
-                    </div>
-                    <div className="flex justify-end gap-2 mt-4">
-                      <Button variant="outline" onClick={() => setShowCreateKeyModal(false)}>Cancel</Button>
-                      <Button onClick={handleCreateAPIKey}>Create</Button>
-                    </div>
+              <Modal isOpen={showCreateKeyModal} onClose={() => setShowCreateKeyModal(false)} size="sm">
+                <ModalHeader>
+                  <ModalTitle>Create API Key</ModalTitle>
+                </ModalHeader>
+                <ModalContent className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-medium uppercase tracking-wider text-slate-400 mb-1.5">Key Name</label>
+                    <Input
+                      value={newKeyName}
+                      onChange={(e) => setNewKeyName(e.target.value)}
+                      placeholder="e.g., Production Key"
+                    />
                   </div>
-                </div>
-              )}
+                  <div>
+                    <label className="block text-xs font-medium uppercase tracking-wider text-slate-400 mb-1.5">Purpose (optional)</label>
+                    <Input
+                      value={newKeyPurpose}
+                      onChange={(e) => setNewKeyPurpose(e.target.value)}
+                      placeholder="e.g., CRM integration"
+                    />
+                  </div>
+                </ModalContent>
+                <ModalFooter>
+                  <Button variant="outline" onClick={() => setShowCreateKeyModal(false)}>Cancel</Button>
+                  <Button onClick={handleCreateAPIKey}>Create</Button>
+                </ModalFooter>
+              </Modal>
             </motion.div>
           )}
         </div>

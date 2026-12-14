@@ -48,8 +48,8 @@ export default function LandingPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin w-8 h-8 border-4 border-purple-600 border-t-transparent rounded-full" />
+      <div className="min-h-screen bg-[#050508] flex items-center justify-center">
+        <div className="animate-spin w-8 h-8 border-4 border-sky-500 border-t-transparent rounded-full" />
       </div>
     );
   }

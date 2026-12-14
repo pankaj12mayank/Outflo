@@ -10,6 +10,7 @@ from datetime import datetime
 
 from app.middleware import get_current_user_or_system_owner
 from app.services.ai.bootstrap import ai_runtime_status, generate_text, get_active_org_provider
+from app.services.ai.providers import FREE_BUILTIN_MODELS
 from app.core.config import settings
 from app.db.mongodb import MongoDB, parse_object_id
 from app.services.auth_service import PermissionChecker
@@ -66,25 +67,27 @@ class EnrichRequest(BaseModel):
 
 @router.get("/status")
 async def get_ai_status(current_user: dict = Depends(ai_read_user)):
-    """AI provider status (OpenAI, Anthropic, or custom OpenAI-compatible)."""
+    """AI provider status (Free Keyless Built-in, OpenAI, Anthropic, or custom OpenAI-compatible)."""
     status = await ai_runtime_status(current_user.get("organization_id"))
     return {
         "status": "available" if status["healthy"] else "offline",
         "provider": status["provider"],
+        "provider_type": status.get("provider_type", "free"),
         "model": status["model"],
+        "is_free": bool(status.get("is_free", False)),
         "healthy": status["healthy"],
         "providers": status["providers"],
         "message": (
             f"Connected via {status['provider']}"
             if status["healthy"]
-            else "AI provider is offline. Add an active provider in AI Providers or check its base URL / API key."
+            else "AI provider is offline. Add an active provider in AI Providers or enable Free Keyless AI."
         ),
     }
 
 
 @router.get("/models")
 async def list_models(current_user: dict = Depends(ai_read_user)):
-    """List models from the organization's active AI provider."""
+    """List models from the organization's active AI provider (including built-in Free AI)."""
     org_id = current_user.get("organization_id")
     status = await ai_runtime_status(org_id)
     provider_doc = await get_active_org_provider(org_id)
@@ -94,6 +97,11 @@ async def list_models(current_user: dict = Depends(ai_read_user)):
             name = item.get("name") if isinstance(item, dict) else item
             if name:
                 models.append({"name": str(name), "provider": provider_doc.get("provider_type")})
+        if not models and (provider_doc.get("provider_type") or "").lower() == "free":
+            models = list(FREE_BUILTIN_MODELS)
+    elif status.get("provider_type") == "free":
+        models = list(FREE_BUILTIN_MODELS)
+
     if (
         status["provider"] != "none"
         and status["model"]
@@ -103,6 +111,7 @@ async def list_models(current_user: dict = Depends(ai_read_user)):
     return {
         "models": models,
         "provider": status["provider"],
+        "provider_type": status.get("provider_type", "free"),
         "selected_model": status["model"],
     }
 
@@ -329,24 +338,85 @@ async def delete_prompt(
 
 # ── AI Settings ──────────────────────────────────────────────────────
 
+_DEFAULT_AI_FEATURES = {
+    "auto_personalization": True,
+    "subject_suggestions": True,
+    "cta_generation": True,
+    "reply_classification": True,
+    "readability_improvement": False,
+    "outreach_optimization": False,
+}
+
+_DEFAULT_SCORING_RULES = {
+    "hot_threshold": 75,
+    "warm_threshold": 50,
+    "weight_email": 25,
+    "weight_phone": 12,
+    "weight_website": 13,
+    "weight_company": 10,
+    "weight_title": 10,
+    "weight_enriched": 10,
+}
+
+
+async def _sync_org_settings_with_active_provider(org_id: Optional[str]) -> None:
+    """Keep ai_settings provider/model synchronized when an org updates its active AI provider."""
+    if not org_id:
+        return
+    status = await ai_runtime_status(org_id)
+    coll = MongoDB.get_collection("ai_settings")
+    await coll.update_one(
+        {"organization_id": org_id},
+        {
+            "$set": {
+                "provider": status.get("provider_type") or "free",
+                "model": status.get("model") or "outflo-free-v1",
+                "updated_at": datetime.utcnow().isoformat(),
+            }
+        },
+        upsert=True,
+    )
+
+
 @router.get("/settings")
 async def get_ai_settings(current_user: dict = Depends(ai_read_user)):
     await MongoDB.connect()
     org_id = current_user.get("organization_id")
     coll = MongoDB.get_collection("ai_settings")
     doc = await coll.find_one({"organization_id": org_id})
-    if not doc:
-        return {
-            "provider": settings.ai_provider or "openai",
-            "model": settings.ai_default_model or "gpt-4o-mini",
-            "temperature": 0.7,
-            "max_tokens": 1024,
-        }
+    status = await ai_runtime_status(org_id)
+    active_provider_doc = await get_active_org_provider(org_id)
+
+    active_provider_type = status.get("provider_type") or "free"
+    active_provider_name = status.get("provider") or "Outflo Free AI (Keyless)"
+    active_model = status.get("model") or "outflo-free-v1"
+
+    # Respect user-selected model inside ai_settings ONLY if it belongs to the currently active provider
+    valid_models: list[str] = []
+    if active_provider_doc:
+        valid_models = _model_names(active_provider_doc.get("models") or [])
+        if not valid_models and active_provider_type == "free":
+            valid_models = [m["name"] for m in FREE_BUILTIN_MODELS]
+        if active_provider_doc.get("selected_model"):
+            valid_models = list(dict.fromkeys([active_provider_doc["selected_model"], *valid_models]))
+    elif active_provider_type == "free":
+        valid_models = [m["name"] for m in FREE_BUILTIN_MODELS]
+
+    saved_model = doc.get("model") if doc else None
+    if saved_model and (not valid_models or saved_model in valid_models):
+        active_model = saved_model
+
     return {
-        "provider": doc.get("provider", settings.ai_provider),
-        "model": doc.get("model", settings.ai_default_model),
-        "temperature": doc.get("temperature", 0.7),
-        "max_tokens": doc.get("max_tokens", 1024),
+        "provider": active_provider_type,
+        "provider_type": active_provider_type,
+        "provider_name": active_provider_name,
+        "model": active_model,
+        "is_free": active_provider_type == "free",
+        "healthy": bool(status.get("healthy", True)),
+        "temperature": (doc or {}).get("temperature", 0.7),
+        "max_tokens": (doc or {}).get("max_tokens", 1024),
+        "features": {**_DEFAULT_AI_FEATURES, **((doc or {}).get("features") or {})},
+        "scoring": {**_DEFAULT_SCORING_RULES, **((doc or {}).get("scoring") or {})},
     }
 
 
@@ -358,14 +428,26 @@ async def update_ai_settings(
     await MongoDB.connect()
     org_id = current_user.get("organization_id")
     coll = MongoDB.get_collection("ai_settings")
-    allowed = {"provider", "model", "temperature", "max_tokens"}
+    allowed = {"provider", "model", "temperature", "max_tokens", "features", "scoring"}
     update = {k: v for k, v in data.items() if k in allowed}
     await coll.update_one(
         {"organization_id": org_id},
         {"$set": {**update, "updated_at": datetime.utcnow().isoformat()}},
         upsert=True,
     )
-    return {"success": True}
+
+    # Also update selected_model on active org-owned provider if model changed
+    if update.get("model") and org_id:
+        active_doc = await get_active_org_provider(org_id)
+        if active_doc and active_doc.get("organization_id") == org_id:
+            prov_coll = MongoDB.get_collection("ai_providers")
+            new_models = _with_selected_model(active_doc.get("models") or [], update["model"])
+            await prov_coll.update_one(
+                {"_id": active_doc["_id"]},
+                {"$set": {"selected_model": update["model"], "models": new_models, "updated_at": datetime.utcnow().isoformat()}},
+            )
+
+    return {"success": True, **update}
 
 
 # ── Usage ────────────────────────────────────────────────────────────
@@ -412,9 +494,10 @@ async def analyze_website(
 # AI Provider Configuration CRUD
 # =============================================================================
 
-ALLOWED_PROVIDER_TYPES = {"openai", "anthropic", "custom"}
+ALLOWED_PROVIDER_TYPES = {"free", "openai", "anthropic", "custom"}
 
 DEFAULT_BASE_URLS = {
+    "free": "https://text.pollinations.ai",
     "openai": "https://api.openai.com/v1",
     "anthropic": "https://api.anthropic.com/v1",
     "custom": "",
@@ -615,6 +698,13 @@ async def _fetch_models_for_provider(
     if provider_type not in ALLOWED_PROVIDER_TYPES:
         return False, f"Unsupported provider type: {provider_type or 'missing'}", []
 
+    if provider_type == "free":
+        return (
+            True,
+            "Connected to Outflo Free AI (Keyless). 3 models ready — works offline & online without an API key.",
+            list(FREE_BUILTIN_MODELS),
+        )
+
     base = _normalize_base_url(provider_type, base_url)
     headers: dict[str, str] = {}
     if provider_type == "anthropic":
@@ -714,8 +804,10 @@ async def create_provider(
 
     existing_count = await coll.count_documents({"organization_id": org_id})
     is_default = bool(data.is_default or (existing_count == 0 and data.is_active))
-    models = _normalize_models(data.models)
-    models = _with_selected_model(models, data.selected_model)
+    raw_models = data.models if data.models else (list(FREE_BUILTIN_MODELS) if provider_type == "free" else [])
+    selected_model = data.selected_model or ("outflo-free-v1" if provider_type == "free" else None)
+    models = _normalize_models(raw_models)
+    models = _with_selected_model(models, selected_model)
 
     now = datetime.utcnow().isoformat()
     doc = {
@@ -723,16 +815,18 @@ async def create_provider(
         "name": name,
         "provider_type": provider_type,
         "base_url": base_url,
-        "api_key": (data.api_key or "").strip() or None,
+        "api_key": None if provider_type == "free" else ((data.api_key or "").strip() or None),
         "is_active": bool(data.is_active),
         "is_default": is_default,
         "models": models,
-        "selected_model": data.selected_model,
+        "selected_model": selected_model,
         "created_at": now,
         "updated_at": now,
     }
     result = await coll.insert_one(doc)
     doc["_id"] = result.inserted_id
+    if org_id:
+        await _sync_org_settings_with_active_provider(org_id)
     return _provider_response(doc)
 
 
@@ -795,6 +889,9 @@ async def update_provider(
     update["updated_at"] = datetime.utcnow().isoformat()
     await coll.update_one({"_id": oid}, {"$set": update})
 
+    if doc.get("organization_id"):
+        await _sync_org_settings_with_active_provider(str(doc["organization_id"]))
+
     updated = await coll.find_one({"_id": oid})
     return _provider_response(updated)
 
@@ -824,6 +921,9 @@ async def delete_provider(
         )
         if replacement:
             await coll.update_one({"_id": replacement["_id"]}, {"$set": {"is_default": True}})
+
+    if doc.get("organization_id"):
+        await _sync_org_settings_with_active_provider(str(doc["organization_id"]))
 
     return {"success": True}
 

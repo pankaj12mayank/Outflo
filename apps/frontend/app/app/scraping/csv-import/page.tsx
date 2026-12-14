@@ -15,6 +15,7 @@ import { cn } from "@/app/lib/utils";
 import { Button } from "@/app/components/ui/button";
 import { Badge } from "@/app/components/ui/badge";
 import { Select } from "@/app/components/ui/select";
+import { AIStatusRibbon } from "@/app/components/global";
 import { useParseCSV, useImportCSV } from "@/app/hooks/use-scraping";
 import { toast } from "@/app/components/toast";
 import { PageError } from "@/app/components/page-state";
@@ -191,6 +192,8 @@ export default function CSVImportPage() {
         <span className="text-white">CSV Import</span>
       </div>
 
+      <AIStatusRibbon compact />
+
       <div className="flex flex-wrap items-center gap-4">
         {(["upload", "mapping", "preview", "importing", "done"] as const).map((s, i) => (
           <div key={s} className="flex items-center gap-2">
@@ -198,7 +201,7 @@ export default function CSVImportPage() {
               className={cn(
                 "w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium",
                 step === s
-                  ? "bg-purple-600 text-white"
+                  ? "bg-sky-600 text-white"
                   : ["upload", "mapping", "preview", "importing", "done"].indexOf(step) > i
                   ? "bg-green-500 text-white"
                   : "bg-white/10 text-gray-400"
@@ -236,13 +239,13 @@ export default function CSVImportPage() {
             onDrop={handleDrop}
             className={cn(
               "border-2 border-dashed rounded-2xl p-12 text-center transition-all",
-              isDragging ? "border-purple-500 bg-purple-500/10" : "border-white/10 hover:border-white/20"
+              isDragging ? "border-sky-500 bg-sky-500/10" : "border-white/10 hover:border-white/20"
             )}
           >
             <input type="file" accept=".csv" onChange={handleFileSelect} className="hidden" id="csv-upload" />
             <label htmlFor="csv-upload" className={cn("cursor-pointer", parseMutation.isPending && "pointer-events-none")}>
               {parseMutation.isPending ? (
-                <Loader2 className="w-12 h-12 text-purple-400 mx-auto mb-4 animate-spin" />
+                <Loader2 className="w-12 h-12 text-sky-400 mx-auto mb-4 animate-spin" />
               ) : (
                 <Upload className="w-12 h-12 text-gray-400 mx-auto mb-4" />
               )}
@@ -304,7 +307,7 @@ export default function CSVImportPage() {
                     options={[{ value: "", label: "Select field..." }, ...fieldOptions]}
                   />
                 </div>
-                <Badge className="bg-purple-500/10 text-purple-400 text-xs shrink-0">
+                <Badge className="bg-sky-500/10 text-sky-400 text-xs shrink-0">
                   {col.type} ({Math.round(col.confidence * 100)}%)
                 </Badge>
               </div>
@@ -339,7 +342,7 @@ export default function CSVImportPage() {
                     <th key={col} className="text-left p-3 font-medium text-gray-400">
                       {col}
                       {mappings[col] && mappings[col] !== "ignore" && (
-                        <span className="block text-xs text-purple-400">→ {mappings[col]}</span>
+                        <span className="block text-xs text-sky-400">→ {mappings[col]}</span>
                       )}
                     </th>
                   ))}
@@ -387,7 +390,7 @@ export default function CSVImportPage() {
           animate={{ opacity: 1, y: 0 }}
           className="p-8 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent text-center"
         >
-          <Loader2 className="w-16 h-16 text-purple-400 mx-auto mb-4 animate-spin" />
+          <Loader2 className="w-16 h-16 text-sky-400 mx-auto mb-4 animate-spin" />
           <h2 className="text-2xl font-bold mb-2">Importing Leads...</h2>
           <p className="text-gray-400">Processing {totalRows.toLocaleString()} rows via API</p>
         </motion.div>

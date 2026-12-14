@@ -2,49 +2,157 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { motion, AnimatePresence } from "framer-motion";
 import api from "@/app/lib/api";
 import {
-  Zap, Users, Target, BarChart3, Shield, Mail, ArrowRight,
-  Check, ChevronDown, Sparkles, Brain, TrendingUp, Clock,
-  Calendar, Bot, Menu, X, Play, Star, Quote, ChevronUp,
+  Zap,
+  Users,
+  Target,
+  BarChart3,
+  Shield,
+  Mail,
+  ArrowRight,
+  Check,
+  ChevronDown,
+  Sparkles,
+  Brain,
+  TrendingUp,
+  Clock,
+  Calendar,
+  Bot,
+  Menu,
+  X,
+  Play,
+  Database,
+  WifiOff,
+  Cpu,
+  Layers,
+  Download,
+  Monitor,
+  CheckCircle2,
 } from "lucide-react";
 import { ScrollProgress, ScrollReveal, Counter } from "@/app/components/premium/sections";
-import { Card3D } from "@/app/components/global";
+import { Card3D, OrbitalGlobeCanvas } from "@/app/components/global";
+import { cn } from "@/app/lib/utils";
 
 const DEFAULT_CONTENT = {
   hero: {
-    badge: "🚀 AI-Powered Outreach Platform",
+    badge: "Autonomous Revenue Engine • Powered by SSP",
     title: "Scale Your Outreach with AI That Actually Works",
-    subtitle: "Stop wasting time on manual outreach. Outflo's AI discovers, personalizes, and automates your entire outbound process so you can focus on closing deals.",
+    subtitle:
+      "Stop wasting time on manual outreach. Outflo discovers, personalizes, and automates your entire outbound pipeline — online in the cloud or 100% offline in your desktop vault.",
     cta: "Start Free Trial",
-    ctaSecondary: "Watch Demo",
-    trustText: "No credit card required • 14-day free trial • Cancel anytime",
+    ctaSecondary: "Explore Autopilot",
+    trustText: "No credit card required • 14-day free trial • Works Offline & Online",
   },
   features: [
-    { icon: "Bot", title: "AI-Powered Personalization", description: "Hyper-personalized emails at scale using advanced LLMs.", active: true },
-    { icon: "Target", title: "Smart Lead Discovery", description: "AI agents discover and qualify leads from multiple sources.", active: true },
-    { icon: "TrendingUp", title: "Behavioral Prediction", description: "Predict which prospects are most likely to convert.", active: true },
-    { icon: "Mail", title: "Intelligent Sequencing", description: "Multi-channel sequences that adapt based on behavior.", active: true },
-    { icon: "BarChart3", title: "Real-Time Analytics", description: "Comprehensive dashboards with actionable insights.", active: true },
-    { icon: "Shield", title: "Enterprise Security", description: "SOC 2 compliant with role-based access and SSO.", active: true },
+    {
+      icon: "Bot",
+      title: "AI-Powered Personalization",
+      description: "Hyper-personalized emails at scale using advanced LLMs with zero-config local template fallbacks.",
+      active: true,
+    },
+    {
+      icon: "Target",
+      title: "Smart Lead Discovery",
+      description: "Autonomous scraping & CRM enrichment across directories, domains, and B2B signals.",
+      active: true,
+    },
+    {
+      icon: "TrendingUp",
+      title: "Behavioral Prediction",
+      description: "Real-time propensity scoring ranks prospects most likely to reply and book meetings.",
+      active: true,
+    },
+    {
+      icon: "Mail",
+      title: "Intelligent Sequencing",
+      description: "Multi-step cadence automation with unified inbox triage, replies, and scheduling.",
+      active: true,
+    },
+    {
+      icon: "BarChart3",
+      title: "Real-Time Analytics",
+      description: "Deep conversion funnels, trend charts, and one-click CSV intelligence exports.",
+      active: true,
+    },
+    {
+      icon: "Shield",
+      title: "True Offline Vault & Security",
+      description: "Encrypted LocalDB + IndexedDB sync queue lets you work seamlessly even without internet.",
+      active: true,
+    },
   ],
   stats: [
-    { value: "10M+", label: "Emails Sent" },
+    { value: "10M+", label: "Emails Delivered" },
     { value: "500K+", label: "Leads Enriched" },
-    { value: "98%", label: "Deliverability" },
-    { value: "3x", label: "Reply Rates" },
+    { value: "98%", label: "Inbox Placement" },
+    { value: "90%", label: "Less Manual Work" },
   ],
   pricing: [
-    { name: "Starter", price: "49", features: ["5,000 emails/month", "1,000 lead enrichments", "5 campaigns", "Basic analytics"], active: true },
-    { name: "Professional", price: "149", features: ["25,000 emails/month", "10,000 enrichments", "Unlimited campaigns", "AI personalization", "Priority support"], popular: true, active: true },
-    { name: "Enterprise", price: "499", features: ["Unlimited emails", "Unlimited enrichments", "Custom AI models", "Dedicated CSM", "SSO & API"], active: true },
+    {
+      name: "Starter",
+      price: "49",
+      features: ["5,000 emails/month", "1,000 lead enrichments", "5 active campaigns", "Offline Desktop Mode"],
+      active: true,
+    },
+    {
+      name: "Professional",
+      price: "149",
+      features: [
+        "25,000 emails/month",
+        "10,000 enrichments",
+        "Unlimited campaigns",
+        "AI personalization & Copilot",
+        "Priority deliverability guard",
+      ],
+      popular: true,
+      active: true,
+    },
+    {
+      name: "Enterprise",
+      price: "499",
+      features: [
+        "Unlimited emails",
+        "Unlimited enrichments",
+        "Custom AI providers",
+        "Dedicated workspace cluster",
+        "RBAC, Audit Logs & API",
+      ],
+      active: true,
+    },
   ],
   faqs: [
-    { question: "How does the AI personalization work?", answer: "Our AI analyzes thousands of data points about each prospect to craft hyper-personalized messages.", active: true },
-    { question: "Can I connect my existing tools?", answer: "Yes! Outflo integrates with 50+ tools including Salesforce, HubSpot, Slack, and more.", active: true },
-    { question: "What's included in lead enrichment?", answer: "Every lead gets enriched with verified emails, phone numbers, company data, and social profiles.", active: true },
-    { question: "How do you ensure email deliverability?", answer: "We use proprietary warmup algorithms, domain monitoring, and intelligent sending limits.", active: true },
-    { question: "Can I migrate from another platform?", answer: "Absolutely! Our team handles full migration including campaigns, sequences, and historical data.", active: true },
+    {
+      question: "How does Outflo reduce manual outreach work by 90%+?",
+      answer:
+        "Outflo combines automated prospect scraping, instant lead enrichment, AI sequence drafting, smart follow-up scheduling, and unified reply triage inside one connected workspace.",
+      active: true,
+    },
+    {
+      question: "Does Outflo really work completely offline?",
+      answer:
+        "Yes! Our desktop executable and PWA bundle self-hosted assets, LocalDB storage, and an automatic offline mutation queue so you can manage leads, draft emails, and inspect analytics offline, syncing cleanly when reconnected.",
+      active: true,
+    },
+    {
+      question: "What's included in lead enrichment?",
+      answer:
+        "Every prospect record supports verified work emails, phone numbers, company domain intelligence, propensity score (0–100), and full activity timelines.",
+      active: true,
+    },
+    {
+      question: "How does email delivery and SMTP work?",
+      answer:
+        "Connect any SMTP relay or send provider per workspace. Outflo handles throttling, warmup limits, replies, forwards, and real-time inbox classification.",
+      active: true,
+    },
+    {
+      question: "Is Outflo open source and customizable?",
+      answer:
+        "Yes! Outflo is Powered by SSP and released under the permissive MIT License with full SaaS and local deployment flexibility.",
+      active: true,
+    },
   ],
   footer: {
     company: "Outflo • Powered by SSP",
@@ -77,10 +185,31 @@ const ICONS = {
   Calendar,
 } as const;
 
+interface WindowsInstallerInfo {
+  available_locally: boolean;
+  filename: string;
+  size_bytes: number | null;
+  size_mb: number | null;
+  version: string;
+  sha256: string | null;
+  download_url: string;
+  github_release_url: string;
+}
+
 export default function LandingPage() {
   const [content, setContent] = useState<LandingContent>(DEFAULT_CONTENT);
+  const [installerInfo, setInstallerInfo] = useState<WindowsInstallerInfo>({
+    available_locally: false,
+    filename: "Outflo-Windows-x64.zip",
+    size_bytes: null,
+    size_mb: null,
+    version: "1.0.1",
+    sha256: null,
+    download_url: "/api/v1/downloads/windows-installer",
+    github_release_url: "https://github.com/pankaj12mayank/Outflo/releases/latest/download/Outflo-Windows-x64.zip",
+  });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   useEffect(() => {
     fetchContent();
@@ -88,20 +217,25 @@ export default function LandingPage() {
 
   const fetchContent = async () => {
     try {
-      const [cmsRes, plansRes] = await Promise.all([
+      const [cmsRes, plansRes, dlRes] = await Promise.allSettled([
         api.get("/api/v1/cms/landing/content", { skipGlobalErrorToast: true } as any),
         api.get("/api/v1/plans/landing", { skipGlobalErrorToast: true } as any),
+        api.get("/api/v1/downloads/windows-installer/info", { skipGlobalErrorToast: true } as any),
       ]);
-      if (cmsRes.data?.content) {
-        const merged = { ...cmsRes.data.content };
-        const pricing = plansRes.data?.pricing;
+      if (cmsRes.status === "fulfilled" && cmsRes.value.data?.content) {
+        const merged = { ...cmsRes.value.data.content };
+        const pricing =
+          plansRes.status === "fulfilled" ? plansRes.value.data?.pricing : undefined;
         if (pricing?.length) {
           merged.pricing = pricing;
         }
         setContent(merged);
       }
+      if (dlRes.status === "fulfilled" && dlRes.value.data?.filename) {
+        setInstallerInfo(dlRes.value.data);
+      }
     } catch {
-      // Fallback to default static landing content silently
+      // Fallback to static offline landing content silently
     }
   };
 
@@ -110,271 +244,675 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#05060b] text-white overflow-x-hidden">
+    <div className="min-h-screen bg-[#050508] text-white overflow-x-hidden selection:bg-sky-500/30 selection:text-sky-200">
       <ScrollProgress />
 
-      {/* Navigation */}
-      <nav className="fixed top-0 left-0 right-0 z-50 bg-[#05060b]/85 backdrop-blur-2xl border-b border-white/10">
-        <div className="max-w-[1600px] mx-auto px-6 sm:px-8 py-4">
-          <div className="flex items-center justify-between">
-            <Link href="/landing" className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#6d28d9] to-[#8b5cf6] flex items-center justify-center shadow-[0_6px_22px_rgba(109,40,217,0.45)]">
-                <Zap className="w-5 h-5 text-white" />
-              </div>
-              <div>
-                <span className="text-xl font-display font-bold block leading-none">Outflo</span>
-                <span className="text-[10px] font-mono text-violet-300/80 uppercase tracking-widest">Powered by SSP</span>
-              </div>
-            </Link>
-
-            <div className="hidden md:flex items-center gap-8">
-              <button onClick={() => scrollToSection("features")} className="text-sm text-slate-300 hover:text-white transition-colors font-medium">Features</button>
-              <button onClick={() => scrollToSection("pricing")} className="text-sm text-slate-300 hover:text-white transition-colors font-medium">Pricing</button>
-              <button onClick={() => scrollToSection("faq")} className="text-sm text-slate-300 hover:text-white transition-colors font-medium">FAQ</button>
-              <Link href="/login" className="text-sm text-slate-300 hover:text-white transition-colors font-medium">Sign in</Link>
-              <Link href="/register" className="px-5 py-2.5 bg-gradient-to-r from-[#6d28d9] to-[#7c3aed] hover:from-[#7c3aed] hover:to-[#8b5cf6] rounded-xl text-sm font-semibold text-white shadow-[0_6px_22px_rgba(109,40,217,0.45)] transition-all">
-                Start Free
-              </Link>
+      {/* Top Sticky Frosted Navigation Bar */}
+      <nav className="fixed top-0 left-0 right-0 z-50 h-[72px] bg-[#08080c]/88 backdrop-blur-2xl border-b border-white/[0.07]">
+        <div className="max-w-7xl mx-auto h-full px-5 sm:px-8 flex items-center justify-between gap-4">
+          <Link href="/landing" className="flex items-center gap-3 group shrink-0">
+            <img
+              src="/icon.svg"
+              alt="Outflo"
+              className="w-10 h-10 rounded-xl shadow-[0_6px_22px_rgba(37,99,235,0.42)] group-hover:scale-105 transition-transform"
+            />
+            <div>
+              <span className="text-xl font-display font-bold tracking-tight block leading-none text-white">
+                Outflo
+              </span>
+              <span className="text-[10px] font-mono text-sky-400/90 uppercase tracking-widest">
+                Powered by SSP
+              </span>
             </div>
+          </Link>
 
-            <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="md:hidden p-2 hover:bg-white/5 rounded-lg transition-colors">
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          <div className="hidden md:flex items-center gap-8">
+            <button
+              type="button"
+              onClick={() => scrollToSection("architecture")}
+              className="text-sm text-slate-300 hover:text-white transition-colors font-medium"
+            >
+              Architecture
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection("features")}
+              className="text-sm text-slate-300 hover:text-white transition-colors font-medium"
+            >
+              Features
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection("pricing")}
+              className="text-sm text-slate-300 hover:text-white transition-colors font-medium"
+            >
+              Pricing
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection("download")}
+              className="text-sm text-emerald-300 hover:text-emerald-200 transition-colors font-medium inline-flex items-center gap-1.5"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Desktop .exe
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection("faq")}
+              className="text-sm text-slate-300 hover:text-white transition-colors font-medium"
+            >
+              FAQ
             </button>
           </div>
+
+          <div className="hidden md:flex items-center gap-3 shrink-0">
+            <Link
+              href="/login"
+              className="px-4 py-2 text-sm text-slate-300 hover:text-white font-medium transition-colors rounded-xl hover:bg-white/[0.05]"
+            >
+              Sign in
+            </Link>
+            <Link
+              href="/register"
+              className="px-5 py-2.5 bg-gradient-to-r from-[#2563eb] to-[#059669] hover:from-[#1d4ed8] hover:to-[#047857] rounded-xl text-sm font-semibold text-white shadow-[0_8px_24px_-4px_rgba(37,99,235,0.5)] hover:shadow-[0_12px_30px_-4px_rgba(16,185,129,0.5)] hover:-translate-y-0.5 transition-all"
+            >
+              Start Free
+            </Link>
+          </div>
+
+          <button
+            type="button"
+            aria-label="Toggle mobile menu"
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="md:hidden p-2 hover:bg-white/5 rounded-xl transition-colors"
+          >
+            {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          </button>
         </div>
 
-        {mobileMenuOpen ? (
-            <div className="md:hidden border-t border-white/5 bg-[#0a0a0f] animate-fade-in">
-              <div className="px-8 py-5 space-y-3">
-                <button onClick={() => { scrollToSection("features"); setMobileMenuOpen(false); }} className="block w-full text-left py-3 text-gray-300 hover:text-white transition-colors text-lg">Features</button>
-                <button onClick={() => { scrollToSection("pricing"); setMobileMenuOpen(false); }} className="block w-full text-left py-3 text-gray-300 hover:text-white transition-colors text-lg">Pricing</button>
-                <button onClick={() => { scrollToSection("faq"); setMobileMenuOpen(false); }} className="block w-full text-left py-3 text-gray-300 hover:text-white transition-colors text-lg">FAQ</button>
-                <div className="pt-4 border-t border-white/5">
-                  <Link href="/login" className="block py-3 text-gray-300 hover:text-white text-lg">Sign in</Link>
-                  <Link href="/register" className="block mt-3 px-5 py-3 bg-purple-500 rounded-xl text-center font-semibold">Start Free</Link>
+        <AnimatePresence>
+          {mobileMenuOpen && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              className="md:hidden border-t border-white/10 bg-[#08080c]/98 backdrop-blur-2xl overflow-hidden"
+            >
+              <div className="px-6 py-5 space-y-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    scrollToSection("architecture");
+                    setMobileMenuOpen(false);
+                  }}
+                  className="block w-full text-left py-2.5 text-slate-300 hover:text-white text-base"
+                >
+                  Architecture
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    scrollToSection("features");
+                    setMobileMenuOpen(false);
+                  }}
+                  className="block w-full text-left py-2.5 text-slate-300 hover:text-white text-base"
+                >
+                  Features
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    scrollToSection("pricing");
+                    setMobileMenuOpen(false);
+                  }}
+                  className="block w-full text-left py-2.5 text-slate-300 hover:text-white text-base"
+                >
+                  Pricing
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    scrollToSection("download");
+                    setMobileMenuOpen(false);
+                  }}
+                  className="block w-full text-left py-2.5 text-emerald-300 hover:text-emerald-200 text-base font-medium"
+                >
+                  Download Windows .exe
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    scrollToSection("faq");
+                    setMobileMenuOpen(false);
+                  }}
+                  className="block w-full text-left py-2.5 text-slate-300 hover:text-white text-base"
+                >
+                  FAQ
+                </button>
+                <div className="pt-3 border-t border-white/10 flex flex-col gap-2.5">
+                  <Link href="/login" className="block py-2.5 text-slate-300 hover:text-white text-base">
+                    Sign in
+                  </Link>
+                  <Link
+                    href="/register"
+                    className="block px-5 py-3 bg-gradient-to-r from-[#2563eb] to-[#059669] rounded-xl text-center font-semibold text-white"
+                  >
+                    Start Free
+                  </Link>
                 </div>
               </div>
-            </div>
-        ) : null}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </nav>
 
-      {/* Hero Section */}
-      <section className="pt-40 pb-32 px-8 relative overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-b from-purple-500/10 via-transparent to-transparent" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[900px] h-[900px] bg-purple-500/20 rounded-full blur-[140px]" />
-        
-        <div className="max-w-6xl mx-auto text-center relative z-10">
-          <div>
-            <span className="inline-block px-6 py-2.5 bg-violet-500/15 border border-violet-500/35 rounded-full text-sm text-violet-300 font-semibold mb-8">
-              AI-Powered Outreach Platform • Powered by SSP
+      {/* Hero Section with 3D WebGL Earth Globe Backdrop */}
+      <section className="pt-36 pb-24 px-5 sm:px-8 relative overflow-hidden isolate">
+        <OrbitalGlobeCanvas opacity={0.94} variant="hero" />
+        <div
+          className="pointer-events-none absolute inset-0 z-0"
+          style={{
+            background:
+              "radial-gradient(circle at 38% 45%, rgba(5, 5, 8, 0.72) 0%, rgba(5, 5, 8, 0.35) 55%, rgba(5, 5, 8, 0.1) 100%)",
+          }}
+        />
+
+        <div className="max-w-5xl mx-auto text-center relative z-20 drop-shadow-[0_2px_24px_rgba(0,0,0,0.85)]">
+          <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/[0.05] border border-white/15 backdrop-blur-xl mb-8">
+            <span className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-emerald-400 font-semibold">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              Engine Live
             </span>
-            
-            <h1 className="text-4xl sm:text-5xl md:text-6xl font-display font-bold mb-7 leading-[1.1] tracking-tight text-white">
-              Scale Your Outreach with{" "}
-              <span className="text-gradient">AI That Actually Works</span>
-            </h1>
-            
-            <p className="text-lg sm:text-xl text-gray-400 mb-12 max-w-2xl mx-auto leading-relaxed">
-              Stop wasting time on manual outreach. Outflo's AI discovers, personalizes, and automates your entire outbound process so you can focus on closing deals.
-            </p>
-            
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-5 mb-10">
-              <Link href="/register" className="w-full sm:w-auto px-8 py-4 bg-gradient-to-r from-[#6d28d9] to-[#7c3aed] hover:from-[#7c3aed] hover:to-[#8b5cf6] rounded-xl font-bold text-base text-white text-center shadow-[0_10px_34px_rgba(109,40,217,0.48)] transition-all hover:-translate-y-0.5 flex items-center justify-center gap-3">
-                Start Free Trial
-                <ArrowRight className="w-5 h-5" />
-              </Link>
-              <button
-                type="button"
-                onClick={() => scrollToSection("features")}
-                className="w-full sm:w-auto px-8 py-4 bg-white/[0.04] hover:bg-white/[0.09] border border-white/15 rounded-xl font-semibold text-base transition-all hover:border-violet-400/40 flex items-center justify-center gap-3"
-              >
-                <Play className="w-5 h-5 text-violet-300" />
-                Explore Autopilot
-              </button>
-            </div>
-            
-            <p className="text-base text-gray-500">No credit card required • 14-day free trial • Cancel anytime</p>
+            <span className="h-3.5 w-px bg-white/15" />
+            <span className="text-xs text-slate-300 font-medium">{content.hero.badge}</span>
           </div>
+
+          <h1 className="text-4xl sm:text-6xl lg:text-[74px] font-display font-extrabold mb-7 leading-[1.03] tracking-[-0.045em] text-white">
+            Scale Your Outreach with{" "}
+            <span className="text-gradient-emerald">AI That Actually Works</span>
+          </h1>
+
+          <p className="text-lg sm:text-xl text-slate-300 mb-10 max-w-2xl mx-auto leading-relaxed">
+            {content.hero.subtitle}
+          </p>
+
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-8">
+            <Link
+              href="/register"
+              className="w-full sm:w-auto px-8 py-4 bg-gradient-to-r from-[#2563eb] to-[#059669] hover:from-[#1d4ed8] hover:to-[#047857] rounded-xl font-bold text-base text-white text-center shadow-[0_12px_36px_-8px_rgba(37,99,235,0.55)] hover:shadow-[0_16px_42px_-8px_rgba(16,185,129,0.55)] transition-all hover:-translate-y-0.5 flex items-center justify-center gap-3"
+            >
+              {content.hero.cta}
+              <ArrowRight className="w-5 h-5" />
+            </Link>
+            <button
+              type="button"
+              onClick={() => scrollToSection("download")}
+              className="w-full sm:w-auto px-7 py-4 rounded-xl bg-white/[0.06] hover:bg-white/[0.11] border border-emerald-400/35 hover:border-emerald-400/60 font-semibold text-base text-white transition-all flex items-center justify-center gap-2.5 backdrop-blur-xl shadow-[0_10px_28px_-10px_rgba(16,185,129,0.35)]"
+            >
+              <Download className="w-4 h-4 text-emerald-400" />
+              Download Windows .exe
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection("architecture")}
+              className="w-full sm:w-auto px-7 py-4 rounded-full bg-white/[0.06] hover:bg-white/[0.1] border border-white/20 hover:border-sky-400/40 font-semibold text-base text-white transition-all flex items-center justify-center gap-2.5 backdrop-blur-xl"
+            >
+              <Play className="w-4 h-4 text-sky-400 fill-sky-400" />
+              {content.hero.ctaSecondary}
+            </button>
+          </div>
+
+          <p className="text-sm font-mono text-slate-400">{content.hero.trustText}</p>
         </div>
 
-        {/* Stats */}
-        <div className="max-w-5xl mx-auto mt-20 grid grid-cols-2 md:grid-cols-4 gap-5">
-          {content.stats.map((stat) => (
-            <Card3D key={stat.label} className="p-6 text-center">
-              <div className="text-3xl md:text-4xl font-display font-bold text-gradient tabular-nums mb-1.5">
-                <Counter end={parseInt(stat.value.replace(/[^0-9]/g, "")) || 0} duration={700} startOnVisible={false} suffix={stat.value.replace(/[0-9]/g, "")} />
+        {/* Hero KPI Bento Row */}
+        <div className="max-w-5xl mx-auto mt-16 grid grid-cols-2 md:grid-cols-4 gap-4 relative z-10">
+          {content.stats.map((stat, i) => (
+            <Card3D
+              key={stat.label}
+              className="p-6 text-center"
+              glowColor={i % 2 === 0 ? "blue" : "emerald"}
+              hoverEffect="tilt"
+            >
+              <div className="text-3xl md:text-4xl font-display font-extrabold text-gradient-emerald tabular-nums mb-1">
+                <Counter
+                  end={parseInt(stat.value.replace(/[^0-9]/g, "")) || 0}
+                  duration={700}
+                  startOnVisible={false}
+                  suffix={stat.value.replace(/[0-9]/g, "")}
+                />
               </div>
-              <div className="text-slate-400 text-sm font-mono">{stat.label}</div>
+              <div className="text-slate-400 text-xs font-mono uppercase tracking-wider">{stat.label}</div>
             </Card3D>
           ))}
         </div>
       </section>
 
-      {/* Features Section */}
-      <section id="features" className="py-32 px-8 bg-gradient-to-b from-transparent via-purple-500/8 to-transparent">
-        <div className="max-w-[1600px] mx-auto">
-          <ScrollReveal animation="slide-up" className="text-center mb-20">
-            <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-6">Everything you need to scale outreach</h2>
-            <p className="text-gray-400 text-lg max-w-2xl mx-auto">Powerful features wrapped in a simple, intuitive interface</p>
+      {/* Bento Intelligence Architecture Showcase */}
+      <section id="architecture" className="py-20 px-5 sm:px-8 relative">
+        <div className="max-w-7xl mx-auto">
+          <ScrollReveal animation="slide-up" className="text-center mb-14">
+            <span className="inline-block text-xs font-mono uppercase tracking-[0.2em] text-emerald-400 mb-3">
+              Command Architecture
+            </span>
+            <h2 className="text-3xl sm:text-4xl md:text-5xl font-display font-bold tracking-tight mb-4">
+              Built like an autonomous mission cockpit
+            </h2>
+            <p className="text-slate-400 text-lg max-w-2xl mx-auto">
+              Every outreach workflow — prospecting, enrichment, sequences, unified inbox, and offline sync — wired cleanly into one zero-friction engine.
+            </p>
           </ScrollReveal>
 
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {content.features.filter(f => f.active).map((feature, i) => {
-              const IconComponent =
-                ICONS[feature.icon as keyof typeof ICONS] ?? Bot;
-              return (
-                <ScrollReveal
-                  key={feature.title}
-                  animation="slide-up"
-                  delay={i * 50}
-                  className="group p-8 bg-white/5 border border-white/10 rounded-3xl hover:border-purple-500/40 transition-all cursor-pointer card-hover-lift hover:bg-white/10 hover:scale-[1.02] hover:shadow-2xl hover:shadow-purple-500/10"
-                >
-                  <div className="w-16 h-16 rounded-2xl bg-purple-500/15 flex items-center justify-center mb-6 group-hover:bg-purple-500/25 transition-colors shadow-lg shadow-purple-500/15">
-                    <IconComponent className="w-8 h-8 text-purple-400" />
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <Card3D className="lg:col-span-7 p-7 flex flex-col justify-between" glowColor="blue" hoverEffect="lift">
+              <div>
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-500/25 text-xs font-mono text-sky-300 mb-5">
+                  <Cpu className="w-3.5 h-3.5" />
+                  AUTONOMOUS PIPELINE ENGINE
+                </div>
+                <h3 className="text-2xl font-display font-bold text-white mb-3">
+                  Eliminate 90%+ of repetitive outbound tasks
+                </h3>
+                <p className="text-slate-400 leading-relaxed mb-6">
+                  Scrape B2B accounts, enrich emails and job titles, score buyer intent automatically, and launch multi-step personalized cadences that pause the instant a prospect replies.
+                </p>
+              </div>
+              <div className="grid grid-cols-3 gap-3 pt-4 border-t border-white/[0.07]">
+                <div className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+                  <div className="text-xs font-mono text-slate-500">Sync Latency</div>
+                  <div className="text-lg font-bold text-sky-300">&lt; 50ms Local</div>
+                </div>
+                <div className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+                  <div className="text-xs font-mono text-slate-500">Reply Action</div>
+                  <div className="text-lg font-bold text-emerald-400">Auto-Route</div>
+                </div>
+                <div className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+                  <div className="text-xs font-mono text-slate-500">Desktop App</div>
+                  <div className="text-lg font-bold text-indigo-300">Win x64 .exe</div>
+                </div>
+              </div>
+            </Card3D>
+
+            <Card3D className="lg:col-span-5 p-7 flex flex-col justify-between" glowColor="emerald" hoverEffect="lift">
+              <div>
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/25 text-xs font-mono text-emerald-300 mb-5">
+                  <WifiOff className="w-3.5 h-3.5" />
+                  100% OFFLINE RESILIENT
+                </div>
+                <h3 className="text-2xl font-display font-bold text-white mb-3">
+                  Runs smoothly online & offline
+                </h3>
+                <p className="text-slate-400 leading-relaxed mb-6">
+                  Zero external CDN dependencies. Self-hosted typography, encrypted JSON LocalDB, PWA App Shell cache, and background mutation queueing mean Outflo never stalls.
+                </p>
+              </div>
+              <div className="space-y-2.5">
+                {[
+                  { icon: Database, label: "LocalDB + MongoDB dual storage engine" },
+                  { icon: Layers, label: "Zero-config Windows desktop & Docker bundle" },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.03] border border-white/[0.06] text-sm text-slate-300"
+                  >
+                    <item.icon className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <span>{item.label}</span>
                   </div>
-                  <h3 className="text-xl font-bold mb-3">{feature.title}</h3>
-                  <p className="text-gray-400 text-base leading-relaxed">{feature.description}</p>
-                </ScrollReveal>
-              );
-            })}
+                ))}
+              </div>
+            </Card3D>
+          </div>
+        </div>
+      </section>
+
+      {/* Features Bento Grid */}
+      <section id="features" className="py-24 px-5 sm:px-8 relative">
+        <div className="max-w-7xl mx-auto">
+          <ScrollReveal animation="slide-up" className="text-center mb-16">
+            <span className="inline-block text-xs font-mono uppercase tracking-[0.2em] text-sky-400 mb-3">
+              Capabilities
+            </span>
+            <h2 className="text-3xl sm:text-4xl md:text-5xl font-display font-bold tracking-tight mb-4">
+              Everything you need to scale outreach
+            </h2>
+            <p className="text-slate-400 text-lg max-w-2xl mx-auto">
+              Crafted with precision telemetry, frosted glass aesthetics, and connected workflows
+            </p>
+          </ScrollReveal>
+
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {content.features
+              .filter((f) => f.active)
+              .map((feature, i) => {
+                const IconComponent = ICONS[feature.icon as keyof typeof ICONS] ?? Bot;
+                const glow = i % 3 === 0 ? "blue" : i % 3 === 1 ? "emerald" : "indigo";
+                return (
+                  <ScrollReveal key={feature.title} animation="slide-up" delay={i * 45}>
+                    <Card3D className="p-7 h-full" glowColor={glow} hoverEffect="tilt">
+                      <div
+                        className={cn(
+                          "w-12 h-12 rounded-2xl flex items-center justify-center mb-5 border",
+                          glow === "blue"
+                            ? "bg-sky-500/15 border-sky-500/25 text-sky-400"
+                            : glow === "emerald"
+                            ? "bg-emerald-500/15 border-emerald-500/25 text-emerald-400"
+                            : "bg-indigo-500/15 border-indigo-500/25 text-indigo-400"
+                        )}
+                      >
+                        <IconComponent className="w-6 h-6" />
+                      </div>
+                      <h3 className="text-xl font-display font-bold mb-2.5 text-white">{feature.title}</h3>
+                      <p className="text-slate-400 text-sm leading-relaxed">{feature.description}</p>
+                    </Card3D>
+                  </ScrollReveal>
+                );
+              })}
           </div>
         </div>
       </section>
 
       {/* Pricing Section */}
-      <section id="pricing" className="py-32 px-8">
-        <div className="max-w-[1600px] mx-auto">
-          <ScrollReveal animation="slide-up" className="text-center mb-20">
-            <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-6">Simple, transparent pricing</h2>
-            <p className="text-gray-400 text-lg">Choose the plan that fits your team</p>
+      <section id="pricing" className="py-24 px-5 sm:px-8">
+        <div className="max-w-7xl mx-auto">
+          <ScrollReveal animation="slide-up" className="text-center mb-16">
+            <span className="inline-block text-xs font-mono uppercase tracking-[0.2em] text-emerald-400 mb-3">
+              Transparent Plans
+            </span>
+            <h2 className="text-3xl sm:text-4xl md:text-5xl font-display font-bold tracking-tight mb-4">
+              Simple, predictable pricing
+            </h2>
+            <p className="text-slate-400 text-lg">Choose the workspace capacity that fits your growth team</p>
           </ScrollReveal>
 
-          <div className="grid md:grid-cols-3 gap-10">
-            {content.pricing.filter(p => p.active).map((plan, i) => (
-              <ScrollReveal
-                key={plan.name}
-                animation="slide-up"
-                delay={i * 100}
-                className={cn(
-                  "p-10 rounded-3xl border transition-all cursor-pointer hover:scale-[1.02]",
-                  plan.popular 
-                    ? "bg-purple-500/15 border-purple-500/40 relative shadow-2xl shadow-purple-500/15" 
-                    : "bg-white/5 border-white/10 hover:border-white/25"
-                )}
-              >
-                {plan.popular && (
-                  <div className="absolute -top-5 left-1/2 -translate-x-1/2 px-5 py-2 bg-purple-500 rounded-full text-sm font-bold">
-                    Most Popular
-                  </div>
-                )}
-                <div className="mb-10">
-                  <h3 className="text-xl font-bold mb-3">{plan.name}</h3>
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-4xl md:text-5xl font-bold">${plan.price}</span>
-                    <span className="text-gray-400 text-base">/month</span>
-                  </div>
-                </div>
-                <ul className="space-y-5 mb-12">
-                  {plan.features.map((feature, j) => (
-                    <li key={j} className="flex items-center gap-3 text-base text-gray-300">
-                      <Check className="w-6 h-6 text-green-400 flex-shrink-0" />
-                      {feature}
-                    </li>
-                  ))}
-                </ul>
-                <Link 
-                  href="/register" 
-                  className={cn(
-                    "block w-full py-4 rounded-xl font-bold text-center transition-all text-lg",
-                    plan.popular 
-                      ? "bg-purple-500 hover:bg-purple-600 hover:shadow-xl hover:shadow-purple-500/30" 
-                      : "bg-white/10 hover:bg-white/20"
-                  )}
-                >
-                  Get Started
-                </Link>
-              </ScrollReveal>
-            ))}
+          <div className="grid md:grid-cols-3 gap-7 items-stretch">
+            {content.pricing
+              .filter((p) => p.active)
+              .map((plan, i) => (
+                <ScrollReveal key={plan.name} animation="slide-up" delay={i * 75} className="flex">
+                  <Card3D
+                    className={cn(
+                      "p-8 flex flex-col w-full relative",
+                      plan.popular && "border-sky-500/40 shadow-[0_20px_60px_-15px_rgba(37,99,235,0.3)]"
+                    )}
+                    glowColor={plan.popular ? "emerald" : "blue"}
+                    hoverEffect="lift"
+                  >
+                    {plan.popular && (
+                      <div className="mb-4 inline-flex self-start items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-[#2563eb] to-[#059669] text-xs font-bold uppercase tracking-wider text-white">
+                        <Sparkles className="w-3.5 h-3.5" />
+                        Most Popular
+                      </div>
+                    )}
+                    <div className="mb-7">
+                      <h3 className="text-xl font-display font-bold text-white mb-2">{plan.name}</h3>
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-4xl md:text-5xl font-display font-extrabold text-white tabular-nums">
+                          ${plan.price}
+                        </span>
+                        <span className="text-slate-400 text-sm">/month</span>
+                      </div>
+                    </div>
+                    <ul className="space-y-3.5 mb-8 flex-1">
+                      {plan.features.map((feature, j) => (
+                        <li key={j} className="flex items-start gap-3 text-sm text-slate-300">
+                          <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                          <span>{feature}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <Link
+                      href="/register"
+                      className={cn(
+                        "block w-full py-3.5 rounded-xl font-semibold text-center transition-all text-sm",
+                        plan.popular
+                          ? "bg-gradient-to-r from-[#2563eb] to-[#059669] text-white shadow-lg shadow-blue-600/25 hover:brightness-110"
+                          : "bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-white"
+                      )}
+                    >
+                      Get Started
+                    </Link>
+                  </Card3D>
+                </ScrollReveal>
+              ))}
           </div>
         </div>
       </section>
 
       {/* FAQ Section */}
-      <section id="faq" className="py-32 px-8">
+      <section id="faq" className="py-24 px-5 sm:px-8">
         <div className="max-w-4xl mx-auto">
-          <ScrollReveal animation="slide-up" className="text-center mb-20">
-            <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-6">Frequently Asked Questions</h2>
-            <p className="text-gray-400 text-lg">Everything you need to know about Outflo</p>
+          <ScrollReveal animation="slide-up" className="text-center mb-14">
+            <span className="inline-block text-xs font-mono uppercase tracking-[0.2em] text-sky-400 mb-3">
+              Questions & Answers
+            </span>
+            <h2 className="text-3xl sm:text-4xl md:text-5xl font-display font-bold tracking-tight mb-4">
+              Frequently Asked Questions
+            </h2>
+            <p className="text-slate-400 text-lg">Everything you need to know about running Outflo</p>
           </ScrollReveal>
 
-          <div className="space-y-5">
-            {content.faqs.filter(f => f.active).map((faq, i) => (
-              <ScrollReveal
-                key={i}
-                animation="slide-up"
-                delay={i * 50}
-                className="border border-white/10 rounded-2xl overflow-hidden hover:border-white/25 transition-colors"
-              >
-                <button
-                  onClick={() => setOpenFaq(openFaq === i ? null : i)}
-                  className="w-full px-8 py-6 flex items-center justify-between text-left hover:bg-white/5 transition-colors"
-                >
-                  <span className="font-semibold text-lg">{faq.question}</span>
-                  <div className={cn("transition-transform duration-300", openFaq === i && "rotate-180")}>
-                    <ChevronDown className="w-6 h-6 text-gray-400" />
+          <div className="space-y-3.5">
+            {content.faqs
+              .filter((f) => f.active)
+              .map((faq, i) => {
+                const isOpen = openFaq === i;
+                return (
+                  <div
+                    key={i}
+                    className={cn(
+                      "glass-obsidian rounded-[20px] overflow-hidden transition-all",
+                      isOpen && "border-sky-500/30"
+                    )}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setOpenFaq(isOpen ? null : i)}
+                      className="w-full px-6 py-5 flex items-center justify-between gap-4 text-left hover:bg-white/[0.02] transition-colors"
+                    >
+                      <span className="font-display font-semibold text-base sm:text-lg text-white">
+                        {faq.question}
+                      </span>
+                      <ChevronDown
+                        className={cn(
+                          "w-5 h-5 text-slate-400 shrink-0 transition-transform duration-300",
+                          isOpen && "rotate-180 text-emerald-400"
+                        )}
+                      />
+                    </button>
+                    <AnimatePresence initial={false}>
+                      {isOpen && (
+                        <motion.div
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: "auto", opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ duration: 0.22 }}
+                          className="overflow-hidden"
+                        >
+                          <div className="px-6 pb-6 pt-1 text-slate-400 text-sm sm:text-base leading-relaxed border-t border-white/[0.05]">
+                            {faq.answer}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
-                </button>
-                {openFaq === i ? (
-                    <div className="px-8 pb-7 animate-fade-in">
-                      <p className="text-gray-400 text-base leading-relaxed">{faq.answer}</p>
-                    </div>
-                  ) : null}
-              </ScrollReveal>
-            ))}
+                );
+              })}
           </div>
         </div>
       </section>
 
-      {/* CTA Section */}
-      <section className="py-32 px-8">
-        <div className="max-w-5xl mx-auto text-center">
-          <ScrollReveal animation="scale" className="p-12 lg:p-20 rounded-3xl bg-gradient-to-br from-purple-500/25 to-purple-600/15 border border-purple-500/25">
-            <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-6">Ready to supercharge your outreach?</h2>
-            <p className="text-xl text-gray-400 mb-12 max-w-2xl mx-auto">Join thousands of teams already using Outflo to scale their outbound.</p>
-            <Link href="/register" className="inline-flex items-center gap-3 px-8 py-4 bg-purple-500 hover:bg-purple-600 rounded-xl font-bold text-base transition-all hover:scale-105 hover:shadow-2xl hover:shadow-purple-500/30">
-              Start Your Free Trial
-              <ArrowRight className="w-5 h-5" />
-            </Link>
-          </ScrollReveal>
+      {/* Windows Desktop Installer Section */}
+      <section id="download" className="py-20 px-5 sm:px-8 scroll-mt-20">
+        <div className="max-w-5xl mx-auto">
+          <Card3D className="p-8 sm:p-12 relative overflow-hidden" glowColor="blue" hoverEffect="lift">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+              <div className="lg:col-span-7 space-y-5">
+                <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-blue-500/10 border border-blue-400/25 text-xs font-mono text-sky-300 uppercase tracking-wider">
+                  <Monitor className="w-3.5 h-3.5 text-emerald-400" />
+                  Windows x64 Desktop Vault • v{installerInfo.version}
+                </div>
+
+                <h2 className="text-3xl sm:text-4xl font-display font-bold tracking-tight text-white">
+                  Run <span className="text-gradient-emerald">Outflo.exe</span> 100% Locally &amp; Offline
+                </h2>
+
+                <p className="text-slate-300 text-base leading-relaxed">
+                  Install the native Windows bundle powered by the same Obsidian Glass UI, AI Scoring Engine, and LocalDB SQLite vault — no cloud lock-in or external database required.
+                </p>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                  {[
+                    "1. Extract Outflo-Windows-x64.zip",
+                    "2. Launch Outflo.exe (Zero Setup)",
+                    "3. Works Offline & PWA Mode",
+                  ].map((step) => (
+                    <div
+                      key={step}
+                      className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white/[0.03] border border-white/[0.08] text-xs font-medium text-slate-200"
+                    >
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <span>{step}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 pt-2">
+                  <a
+                    href={installerInfo.download_url}
+                    download={installerInfo.filename}
+                    className="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 bg-gradient-to-r from-[#2563eb] to-[#059669] hover:from-[#1d4ed8] hover:to-[#047857] rounded-xl font-bold text-sm sm:text-base text-white whitespace-nowrap shrink-0 shadow-[0_12px_34px_-8px_rgba(37,99,235,0.55)] hover:shadow-[0_16px_40px_-8px_rgba(16,185,129,0.5)] transition-all hover:-translate-y-0.5"
+                  >
+                    <Download className="w-4 h-4 shrink-0" />
+                    <span>Download Outflo.exe (.zip)</span>
+                    {installerInfo.size_mb ? (
+                      <span className="text-xs font-mono bg-black/25 px-2 py-0.5 rounded-md whitespace-nowrap">
+                        {installerInfo.size_mb} MB
+                      </span>
+                    ) : null}
+                  </a>
+                  <a
+                    href={installerInfo.github_release_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/15 font-semibold text-sm text-slate-200 hover:text-white whitespace-nowrap shrink-0 transition-all"
+                  >
+                    GitHub Releases
+                    <ArrowRight className="w-4 h-4 text-sky-400 shrink-0" />
+                  </a>
+                </div>
+
+                {installerInfo.sha256 ? (
+                  <p className="text-[11px] font-mono text-slate-500 break-all">
+                    SHA-256: {installerInfo.sha256}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="lg:col-span-5 flex flex-col items-center justify-center p-6 rounded-2xl bg-[#070910]/90 border border-white/10 shadow-inner">
+                <div className="relative mb-4">
+                  <div className="absolute -inset-4 rounded-3xl bg-gradient-to-br from-blue-600/30 to-emerald-500/30 blur-2xl" />
+                  <img
+                    src="/icon.svg"
+                    alt="Outflo Desktop App Icon"
+                    className="relative w-24 h-24 rounded-2xl shadow-[0_18px_45px_rgba(37,99,235,0.45)] border border-white/15"
+                  />
+                </div>
+                <div className="text-center space-y-1">
+                  <div className="text-lg font-display font-bold text-white">Outflo.exe</div>
+                  <div className="text-xs font-mono text-emerald-400">
+                    {installerInfo.available_locally
+                      ? "Verified Local Installer Ready"
+                      : "Official Windows Release Asset"}
+                  </div>
+                  <div className="text-[11px] text-slate-400 pt-1">
+                    FastAPI + Next.js Standalone + SQLite LocalDB
+                  </div>
+                </div>
+              </div>
+            </div>
+          </Card3D>
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="py-20 px-8 border-t border-white/5">
-        <div className="max-w-[1600px] mx-auto">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-10">
-            <div className="flex items-center gap-4">
-              <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-purple-500 to-purple-600 flex items-center justify-center shadow-lg shadow-purple-500/20">
-                <Zap className="w-5 h-5 text-white" />
-              </div>
-              <span className="text-xl font-semibold">{content.footer.company}</span>
+      {/* Bottom CTA Card */}
+      <section className="py-20 px-5 sm:px-8">
+        <div className="max-w-5xl mx-auto">
+          <Card3D className="p-10 sm:p-16 text-center" glowColor="emerald" hoverEffect="lift">
+            <h2 className="text-3xl sm:text-4xl md:text-5xl font-display font-bold tracking-tight mb-5 text-white">
+              Ready to launch your <span className="text-gradient-emerald">autonomous engine</span>?
+            </h2>
+            <p className="text-lg text-slate-400 mb-9 max-w-2xl mx-auto">
+              Deploy locally in seconds or scale globally in the cloud — build pipeline effortlessly with Outflo.
+            </p>
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+              <Link
+                href="/register"
+                className="inline-flex items-center gap-2.5 px-8 py-4 bg-gradient-to-r from-[#2563eb] to-[#059669] hover:from-[#1d4ed8] hover:to-[#047857] rounded-xl font-bold text-base text-white shadow-xl shadow-blue-600/25 transition-all hover:-translate-y-0.5"
+              >
+                Start Your Free Trial
+                <ArrowRight className="w-5 h-5" />
+              </Link>
+              <Link
+                href="/login"
+                className="inline-flex items-center gap-2 px-7 py-4 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 font-semibold text-base text-white transition-all"
+              >
+                Open Workspace Vault
+              </Link>
             </div>
-            <div className="text-slate-400 text-sm text-center">
-              <span>{content.footer.copyright}</span>
-              <span className="block text-xs text-violet-300/90 mt-1">Powered by SSP • MIT License</span>
+          </Card3D>
+        </div>
+      </section>
+
+      {/* Obsidian Multi-Column Footer */}
+      <footer className="py-14 px-5 sm:px-8 bg-[#09090e] border-t border-white/[0.06]">
+        <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-8 items-start">
+          <div className="md:col-span-2 space-y-3">
+            <div className="flex items-center gap-3">
+              <img src="/icon.svg" alt="Outflo" className="w-9 h-9 rounded-xl shadow-md" />
+              <span className="text-lg font-display font-bold text-white">{content.footer.company}</span>
             </div>
-            <div className="text-gray-400 text-base">
+            <p className="text-sm text-slate-400 max-w-md">{content.footer.copyright}</p>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.03] border border-white/[0.07] text-xs font-mono text-emerald-400">
+              Powered by SSP • MIT License
+            </div>
+          </div>
+
+          <div className="space-y-2.5 text-sm">
+            <div className="font-semibold text-white">Platform</div>
+            <div className="flex flex-col gap-2 text-slate-400">
+              <Link href="/login" className="hover:text-white transition-colors">Workspace Login</Link>
+              <Link href="/register" className="hover:text-white transition-colors">Create Workspace</Link>
+              <Link href="/offline" className="hover:text-white transition-colors">Offline Status</Link>
+              <a href={installerInfo.download_url} download={installerInfo.filename} className="hover:text-emerald-300 transition-colors">
+                Download Windows .exe
+              </a>
+            </div>
+          </div>
+
+          <div className="space-y-2.5 text-sm">
+            <div className="font-semibold text-white">Contact</div>
+            <div className="flex flex-col gap-2 text-slate-400">
               <a href={`mailto:${content.footer.email}`} className="hover:text-white transition-colors">
                 {content.footer.email}
               </a>
+              <button
+                type="button"
+                onClick={() => scrollToSection("features")}
+                className="text-left hover:text-white transition-colors"
+              >
+                Capabilities
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection("pricing")}
+                className="text-left hover:text-white transition-colors"
+              >
+                Pricing Plans
+              </button>
             </div>
           </div>
         </div>
       </footer>
     </div>
   );
-}
-
-function cn(...classes: (string | boolean | undefined)[]) {
-  return classes.filter(Boolean).join(" ");
 }

@@ -8,6 +8,7 @@ import {
   Activity, RefreshCw, AlertTriangle, CheckCircle, XCircle
 } from "lucide-react";
 import { useSystemOwnerAuth } from "@/app/hooks/useSystemOwnerAuth";
+import { Card3D } from "@/app/components/global";
 import api from "@/app/lib/api";
 
 interface DashboardData {
@@ -93,9 +94,9 @@ export default function SystemOwnerDashboard() {
 
   if (authLoading || loading) {
     return (
-      <div className="min-h-screen bg-[#0a0a0f] flex items-center justify-center">
+      <div className="min-h-screen bg-[#050508] flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
-          <RefreshCw className="w-10 h-10 animate-spin text-purple-500" />
+          <RefreshCw className="w-10 h-10 animate-spin text-sky-500" />
           <p className="text-gray-400">Loading dashboard...</p>
         </div>
       </div>
@@ -105,13 +106,13 @@ export default function SystemOwnerDashboard() {
   if (!isAuthenticated) return null;
 
   return (
-    <div className="min-h-screen bg-[#0a0a0f]">
+    <div className="min-h-screen bg-[#050508]">
       {/* Header */}
       <header className="border-b border-white/10 bg-[#0c0c14] px-8 py-6">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold text-white flex items-center gap-3">
-              <Shield className="w-7 h-7 text-purple-400" />
+              <Shield className="w-7 h-7 text-sky-400" />
               System Dashboard
             </h1>
             <p className="text-gray-400 text-sm mt-1">
@@ -271,25 +272,25 @@ export default function SystemOwnerDashboard() {
         {/* Revenue Chart Placeholder */}
         {data?.revenue?.daily_breakdown && data.revenue.daily_breakdown.length > 0 && (
           <section className="mb-8">
-            <h2 className="text-lg font-semibold text-white mb-4">Revenue Trend</h2>
-            <div className="p-6 rounded-2xl border border-white/10 bg-white/5">
+            <h2 className="text-lg font-display font-semibold text-white mb-4">Revenue Trend</h2>
+            <Card3D className="p-6" glowColor="blue" hoverEffect="lift">
               <div className="h-48 flex items-end justify-between gap-2">
                 {data.revenue.daily_breakdown.slice(-14).map((day, i) => (
                   <div key={i} className="flex-1 flex flex-col items-center gap-2">
                     <div 
-                      className="w-full bg-purple-500/30 rounded-t-lg hover:bg-purple-500/50 transition-colors"
+                      className="w-full bg-gradient-to-t from-blue-500/40 to-emerald-400/50 rounded-t-lg hover:brightness-125 transition-all"
                       style={{ 
                         height: `${Math.max((day.revenue / Math.max(...(data.revenue.daily_breakdown ?? []).map(d => d.revenue), 1)) * 100, 4)}%`,
                         minHeight: "4px"
                       }}
                     />
-                    <span className="text-xs text-gray-500">
+                    <span className="text-xs font-mono text-slate-500">
                       {new Date(day.date).getDate()}
                     </span>
                   </div>
                 ))}
               </div>
-            </div>
+            </Card3D>
           </section>
         )}
       </div>
@@ -307,20 +308,22 @@ interface MetricCardProps {
 function MetricCard({ title, value, icon: Icon, color }: MetricCardProps) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
-      className="p-5 rounded-2xl border border-white/10 bg-white/5"
+      transition={{ duration: 0.25 }}
     >
-      <div className="flex items-center gap-3 mb-4">
-        <div 
-          className="p-2.5 rounded-xl"
-          style={{ backgroundColor: `${color}20` }}
-        >
-          <Icon className="w-5 h-5" style={{ color }} />
+      <Card3D className="p-5 h-full" glowColor="blue" hoverEffect="tilt">
+        <div className="flex items-center gap-3 mb-4">
+          <div
+            className="p-2.5 rounded-xl border border-white/10"
+            style={{ backgroundColor: `${color}20` }}
+          >
+            <Icon className="w-5 h-5" style={{ color }} />
+          </div>
         </div>
-      </div>
-      <div className="text-2xl font-bold text-white mb-1">{value}</div>
-      <div className="text-sm text-gray-400">{title}</div>
+        <div className="text-2xl font-display font-bold tabular-nums text-white mb-1">{value}</div>
+        <div className="text-sm text-slate-400">{title}</div>
+      </Card3D>
     </motion.div>
   );
 }

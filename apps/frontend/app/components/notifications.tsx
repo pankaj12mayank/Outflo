@@ -96,7 +96,7 @@ function NotificationItem({
   };
 
 const TYPE_STYLES: Record<string, { bg: string; text: string }> = {
-  campaign: { bg: "bg-violet-500/15", text: "text-violet-400" },
+  campaign: { bg: "bg-indigo-500/15", text: "text-indigo-400" },
   ai: { bg: "bg-cyan-500/15", text: "text-cyan-400" },
   scraping: { bg: "bg-emerald-500/15", text: "text-emerald-400" },
   email: { bg: "bg-blue-500/15", text: "text-blue-400" },
@@ -123,7 +123,7 @@ const TYPE_STYLES: Record<string, { bg: string; text: string }> = {
         "p-4 rounded-xl border transition-all",
         notification.is_read
           ? "border-white/5 bg-white/5"
-          : "border-purple-500/20 bg-purple-500/5"
+          : "border-sky-500/20 bg-sky-500/5"
       )}
     >
       <div className="flex items-start gap-3">
@@ -144,7 +144,7 @@ const TYPE_STYLES: Record<string, { bg: string; text: string }> = {
             </div>
             <div className="flex items-center gap-1 flex-shrink-0">
               {!notification.is_read && (
-                <div className="w-2 h-2 rounded-full bg-purple-500" />
+                <div className="w-2 h-2 rounded-full bg-sky-500" />
               )}
               <button
                 onClick={onDismiss}
@@ -317,7 +317,7 @@ export function NotificationCenter({
       >
         <Bell className="w-5 h-5" />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-purple-500 text-[10px] font-bold flex items-center justify-center">
+          <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-sky-500 text-[10px] font-bold flex items-center justify-center">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}
@@ -337,7 +337,7 @@ export function NotificationCenter({
                 <div className="flex items-center gap-2">
                   <button
                     onClick={handleMarkAllRead}
-                    className="text-xs text-purple-400 hover:text-purple-300 flex items-center gap-1"
+                    className="text-xs text-sky-400 hover:text-sky-300 flex items-center gap-1"
                   >
                     <CheckCheck className="w-3 h-3" />
                     Mark all read
@@ -360,7 +360,7 @@ export function NotificationCenter({
                     placeholder="Search notifications..."
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2 rounded-xl bg-white/5 border border-white/10 text-sm outline-none focus:border-purple-500/50"
+                    className="w-full pl-9 pr-4 py-2 rounded-xl bg-white/5 border border-white/10 text-sm outline-none focus:border-sky-500/50"
                   />
                 </div>
               </div>
@@ -373,7 +373,7 @@ export function NotificationCenter({
                     className={cn(
                       "px-3 py-1.5 rounded-lg text-xs font-medium capitalize whitespace-nowrap",
                       filter === f
-                        ? "bg-purple-500/10 text-purple-400"
+                        ? "bg-sky-500/10 text-sky-400"
                         : "text-gray-400 hover:bg-white/5"
                     )}
                   >
@@ -413,7 +413,7 @@ export function NotificationCenter({
             <div className="p-3 border-t border-white/5 text-center">
               <button
                 onClick={() => setIsOpen(false)}
-                className="text-sm text-purple-400 hover:text-purple-300"
+                className="text-sm text-sky-400 hover:text-sky-300"
               >
                 View all notifications
               </button>
@@ -430,10 +430,10 @@ export function NotificationBadge({ count }: { count: number }) {
     <div className="relative inline-flex items-center justify-center">
       <span className="flex h-2 w-2">
         {count > 0 && (
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-purple-400 opacity-75" />
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75" />
         )}
         {count > 0 && (
-          <span className="relative inline-flex rounded-full h-2 w-2 bg-purple-500" />
+          <span className="relative inline-flex rounded-full h-2 w-2 bg-sky-500" />
         )}
       </span>
     </div>

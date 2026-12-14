@@ -28,21 +28,22 @@ _EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}")
 _PHONE_RE = re.compile(r"(?:\+?\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}")
 
 
-def compute_lead_score(lead: Dict[str, Any]) -> int:
+def compute_lead_score(lead: Dict[str, Any], scoring_rules: Optional[Dict[str, Any]] = None) -> int:
+    rules = scoring_rules or {}
     score = 20
     if lead.get("email"):
-        score += 25
+        score += int(rules.get("weight_email", 25))
     if lead.get("phone"):
-        score += 12
+        score += int(rules.get("weight_phone", 12))
     if lead.get("website") or lead.get("company_domain"):
-        score += 13
+        score += int(rules.get("weight_website", 13))
     if lead.get("company") or lead.get("company_name"):
-        score += 10
+        score += int(rules.get("weight_company", 10))
     if lead.get("job_title"):
-        score += 10
+        score += int(rules.get("weight_title", 10))
     if lead.get("enriched_data"):
-        score += 10
-    return min(100, score)
+        score += int(rules.get("weight_enriched", 10))
+    return max(0, min(100, score))
 
 
 async def auto_ingest_scrape_results(

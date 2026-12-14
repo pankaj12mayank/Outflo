@@ -72,9 +72,9 @@ const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
           id={id}
           aria-label={ariaLabel || placeholder}
           className={cn(
-            "flex h-11 w-full items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#0b0e18]/90 px-3.5 py-2 text-sm text-white",
+            "flex h-11 w-full items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#090d18]/90 px-3.5 py-2 text-sm text-white",
             "shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors duration-150",
-            "hover:border-violet-400/35 hover:bg-[#101424] focus:outline-none focus:ring-2 focus:ring-violet-500/40 focus:border-violet-500/60",
+            "hover:border-sky-400/40 hover:bg-[#0f172a]/90 focus:outline-none focus:ring-2 focus:ring-sky-500/35 focus:border-sky-400/60",
             "disabled:cursor-not-allowed disabled:opacity-50",
             className
           )}
@@ -95,8 +95,8 @@ const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
             sideOffset={6}
             className={cn(
               "relative z-[250] max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-xl",
-              "border border-white/15 bg-[#0c0f1b]/95 text-slate-100 backdrop-blur-2xl",
-              "shadow-[0_24px_48px_-12px_rgba(0,0,0,0.85),0_0_30px_rgba(139,92,246,0.18)]",
+              "border border-white/10 bg-[#0b101e]/95 text-slate-100 backdrop-blur-2xl",
+              "shadow-[0_24px_48px_-12px_rgba(0,0,0,0.85),0_0_30px_rgba(37,99,235,0.2)]",
               "data-[state=open]:animate-scale-in"
             )}
           >
@@ -113,13 +113,13 @@ const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
                     disabled={opt.disabled}
                     className={cn(
                       "relative flex w-full cursor-pointer select-none items-center rounded-lg py-2 pl-8 pr-3 text-sm outline-none transition-colors",
-                      "text-slate-200 focus:bg-violet-600/25 focus:text-white data-[state=checked]:bg-violet-600/20 data-[state=checked]:text-violet-200",
+                      "text-slate-200 focus:bg-sky-500/20 focus:text-white data-[state=checked]:bg-gradient-to-r data-[state=checked]:from-[#2563eb]/25 data-[state=checked]:to-[#059669]/25 data-[state=checked]:text-sky-200",
                       "data-[disabled]:pointer-events-none data-[disabled]:opacity-40"
                     )}
                   >
                     <span className="absolute left-2.5 flex h-3.5 w-3.5 items-center justify-center">
                       <SelectPrimitive.ItemIndicator>
-                        <Check className="h-4 w-4 text-violet-400" />
+                        <Check className="h-4 w-4 text-emerald-400" />
                       </SelectPrimitive.ItemIndicator>
                     </span>
                     <SelectPrimitive.ItemText>{opt.label}</SelectPrimitive.ItemText>

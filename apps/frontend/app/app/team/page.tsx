@@ -1,28 +1,42 @@
 "use client";
 
 import { useState } from "react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   Users,
   Plus,
   Search,
-  MoreHorizontal,
   Mail,
   Shield,
   UserMinus,
   Settings,
-  Copy,
-  ChevronDown,
   Check,
   X,
   RefreshCw,
   Crown,
+  Loader2,
 } from "lucide-react";
 import { cn } from "@/app/lib/utils";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Badge } from "@/app/components/ui/badge";
 import { Select } from "@/app/components/ui/select";
+import { Card3D, AIStatusRibbon } from "@/app/components/global";
+import {
+  Modal,
+  ModalHeader,
+  ModalTitle,
+  ModalContent,
+  ModalFooter,
+  ConfirmModal,
+} from "@/app/components/premium/modal";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/app/components/ui/dropdown-menu";
 import { useAuth } from "@/app/hooks/useAuth";
 import { toast } from "@/app/components/toast";
 import { Can } from "@/app/components/Can";
@@ -88,20 +102,16 @@ function mapInvite(row: Record<string, unknown>): InviteRow {
   };
 }
 
-const roleLabels: Record<string, string> = {
-  organization_admin: "Organization Admin",
-  team_member: "Team Member",
-};
-
 const roleColors: Record<string, string> = {
-  organization_admin: "bg-purple-500/10 text-purple-400 border-purple-500/20",
-  team_member: "bg-blue-500/10 text-blue-400 border-blue-500/20",
+  organization_admin: "bg-indigo-500/15 text-indigo-300 border-indigo-500/30",
+  team_member: "bg-sky-500/15 text-sky-300 border-sky-500/30",
 };
 
-const roleIcons: Record<string, any> = {
-  organization_admin: Shield,
-  team_member: Users,
-};
+const ROLE_FILTER_OPTIONS = [
+  { id: "all", label: "All Members" },
+  { id: "organization_admin", label: "Admins" },
+  { id: "team_member", label: "Members" },
+];
 
 export default function TeamPage() {
   const { user } = useAuth();
@@ -118,8 +128,7 @@ export default function TeamPage() {
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState("team_member");
-  const [activeMenu, setActiveMenu] = useState<string | null>(null);
-  const [showRemoveConfirm, setShowRemoveConfirm] = useState<string | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<TeamMemberRow | null>(null);
 
   const members: TeamMemberRow[] = (Array.isArray(membersData) ? membersData : []).map((row) =>
     mapMember(row as Record<string, unknown>)
@@ -133,13 +142,15 @@ export default function TeamPage() {
   }
 
   const filteredMembers = members.filter((member) => {
-    const matchesSearch = member.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      member.email.toLowerCase().includes(searchQuery.toLowerCase());
+    const q = searchQuery.toLowerCase();
+    const matchesSearch =
+      member.name.toLowerCase().includes(q) || member.email.toLowerCase().includes(q);
     const matchesRole = roleFilter === "all" || member.role === roleFilter;
     return matchesSearch && matchesRole;
   });
 
-  const handleInvite = () => {
+  const handleInvite = (e: React.FormEvent) => {
+    e.preventDefault();
     if (!inviteEmail.includes("@")) {
       toast.error("Invalid email", "Please enter a valid email address");
       return;
@@ -180,303 +191,342 @@ export default function TeamPage() {
 
   const handleDeleteInvite = (inviteId: string, email: string) => {
     cancelInvitation.mutate(inviteId, {
-      onSuccess: () => toast.success("Invitation removed", email),
-      onError: () => toast.error("Could not cancel invitation"),
+      onSuccess: () => toast.info("Invitation cancelled", email),
+      onError: () => toast.error("Cancel failed"),
     });
   };
 
-  const handleRemoveMember = (id: string) => {
-    const member = members.find((m) => m.id === id);
-    removeMember.mutate(id, {
-      onSuccess: () => {
-        setShowRemoveConfirm(null);
-        setActiveMenu(null);
-        if (member) toast.delete(member.name);
-        refetch();
-      },
-      onError: () => toast.error("Failed to remove member"),
-    });
-  };
-
-  const handleUpdateRole = (id: string, newRole: string) => {
+  const handleUpdateRole = (memberId: string, newRole: string) => {
     updateMemberRole.mutate(
-      { id, role: newRole },
+      { id: memberId, role: newRole },
       {
         onSuccess: () => {
-          setActiveMenu(null);
-          toast.update(`Role changed to ${roleLabels[newRole as keyof typeof roleLabels] || newRole}`);
+          toast.success(
+            "Role updated",
+            `Member role changed to ${newRole === "organization_admin" ? "Admin" : "Member"}`
+          );
         },
         onError: () => toast.error("Failed to update role"),
       }
     );
   };
 
+  const confirmRemoveMember = () => {
+    if (!removeTarget) return;
+    const member = removeTarget;
+    setRemoveTarget(null);
+    removeMember.mutate(member.id, {
+      onSuccess: () => toast.delete(member.name),
+      onError: () => toast.error("Failed to remove member"),
+    });
+  };
+
   const activeCount = members.filter((m) => m.status === "active").length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-w-full overflow-x-hidden">
+      <ConfirmModal
+        isOpen={Boolean(removeTarget)}
+        onClose={() => setRemoveTarget(null)}
+        onConfirm={confirmRemoveMember}
+        title="Remove Team Member?"
+        description={
+          removeTarget
+            ? `Remove ${removeTarget.name} (${removeTarget.email}) from your workspace?`
+            : ""
+        }
+        confirmText="Remove Member"
+        variant="danger"
+      />
+
+      <Modal isOpen={showInviteModal} onClose={() => setShowInviteModal(false)} size="md">
+        <form onSubmit={handleInvite}>
+          <ModalHeader>
+            <ModalTitle className="flex items-center gap-2">
+              <Mail className="w-5 h-5 text-sky-400" />
+              Invite Team Member
+            </ModalTitle>
+          </ModalHeader>
+          <ModalContent className="space-y-4">
+            <div>
+              <label className="block text-xs font-medium uppercase tracking-wider text-slate-400 mb-1.5">
+                Email Address
+              </label>
+              <Input
+                type="email"
+                placeholder="colleague@company.com"
+                value={inviteEmail}
+                onChange={(e) => setInviteEmail(e.target.value)}
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium uppercase tracking-wider text-slate-400 mb-1.5">
+                Role
+              </label>
+              <Select
+                value={inviteRole}
+                onValueChange={setInviteRole}
+                options={[
+                  { value: "team_member", label: "Member — Can manage leads & campaigns" },
+                  { value: "organization_admin", label: "Admin — Full access except billing" },
+                ]}
+              />
+            </div>
+          </ModalContent>
+          <ModalFooter>
+            <Button type="button" variant="outline" onClick={() => setShowInviteModal(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" className="gap-2" disabled={inviteMember.isPending}>
+              {inviteMember.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Mail className="w-4 h-4" />
+              )}
+              Send Invite
+            </Button>
+          </ModalFooter>
+        </form>
+      </Modal>
+
       {isError && (
         <PageError
           message={(error as { response?: { data?: { detail?: string } } })?.response?.data?.detail || "Could not load team."}
           onRetry={() => refetch()}
         />
       )}
-      <div className="flex items-center justify-between">
+
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold mb-2">Team</h1>
-          <p className="text-gray-400">
-            Manage your team members and their permissions
-          </p>
+          <h1 className="text-3xl font-display font-bold tracking-tight mb-1">Team</h1>
+          <p className="text-sm text-slate-400">Manage workspace collaborators, role permissions, and invitations</p>
         </div>
-        <Can permission="teams:create">
-          <Button className="gap-2" onClick={() => setShowInviteModal(true)}>
+        <Can permission="team:invite">
+          <Button className="gap-2" onClick={() => setShowInviteModal(true)} data-testid="team-invite-btn">
             <Plus className="w-4 h-4" />
             Invite Member
           </Button>
         </Can>
       </div>
 
+      <AIStatusRibbon compact />
+
+      {/* 3D Stat Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent"
-        >
-          <div className="flex items-center gap-4 mb-4">
-            <div className="w-12 h-12 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center">
-              <Users className="w-6 h-6 text-purple-400" />
+        <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }}>
+          <Card3D className="p-6" glowColor="blue" hoverEffect="tilt">
+            <div className="flex items-center gap-4 mb-3">
+              <div className="w-12 h-12 rounded-xl bg-sky-500/15 border border-sky-500/25 flex items-center justify-center">
+                <Users className="w-6 h-6 text-sky-400" />
+              </div>
+              <div className="text-3xl font-display font-bold tabular-nums text-white">{members.length}</div>
             </div>
-            <div className="text-3xl font-bold">{members.length}</div>
-          </div>
-          <div className="text-gray-400 text-sm">Total Members</div>
+            <div className="text-slate-400 text-sm">Total Team Members</div>
+          </Card3D>
         </motion.div>
 
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-          className="p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent"
-        >
-          <div className="flex items-center gap-4 mb-4">
-            <div className="w-12 h-12 rounded-xl bg-green-500/10 border border-green-500/20 flex items-center justify-center">
-              <Check className="w-6 h-6 text-green-400" />
+        <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.06 }}>
+          <Card3D className="p-6" glowColor="emerald" hoverEffect="tilt">
+            <div className="flex items-center gap-4 mb-3">
+              <div className="w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center">
+                <Check className="w-6 h-6 text-emerald-400" />
+              </div>
+              <div className="text-3xl font-display font-bold tabular-nums text-white">{activeCount}</div>
             </div>
-            <div className="text-3xl font-bold">
-              {activeCount}
-            </div>
-          </div>
-          <div className="text-gray-400 text-sm">Active Members</div>
+            <div className="text-slate-400 text-sm">Active Members</div>
+          </Card3D>
         </motion.div>
 
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-          className="p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent"
-        >
-          <div className="flex items-center gap-4 mb-4">
-            <div className="w-12 h-12 rounded-xl bg-yellow-500/10 border border-yellow-500/20 flex items-center justify-center">
-              <Mail className="w-6 h-6 text-yellow-400" />
+        <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.12 }}>
+          <Card3D className="p-6" glowColor="amber" hoverEffect="tilt">
+            <div className="flex items-center gap-4 mb-3">
+              <div className="w-12 h-12 rounded-xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center">
+                <Mail className="w-6 h-6 text-amber-400" />
+              </div>
+              <div className="text-3xl font-display font-bold tabular-nums text-white">{pendingInvitesList.length}</div>
             </div>
-            <div className="text-3xl font-bold">{pendingInvitesList.length}</div>
-          </div>
-          <div className="text-gray-400 text-sm">Pending Invites</div>
+            <div className="text-slate-400 text-sm">Pending Invites</div>
+          </Card3D>
         </motion.div>
       </div>
 
-      {pendingInvitesList.length > 0 && (
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="p-6 rounded-2xl border border-yellow-500/20 bg-yellow-500/5"
-        >
-          <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
-            <Mail className="w-5 h-5 text-yellow-400" />
-            Pending Invitations
-          </h2>
-          <div className="space-y-3">
-            {pendingInvitesList.map((invite) => (
-              <div
-                key={invite.id}
-                className="flex items-center justify-between p-4 rounded-xl bg-white/5"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-yellow-500 to-yellow-600 flex items-center justify-center font-bold text-sm">
-                    {invite.email.charAt(0).toUpperCase()}
+      {/* Pending Invitations */}
+      <AnimatePresence>
+        {pendingInvitesList.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+          >
+            <Card3D className="p-5 border-amber-500/20" glowColor="amber" hoverEffect="lift">
+              <h2 className="text-base font-display font-bold mb-4 flex items-center gap-2 text-white">
+                <Mail className="w-5 h-5 text-amber-400" />
+                Pending Invitations
+              </h2>
+              <div className="space-y-2.5">
+                {pendingInvitesList.map((invite) => (
+                  <div
+                    key={invite.id}
+                    className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.06]"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500/30 to-orange-500/20 border border-amber-500/30 flex items-center justify-center font-bold text-sm text-amber-300">
+                        {invite.email.charAt(0).toUpperCase()}
+                      </div>
+                      <div>
+                        <div className="font-medium text-white">{invite.email}</div>
+                        <div className="text-xs font-mono text-slate-400">Invited {invite.sentAt}</div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2.5">
+                      <Badge className={cn("capitalize", roleColors[invite.role] || roleColors.team_member)}>
+                        {invite.role === "organization_admin" ? "Admin" : "Member"}
+                      </Badge>
+                      <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => handleResendInvite(invite.id, invite.email)}>
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        Resend
+                      </Button>
+                      <Button variant="ghost" size="icon-sm" className="text-rose-400 hover:bg-rose-500/10" onClick={() => handleDeleteInvite(invite.id, invite.email)}>
+                        <X className="w-4 h-4" />
+                      </Button>
+                    </div>
                   </div>
-                  <div>
-                    <div className="font-medium">{invite.email}</div>
-                    <div className="text-xs text-gray-400">Invited {invite.sentAt}</div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <Badge className={cn("capitalize", roleColors[invite.role as keyof typeof roleColors])}>
-                    {invite.role}
-                  </Badge>
-                  <Button variant="ghost" size="sm" className="gap-1" onClick={() => handleResendInvite(invite.id, invite.email)}>
-                    <RefreshCw className="w-4 h-4" />
-                    Resend
-                  </Button>
-                  <Button variant="ghost" size="sm" className="text-red-400" onClick={() => handleDeleteInvite(invite.id, invite.email)}>
-                    <X className="w-4 h-4" />
-                  </Button>
-                </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </motion.div>
-      )}
+            </Card3D>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      <div className="flex items-center gap-4">
-        <div className="relative max-w-md flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+      {/* Filter Row */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="relative flex-1 max-w-md">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <Input
             placeholder="Search team members..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10 bg-white/5 border-white/10"
+            className="pl-10"
           />
         </div>
-        <div className="flex items-center gap-2">
-          {["all", "organization_admin", "team_member"].map((role) => (
-            <button
-              key={role}
-              onClick={() => setRoleFilter(role)}
-              className={cn(
-                "px-3 py-1.5 rounded-lg text-sm font-medium transition-all capitalize",
-                roleFilter === role
-                  ? "bg-purple-500/10 text-purple-400 border border-purple-500/20"
-                  : "text-gray-400 hover:text-white hover:bg-white/5"
-              )}
-            >
-              {role}
-            </button>
-          ))}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+          {ROLE_FILTER_OPTIONS.map((opt) => {
+            const isActive = roleFilter === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setRoleFilter(opt.id)}
+                className={cn(
+                  "px-3.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap transition-all border",
+                  isActive
+                    ? "bg-gradient-to-r from-blue-600/20 to-emerald-600/15 text-sky-300 border-sky-500/35"
+                    : "text-slate-400 border-transparent hover:text-white hover:bg-white/[0.04]"
+                )}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      <div className="rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent overflow-hidden">
-        <div className="p-4 border-b border-white/5">
-          <h2 className="font-bold">Team Members</h2>
+      {/* Team Members Directory */}
+      <div className="glass-obsidian rounded-[20px] overflow-hidden">
+        <div className="p-4 border-b border-white/[0.06] flex items-center justify-between">
+          <h2 className="font-display font-bold text-white flex items-center gap-2">
+            <Shield className="w-4 h-4 text-emerald-400" />
+            Team Directory
+          </h2>
+          <span className="text-xs font-mono text-slate-400">{filteredMembers.length} member(s)</span>
         </div>
-        <div className="divide-y divide-white/5">
-          {filteredMembers.map((member, i) => (
-            <motion.div
-              key={member.id}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.05 }}
-              className="p-4 flex items-center gap-4 hover:bg-white/5 transition-colors"
-            >
-              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-purple-500 to-purple-600 flex items-center justify-center font-bold">
-                {member.avatar}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="font-medium">{member.name}</span>
-                  {member.role === "organization_admin" && (
-                    <Crown className="w-4 h-4 text-yellow-400" />
-                  )}
+        <div className="divide-y divide-white/[0.05]">
+          <AnimatePresence mode="popLayout">
+            {filteredMembers.map((member, i) => (
+              <motion.div
+                key={member.id}
+                layout
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ delay: i * 0.03 }}
+                className="p-4 flex flex-wrap sm:flex-nowrap items-center gap-4 hover:bg-white/[0.03] transition-colors"
+              >
+                <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-600 to-emerald-600 flex items-center justify-center font-bold text-sm text-white shrink-0 shadow-md shadow-sky-500/15">
+                  {member.avatar}
                 </div>
-                <div className="text-sm text-gray-400">{member.email}</div>
-              </div>
-              <Badge className={cn("capitalize", roleColors[member.role as keyof typeof roleColors])}>
-                {member.role === "organization_admin" ? "Admin" : "Member"}
-              </Badge>
-              <div className="text-right">
-                <div className="text-sm text-gray-400">
-                  {member.status === "active" ? "Active" : "Pending"}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium text-white truncate">{member.name}</span>
+                    {member.role === "organization_admin" && (
+                      <Crown className="w-4 h-4 text-amber-400 shrink-0" />
+                    )}
+                  </div>
+                  <div className="text-xs text-slate-400 truncate">{member.email}</div>
                 </div>
-                <div className="text-xs text-gray-500">
-                  {member.lastActive
-                    ? `Last active ${member.lastActive}`
-                    : `Invited ${member.joinedAt}`}
-                </div>
-              </div>
-              <div className="flex items-center gap-1">
-                {member.role !== "organization_admin" && user?.role === "organization_admin" && (
-                  <>
-                    <div className="relative">
-                      <Button variant="ghost" size="icon" onClick={() => setActiveMenu(activeMenu === member.id ? null : member.id)}>
-                        <Settings className="w-4 h-4" />
-                      </Button>
-                      {activeMenu === member.id && (
-                        <div className="absolute right-0 top-full mt-1 z-50 w-36 p-1 rounded-lg bg-gray-900 border border-white/10 shadow-xl">
-                          <button onClick={() => handleUpdateRole(member.id, "organization_admin")} className="w-full text-left px-3 py-2 rounded-md text-sm text-gray-300 hover:bg-white/5 hover:text-white">Make Admin</button>
-                          <button onClick={() => handleUpdateRole(member.id, "team_member")} className="w-full text-left px-3 py-2 rounded-md text-sm text-gray-300 hover:bg-white/5 hover:text-white">Make Member</button>
-                          <button onClick={() => { setShowRemoveConfirm(member.id); setActiveMenu(null); }} className="w-full text-left px-3 py-2 rounded-md text-sm text-red-400 hover:bg-red-500/10">Remove</button>
-                        </div>
-                      )}
-                    </div>
-                    <Button variant="ghost" size="icon" className="text-red-400" onClick={() => setShowRemoveConfirm(member.id)}>
-                      <UserMinus className="w-4 h-4" />
-                    </Button>
-                  </>
-                )}
-              </div>
-              {showRemoveConfirm === member.id && (
-                <div className="absolute right-4 top-full mt-1 z-50 w-56 p-4 rounded-lg bg-gray-900 border border-red-500/20 shadow-xl">
-                  <p className="text-sm text-white mb-3">Remove {member.name} from team?</p>
-                  <div className="flex gap-2">
-                    <Button size="sm" variant="outline" onClick={() => setShowRemoveConfirm(null)}>Cancel</Button>
-                    <Button size="sm" className="bg-red-500 hover:bg-red-600" onClick={() => handleRemoveMember(member.id)}>Remove</Button>
+                <Badge className={cn("capitalize whitespace-nowrap", roleColors[member.role] || roleColors.team_member)}>
+                  {member.role === "organization_admin" ? "Admin" : "Member"}
+                </Badge>
+                <div className="text-right whitespace-nowrap hidden sm:block">
+                  <div className={cn("text-xs font-medium", member.status === "active" ? "text-emerald-400" : "text-slate-400")}>
+                    {member.status === "active" ? "Active" : "Pending"}
+                  </div>
+                  <div className="text-[11px] font-mono text-slate-500">
+                    {member.lastActive ? `Active ${member.lastActive}` : `Joined ${member.joinedAt}`}
                   </div>
                 </div>
-              )}
-            </motion.div>
-          ))}
+                <div className="flex items-center gap-1 whitespace-nowrap">
+                  {member.role !== "organization_admin" && user?.role === "organization_admin" && (
+                    <>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon-sm" aria-label={`Manage ${member.name}`}>
+                            <Settings className="w-4 h-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" sideOffset={6}>
+                          <DropdownMenuItem onSelect={() => handleUpdateRole(member.id, "organization_admin")}>
+                            <Crown className="w-4 h-4 text-amber-400" />
+                            Make Admin
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onSelect={() => handleUpdateRole(member.id, "team_member")}>
+                            <Users className="w-4 h-4 text-sky-400" />
+                            Make Member
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem destructive onSelect={() => setRemoveTarget(member)}>
+                            <UserMinus className="w-4 h-4" />
+                            Remove Member
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Remove ${member.name}`}
+                        className="text-rose-400 hover:bg-rose-500/10"
+                        onClick={() => setRemoveTarget(member)}
+                      >
+                        <UserMinus className="w-4 h-4" />
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </motion.div>
+            ))}
+          </AnimatePresence>
+
+          {filteredMembers.length === 0 && (
+            <div className="p-10 text-center text-slate-500">
+              <Users className="w-8 h-8 mx-auto mb-2 opacity-40" />
+              <p className="text-sm font-medium text-slate-300">No matching members</p>
+              <p className="text-xs mt-1">Adjust your search query or invite a new colleague.</p>
+            </div>
+          )}
         </div>
       </div>
-
-      {showInviteModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-            onClick={() => setShowInviteModal(false)}
-          />
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="relative w-full max-w-md p-6 rounded-2xl border border-white/10 bg-[var(--color-bg-secondary)] backdrop-blur-xl"
-          >
-            <h2 className="text-xl font-bold mb-6">Invite Team Member</h2>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-2">Email Address</label>
-                <Input
-                  type="email"
-                  placeholder="colleague@company.com"
-                  value={inviteEmail}
-                  onChange={(e) => setInviteEmail(e.target.value)}
-                  className="bg-white/5 border-white/10"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-2">Role</label>
-                <Select
-                  value={inviteRole}
-                  onValueChange={setInviteRole}
-                  options={[
-                    { value: "team_member", label: "Member - Can manage leads and campaigns" },
-                    { value: "organization_admin", label: "Admin - Full access except billing" },
-                  ]}
-                />
-              </div>
-            </div>
-            <div className="flex justify-end gap-3 mt-6">
-              <Button variant="outline" onClick={() => setShowInviteModal(false)}>
-                Cancel
-              </Button>
-              <Button className="gap-2" onClick={handleInvite} disabled={inviteMember.isPending}>
-                <Mail className="w-4 h-4" />
-                Send Invite
-              </Button>
-            </div>
-          </motion.div>
-        </div>
-      )}
     </div>
   );
 }

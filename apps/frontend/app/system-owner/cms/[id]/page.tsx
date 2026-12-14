@@ -10,7 +10,7 @@ export default function LegacyCmsEditorRedirect() {
     router.replace("/system-owner/cms");
   }, [router]);
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#0a0a0f] text-gray-400">
+    <div className="min-h-screen flex items-center justify-center bg-[#050508] text-gray-400">
       Redirecting to landing editor…
     </div>
   );

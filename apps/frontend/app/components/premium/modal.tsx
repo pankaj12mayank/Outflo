@@ -113,9 +113,9 @@ const Modal = ({
                   exit={modalVariants[animation].exit}
                   transition={{ duration: 0.16, ease: "easeOut" }}
                   className={cn(
-                    "pointer-events-auto relative w-full overflow-hidden rounded-2xl border border-white/15",
-                    "bg-[#0e111d] backdrop-blur-xl",
-                    "shadow-[0_32px_70px_-14px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.12)]",
+                    "pointer-events-auto relative w-full overflow-hidden rounded-[20px] border border-white/10",
+                    "bg-[#0b101e]/95 backdrop-blur-2xl",
+                    "shadow-[0_32px_70px_-14px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.1)]",
                     sizes[size],
                     typeStyles[type],
                     className
@@ -162,7 +162,7 @@ const ModalHeader = forwardRef<HTMLDivElement, ModalHeaderProps>(
     <div ref={ref} className={cn("px-6 pt-6 pb-4", className)} {...props}>
       <div className="flex items-start gap-4">
         {icon && (
-          <div className="p-2.5 rounded-xl bg-violet-500/15 border border-violet-500/25 text-violet-300">
+          <div className="p-2.5 rounded-xl bg-indigo-500/15 border border-indigo-500/25 text-indigo-300">
             {icon}
           </div>
         )}

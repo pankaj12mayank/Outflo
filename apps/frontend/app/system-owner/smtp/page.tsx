@@ -121,7 +121,7 @@ export default function SystemOwnerSmtpPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <Loader2 className="w-8 h-8 animate-spin text-purple-500" />
+        <Loader2 className="w-8 h-8 animate-spin text-sky-500" />
       </div>
     );
   }
@@ -131,7 +131,7 @@ return (
       <div className="mb-8">
         <div className="flex items-center gap-3 mb-2">
           <h1 className="text-2xl lg:text-3xl font-bold text-white flex items-center gap-2">
-            <Mail className="w-7 h-7 text-purple-400" /> SMTP Configuration
+            <Mail className="w-7 h-7 text-sky-400" /> SMTP Configuration
           </h1>
           <div className={cn(
             "flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium",
@@ -151,7 +151,7 @@ return (
 
       <div className="space-y-6 rounded-2xl border border-white/10 bg-white/5 p-6">
         <h2 className="text-lg font-semibold text-white flex items-center gap-2">
-          <Save className="w-5 h-5 text-purple-400" />
+          <Save className="w-5 h-5 text-sky-400" />
           Server Settings
         </h2>
         
@@ -160,7 +160,7 @@ return (
             <span className="text-sm font-medium text-gray-300">Configuration Name</span>
             <input
               type="text"
-              className="mt-1.5 w-full rounded-xl bg-[#0a0a0f] border border-white/10 px-4 py-2.5 text-white placeholder-gray-500 focus:border-purple-500/50 focus:outline-none transition-colors"
+              className="mt-1.5 w-full rounded-xl bg-[#050508] border border-white/10 px-4 py-2.5 text-white placeholder-gray-500 focus:border-sky-500/50 focus:outline-none transition-colors"
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               placeholder="My SMTP Server"
@@ -172,7 +172,7 @@ return (
               <span className="text-sm font-medium text-gray-300">SMTP Host</span>
               <input
                 type="text"
-                className="mt-1.5 w-full rounded-xl bg-[#0a0a0f] border border-white/10 px-4 py-2.5 text-white placeholder-gray-500 focus:border-purple-500/50 focus:outline-none transition-colors"
+                className="mt-1.5 w-full rounded-xl bg-[#050508] border border-white/10 px-4 py-2.5 text-white placeholder-gray-500 focus:border-sky-500/50 focus:outline-none transition-colors"
                 value={form.host}
                 onChange={(e) => setForm({ ...form, host: e.target.value })}
                 placeholder="smtp.example.com"
@@ -182,7 +182,7 @@ return (
               <span className="text-sm font-medium text-gray-300">Port</span>
               <input
                 type="number"
-                className="mt-1.5 w-full rounded-xl bg-[#0a0a0f] border border-white/10 px-4 py-2.5 text-white placeholder-gray-500 focus:border-purple-500/50 focus:outline-none transition-colors"
+                className="mt-1.5 w-full rounded-xl bg-[#050508] border border-white/10 px-4 py-2.5 text-white placeholder-gray-500 focus:border-sky-500/50 focus:outline-none transition-colors"
                 value={form.port}
                 onChange={(e) => setForm({ ...form, port: Number(e.target.value) })}
                 placeholder="587"
@@ -195,7 +195,7 @@ return (
               <span className="text-sm font-medium text-gray-300">Username</span>
               <input
                 type="text"
-                className="mt-1.5 w-full rounded-xl bg-[#0a0a0f] border border-white/10 px-4 py-2.5 text-white placeholder-gray-500 focus:border-purple-500/50 focus:outline-none transition-colors"
+                className="mt-1.5 w-full rounded-xl bg-[#050508] border border-white/10 px-4 py-2.5 text-white placeholder-gray-500 focus:border-sky-500/50 focus:outline-none transition-colors"
                 value={form.username}
                 onChange={(e) => setForm({ ...form, username: e.target.value })}
                 placeholder="user@example.com"
@@ -206,7 +206,7 @@ return (
               <div className="relative mt-1.5">
                 <input
                   type={showPassword ? "text" : "password"}
-                  className="w-full rounded-xl bg-[#0a0a0f] border border-white/10 px-4 py-2.5 pr-10 text-white placeholder-gray-500 focus:border-purple-500/50 focus:outline-none transition-colors"
+                  className="w-full rounded-xl bg-[#050508] border border-white/10 px-4 py-2.5 pr-10 text-white placeholder-gray-500 focus:border-sky-500/50 focus:outline-none transition-colors"
                   value={form.password}
                   onChange={(e) => setForm({ ...form, password: e.target.value })}
                   placeholder={editingId ? "Leave blank to keep current" : "Enter password"}
@@ -226,7 +226,7 @@ return (
 
       <div className="mt-6 space-y-6 rounded-2xl border border-white/10 bg-white/5 p-6">
         <h2 className="text-lg font-semibold text-white flex items-center gap-2">
-          <Mail className="w-5 h-5 text-purple-400" />
+          <Mail className="w-5 h-5 text-sky-400" />
           Sender Settings
         </h2>
         
@@ -235,7 +235,7 @@ return (
             <span className="text-sm font-medium text-gray-300">From Email</span>
             <input
               type="email"
-              className="mt-1.5 w-full rounded-xl bg-[#0a0a0f] border border-white/10 px-4 py-2.5 text-white placeholder-gray-500 focus:border-purple-500/50 focus:outline-none transition-colors"
+              className="mt-1.5 w-full rounded-xl bg-[#050508] border border-white/10 px-4 py-2.5 text-white placeholder-gray-500 focus:border-sky-500/50 focus:outline-none transition-colors"
               value={form.from_email}
               onChange={(e) => setForm({ ...form, from_email: e.target.value })}
               placeholder="noreply@example.com"
@@ -246,7 +246,7 @@ return (
             <span className="text-sm font-medium text-gray-300">From Name</span>
             <input
               type="text"
-              className="mt-1.5 w-full rounded-xl bg-[#0a0a0f] border border-white/10 px-4 py-2.5 text-white placeholder-gray-500 focus:border-purple-500/50 focus:outline-none transition-colors"
+              className="mt-1.5 w-full rounded-xl bg-[#050508] border border-white/10 px-4 py-2.5 text-white placeholder-gray-500 focus:border-sky-500/50 focus:outline-none transition-colors"
               value={form.from_name}
               onChange={(e) => setForm({ ...form, from_name: e.target.value })}
               placeholder="Outflo"
@@ -258,7 +258,7 @@ return (
               type="checkbox"
               checked={form.use_tls}
               onChange={(e) => setForm({ ...form, use_tls: e.target.checked })}
-              className="w-5 h-5 rounded border-white/20 bg-white/5 text-purple-500 focus:ring-purple-500/50"
+              className="w-5 h-5 rounded border-white/20 bg-white/5 text-sky-500 focus:ring-sky-500/50"
             />
             <div>
               <span className="text-sm font-medium text-white">Use TLS/SSL</span>
@@ -271,7 +271,7 @@ return (
               type="checkbox"
               checked={form.is_default}
               onChange={(e) => setForm({ ...form, is_default: e.target.checked })}
-              className="w-5 h-5 rounded border-white/20 bg-white/5 text-purple-500 focus:ring-purple-500/50"
+              className="w-5 h-5 rounded border-white/20 bg-white/5 text-sky-500 focus:ring-sky-500/50"
             />
             <div>
               <span className="text-sm font-medium text-white">Set as default</span>
@@ -286,7 +286,7 @@ return (
           type="button"
           onClick={save}
           disabled={saving}
-          className="flex items-center gap-2 px-6 py-3 rounded-xl bg-purple-600 text-white hover:bg-purple-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:shadow-lg hover:shadow-purple-500/25"
+          className="flex items-center gap-2 px-6 py-3 rounded-xl bg-sky-600 text-white hover:bg-sky-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:shadow-lg hover:shadow-sky-500/25"
         >
           {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
           {saving ? "Saving..." : "Save Configuration"}
@@ -295,14 +295,14 @@ return (
 
       <div className="mt-8 rounded-2xl border border-white/10 bg-white/5 p-6">
         <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-          <Send className="w-5 h-5 text-purple-400" />
+          <Send className="w-5 h-5 text-sky-400" />
           Test Configuration
         </h2>
         <div className="flex flex-col sm:flex-row gap-4">
           <input
             type="email"
             placeholder="Enter test email address"
-            className="flex-1 rounded-xl bg-[#0a0a0f] border border-white/10 px-4 py-2.5 text-white placeholder-gray-500 focus:border-purple-500/50 focus:outline-none transition-colors"
+            className="flex-1 rounded-xl bg-[#050508] border border-white/10 px-4 py-2.5 text-white placeholder-gray-500 focus:border-sky-500/50 focus:outline-none transition-colors"
             value={testTo}
             onChange={(e) => setTestTo(e.target.value)}
           />

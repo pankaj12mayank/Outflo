@@ -146,7 +146,7 @@ export default function EmailAutomationPage() {
         actions={<RefreshCw className="w-5 h-5 animate-spin text-gray-400" />}
       >
         <div className="flex items-center justify-center h-64">
-          <RefreshCw className="w-8 h-8 animate-spin text-purple-500" />
+          <RefreshCw className="w-8 h-8 animate-spin text-sky-500" />
         </div>
       </SoPageLayout>
     );
@@ -174,7 +174,7 @@ export default function EmailAutomationPage() {
           {activeSection === "templates" && (
             <button
               onClick={() => setShowCreateTemplate(true)}
-              className="flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-500 rounded-lg"
+              className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#2563eb] to-[#059669] hover:from-[#1d4ed8] hover:to-[#047857] rounded-lg"
             >
               <Plus className="w-4 h-4" />
               New Template
@@ -183,7 +183,7 @@ export default function EmailAutomationPage() {
           {activeSection === "triggers" && (
             <button
               onClick={() => setShowCreateTrigger(true)}
-              className="flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-500 rounded-lg"
+              className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#2563eb] to-[#059669] hover:from-[#1d4ed8] hover:to-[#047857] rounded-lg"
             >
               <Plus className="w-4 h-4" />
               New Trigger
@@ -198,7 +198,7 @@ export default function EmailAutomationPage() {
           onClick={() => setActiveSection("templates")}
           className={`px-4 py-2 rounded-lg font-medium flex items-center gap-2 ${
             activeSection === "templates"
-              ? "bg-purple-600 text-white"
+              ? "bg-sky-600 text-white"
               : "bg-white/5 text-gray-400 hover:text-white"
           }`}
         >
@@ -212,7 +212,7 @@ export default function EmailAutomationPage() {
           onClick={() => setActiveSection("triggers")}
           className={`px-4 py-2 rounded-lg font-medium flex items-center gap-2 ${
             activeSection === "triggers"
-              ? "bg-purple-600 text-white"
+              ? "bg-sky-600 text-white"
               : "bg-white/5 text-gray-400 hover:text-white"
           }`}
         >
@@ -243,7 +243,7 @@ export default function EmailAutomationPage() {
                       value={newTemplate.name}
                       onChange={(e) => setNewTemplate({ ...newTemplate, name: e.target.value })}
                       placeholder="Welcome Email"
-                      className="w-full px-4 py-3 rounded-xl bg-[#0a0a0f] border border-white/10 text-white placeholder-gray-500"
+                      className="w-full px-4 py-3 rounded-xl bg-[#050508] border border-white/10 text-white placeholder-gray-500"
                     />
                   </div>
                   <div>
@@ -267,7 +267,7 @@ export default function EmailAutomationPage() {
                     value={newTemplate.subject}
                     onChange={(e) => setNewTemplate({ ...newTemplate, subject: e.target.value })}
                     placeholder="Welcome to Outflo!"
-                    className="w-full px-4 py-3 rounded-xl bg-[#0a0a0f] border border-white/10 text-white placeholder-gray-500"
+                    className="w-full px-4 py-3 rounded-xl bg-[#050508] border border-white/10 text-white placeholder-gray-500"
                   />
                 </div>
                 <div>
@@ -277,14 +277,14 @@ export default function EmailAutomationPage() {
                     onChange={(e) => setNewTemplate({ ...newTemplate, body: e.target.value })}
                     placeholder="Hi {{user_name}}, welcome to {{platform_name}}..."
                     rows={6}
-                    className="w-full px-4 py-3 rounded-xl bg-[#0a0a0f] border border-white/10 text-white placeholder-gray-500"
+                    className="w-full px-4 py-3 rounded-xl bg-[#050508] border border-white/10 text-white placeholder-gray-500"
                   />
                 </div>
                 <div className="flex gap-3">
                   <button
                     onClick={createTemplate}
                     disabled={savingTemplate}
-                    className="flex items-center gap-2 px-6 py-3 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 rounded-xl"
+                    className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-[#2563eb] to-[#059669] hover:from-[#1d4ed8] hover:to-[#047857] disabled:opacity-50 rounded-xl"
                   >
                     {savingTemplate ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
                     {savingTemplate ? "Creating..." : "Create Template"}
@@ -308,7 +308,7 @@ export default function EmailAutomationPage() {
               <p className="text-gray-400 mb-4">Create email templates for automated campaigns</p>
               <button
                 onClick={() => setShowCreateTemplate(true)}
-                className="px-4 py-2 bg-purple-600 hover:bg-purple-500 rounded-lg"
+                className="px-4 py-2 bg-gradient-to-r from-[#2563eb] to-[#059669] hover:from-[#1d4ed8] hover:to-[#047857] rounded-lg"
               >
                 Create Template
               </button>
@@ -364,7 +364,7 @@ export default function EmailAutomationPage() {
                       value={newTrigger.name}
                       onChange={(e) => setNewTrigger({ ...newTrigger, name: e.target.value })}
                       placeholder="Welcome Email Trigger"
-                      className="w-full px-4 py-3 rounded-xl bg-[#0a0a0f] border border-white/10 text-white placeholder-gray-500"
+                      className="w-full px-4 py-3 rounded-xl bg-[#050508] border border-white/10 text-white placeholder-gray-500"
                     />
                   </div>
                   <div>
@@ -395,14 +395,14 @@ export default function EmailAutomationPage() {
                     value={newTrigger.delay_seconds}
                     onChange={(e) => setNewTrigger({ ...newTrigger, delay_seconds: parseInt(e.target.value) || 0 })}
                     placeholder="0 for immediate"
-                    className="w-full px-4 py-3 rounded-xl bg-[#0a0a0f] border border-white/10 text-white"
+                    className="w-full px-4 py-3 rounded-xl bg-[#050508] border border-white/10 text-white"
                   />
                 </div>
                 <div className="flex gap-3">
                   <button
                     onClick={createTrigger}
                     disabled={savingTrigger}
-                    className="flex items-center gap-2 px-6 py-3 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 rounded-xl"
+                    className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-[#2563eb] to-[#059669] hover:from-[#1d4ed8] hover:to-[#047857] disabled:opacity-50 rounded-xl"
                   >
                     {savingTrigger ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
                     {savingTrigger ? "Creating..." : "Create Trigger"}
@@ -426,7 +426,7 @@ export default function EmailAutomationPage() {
               <p className="text-gray-400 mb-4">Create triggers to automate email sending based on events</p>
               <button
                 onClick={() => setShowCreateTrigger(true)}
-                className="px-4 py-2 bg-purple-600 hover:bg-purple-500 rounded-lg"
+                className="px-4 py-2 bg-gradient-to-r from-[#2563eb] to-[#059669] hover:from-[#1d4ed8] hover:to-[#047857] rounded-lg"
               >
                 Create Trigger
               </button>
@@ -447,7 +447,7 @@ export default function EmailAutomationPage() {
                       <div className="flex items-center gap-3 mt-2">
                         <span className="text-sm text-gray-400">Event: {t.event_type}</span>
                         {linkedTemplate && (
-                          <span className="flex items-center gap-1 text-xs text-purple-400">
+                          <span className="flex items-center gap-1 text-xs text-sky-400">
                             <LinkIcon className="w-3 h-3" />
                             {linkedTemplate.name}
                           </span>

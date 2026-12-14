@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import {
   Search,
@@ -29,6 +29,7 @@ import {
 import { cn } from "@/app/lib/utils";
 import { Button } from "@/app/components/ui/button";
 import { Badge } from "@/app/components/ui/badge";
+import { Card3D, AIStatusRibbon } from "@/app/components/global";
 import { useScrapingJobs, useScrapingStats } from "@/app/hooks/use-scraping";
 import { PageError, PageLoading } from "@/app/components/page-state";
 import { aggregateToolStatsFromJobs } from "@/app/lib/scraping-stats";
@@ -73,7 +74,7 @@ const statusColors = {
 };
 
 const STAT_STYLES: Record<string, { bg: string; text: string }> = {
-  purple: { bg: "bg-violet-500/15 border border-violet-500/25", text: "text-violet-400" },
+  purple: { bg: "bg-indigo-500/15 border border-indigo-500/25", text: "text-indigo-400" },
   green: { bg: "bg-emerald-500/15 border border-emerald-500/25", text: "text-emerald-400" },
   blue: { bg: "bg-blue-500/15 border border-blue-500/25", text: "text-blue-400" },
   yellow: { bg: "bg-amber-500/15 border border-amber-500/25", text: "text-amber-400" },
@@ -83,17 +84,17 @@ const STAT_STYLES: Record<string, { bg: string; text: string }> = {
 function StatCard({ label, value, icon: Icon, color }: any) {
   const st = STAT_STYLES[color] || STAT_STYLES.purple;
   return (
-    <div className="p-4 rounded-2xl card-3d-surface bg-white/[0.03] border border-white/10">
+    <Card3D className="p-4" glowColor="blue" hoverEffect="tilt">
       <div className="flex items-center gap-3">
-        <div className={cn("w-10 h-10 rounded-lg flex items-center justify-center", st.bg)}>
+        <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center", st.bg)}>
           <Icon className={cn("w-5 h-5", st.text)} />
         </div>
         <div>
-          <div className="text-2xl font-bold font-display">{value}</div>
+          <div className="text-2xl font-bold font-display tabular-nums text-white">{value}</div>
           <div className="text-sm text-slate-400">{label}</div>
         </div>
       </div>
-    </div>
+    </Card3D>
   );
 }
 
@@ -201,7 +202,7 @@ export default function ScrapingPage() {
           className={cn(
             "px-4 py-2 rounded-lg text-sm font-medium transition-all",
             activeTab === "tools"
-              ? "bg-purple-500/10 text-purple-400 border border-purple-500/20"
+              ? "bg-sky-500/10 text-sky-400 border border-sky-500/20"
               : "text-gray-400 hover:text-white hover:bg-white/5"
           )}
         >
@@ -212,7 +213,7 @@ export default function ScrapingPage() {
           className={cn(
             "px-4 py-2 rounded-lg text-sm font-medium transition-all",
             activeTab === "jobs"
-              ? "bg-purple-500/10 text-purple-400 border border-purple-500/20"
+              ? "bg-sky-500/10 text-sky-400 border border-sky-500/20"
               : "text-gray-400 hover:text-white hover:bg-white/5"
           )}
         >
@@ -220,21 +221,30 @@ export default function ScrapingPage() {
         </button>
       </div>
 
+      <AIStatusRibbon compact />
+
+      <AnimatePresence mode="wait">
       {activeTab === "tools" && (
-        <div className="grid md:grid-cols-2 gap-6">
+        <motion.div
+          key="tools"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -8 }}
+          className="grid md:grid-cols-2 gap-6"
+        >
           {scrapingTools.map((tool, i) => (
             <motion.div
               key={tool.id}
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.1 }}
-              className="p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent hover:border-white/10 transition-all"
+              transition={{ delay: i * 0.06 }}
             >
+            <Card3D className="p-6 h-full" glowColor={tool.color === "green" ? "emerald" : "blue"} hoverEffect="tilt">
               <div className="flex items-start gap-4 mb-6">
                 <div
                   className={cn(
                     "w-14 h-14 rounded-xl flex items-center justify-center",
-                    tool.color === "purple" && "bg-purple-500/10 border border-purple-500/20",
+                    tool.color === "purple" && "bg-sky-500/10 border border-sky-500/20",
                     tool.color === "green" && "bg-green-500/10 border border-green-500/20",
                     tool.color === "blue" && "bg-blue-500/10 border border-blue-500/20",
                     tool.color === "yellow" && "bg-yellow-500/10 border border-yellow-500/20"
@@ -243,7 +253,7 @@ export default function ScrapingPage() {
                   <tool.icon
                     className={cn(
                       "w-7 h-7",
-                      tool.color === "purple" && "text-purple-400",
+                      tool.color === "purple" && "text-sky-400",
                       tool.color === "green" && "text-green-400",
                       tool.color === "blue" && "text-blue-400",
                       tool.color === "yellow" && "text-yellow-400"
@@ -277,13 +287,20 @@ export default function ScrapingPage() {
                   <ChevronRight className="w-4 h-4" />
                 </Button>
               </Link>
+            </Card3D>
             </motion.div>
           ))}
-        </div>
+        </motion.div>
       )}
 
       {activeTab === "jobs" && (
-        <div className="rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent overflow-hidden">
+        <motion.div
+          key="jobs"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -8 }}
+          className="glass-obsidian rounded-[20px] overflow-hidden"
+        >
           <div className="p-4 border-b border-white/5 flex items-center justify-between">
             <h2 className="font-bold">Recent Scraping Jobs</h2>
             <Button variant="outline" size="sm" className="gap-2" onClick={() => refetchJobs()}>
@@ -308,13 +325,13 @@ export default function ScrapingPage() {
                 <div
                   className={cn(
                     "w-10 h-10 rounded-lg flex items-center justify-center",
-                    job.type === "google_maps" && "bg-purple-500/10",
+                    job.type === "google_maps" && "bg-sky-500/10",
                     job.type === "website" && "bg-green-500/10",
                     job.type === "csv_import" && "bg-yellow-500/10",
                     job.type === "linkedin" && "bg-blue-500/10"
                   )}
                 >
-                  {(job.type?.includes("google_maps") || job.type === "google_maps") && <MapPin className="w-5 h-5 text-purple-400" />}
+                  {(job.type?.includes("google_maps") || job.type === "google_maps") && <MapPin className="w-5 h-5 text-sky-400" />}
                   {job.type?.includes("website") && <Globe className="w-5 h-5 text-green-400" />}
                   {job.type?.includes("csv") && <FileSpreadsheet className="w-5 h-5 text-yellow-400" />}
                   {job.type?.includes("linkedin") && <Target className="w-5 h-5 text-blue-400" />}
@@ -371,8 +388,9 @@ export default function ScrapingPage() {
               </motion.div>
             ))}
           </div>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </div>
   );
 }

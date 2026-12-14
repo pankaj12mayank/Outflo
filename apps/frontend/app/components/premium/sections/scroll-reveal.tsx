@@ -181,13 +181,13 @@ export function Counter({
   className,
   startOnVisible = true,
 }: CounterProps) {
-  const [count, setCount] = useState(0);
-  const [hasStarted, setHasStarted] = useState(false);
+  const [count, setCount] = useState(startOnVisible ? 0 : end);
+  const [hasStarted, setHasStarted] = useState(!startOnVisible);
   const ref = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     if (!startOnVisible) {
-      setHasStarted(true);
+      setCount(end);
       return;
     }
 
@@ -214,21 +214,29 @@ export function Counter({
   }, [startOnVisible, hasStarted]);
 
   useEffect(() => {
-    if (!hasStarted) return;
+    if (!startOnVisible || !hasStarted) return;
 
-    let startTime: number;
+    let startTime: number | null = null;
+    let rafId = 0;
     const animate = (currentTime: number) => {
-      if (!startTime) startTime = currentTime;
+      if (startTime === null) startTime = currentTime;
       const progress = Math.min((currentTime - startTime) / duration, 1);
       const eased = 1 - Math.pow(1 - progress, 4);
       setCount(Math.floor(eased * end));
 
       if (progress < 1) {
-        requestAnimationFrame(animate);
+        rafId = requestAnimationFrame(animate);
+      } else {
+        setCount(end);
       }
     };
 
-    requestAnimationFrame(animate);
+    rafId = requestAnimationFrame(animate);
+    const safetyTimer = window.setTimeout(() => setCount(end), duration + 60);
+    return () => {
+      cancelAnimationFrame(rafId);
+      clearTimeout(safetyTimer);
+    };
   }, [end, duration, hasStarted]);
 
   return (

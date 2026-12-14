@@ -29,19 +29,19 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     ref
   ) => {
     const baseStyles =
-      "relative inline-flex items-center justify-center font-semibold transition-[background-color,border-color,box-shadow,opacity] duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#05060b] disabled:opacity-50 disabled:cursor-not-allowed";
+      "relative inline-flex items-center justify-center font-semibold transition-[background-color,border-color,box-shadow,opacity] duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#050508] disabled:opacity-50 disabled:cursor-not-allowed";
 
     const variants = {
       primary:
-        "bg-gradient-to-r from-[#6d28d9] to-[#7c3aed] text-white shadow-[0_6px_24px_rgba(109,40,217,0.42),inset_0_1px_0_rgba(255,255,255,0.22)] hover:from-[#7c3aed] hover:to-[#8b5cf6]",
+        "bg-gradient-to-r from-[#2563eb] to-[#059669] text-white border border-white/15 shadow-[0_4px_18px_rgba(37,99,235,0.32),inset_0_1px_0_rgba(255,255,255,0.22)] hover:shadow-[0_8px_28px_rgba(16,185,129,0.38)]",
       secondary:
-        "bg-[#121524] text-slate-100 border border-white/10 hover:bg-[#191d32] hover:border-white/20",
+        "bg-[#0f172a]/80 text-slate-100 border border-white/10 hover:bg-[#1e293b] hover:border-sky-400/30",
       ghost:
         "bg-transparent text-slate-300 hover:bg-white/[0.06] hover:text-white",
       outline:
-        "bg-white/[0.02] border border-white/12 text-slate-100 hover:bg-white/[0.06] hover:border-violet-400/35",
+        "bg-[#0f172a]/55 border border-white/10 text-slate-100 hover:bg-[#1e293b]/70 hover:border-sky-400/35",
       glow:
-        "bg-gradient-to-r from-[#6d28d9] via-[#7c3aed] to-[#8b5cf6] text-white shadow-[0_8px_32px_rgba(124,58,237,0.48),inset_0_1px_0_rgba(255,255,255,0.25)] hover:shadow-[0_12px_42px_rgba(139,92,246,0.6)]",
+        "bg-gradient-to-r from-[#2563eb] via-[#0ea5e9] to-[#059669] text-white border border-white/15 shadow-[0_8px_32px_rgba(37,99,235,0.42),inset_0_1px_0_rgba(255,255,255,0.25)] hover:shadow-[0_12px_40px_rgba(16,185,129,0.52)]",
       "glow-green":
         "bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-[0_8px_30px_rgba(16,185,129,0.4)] hover:shadow-[0_12px_40px_rgba(16,185,129,0.55)]",
       danger:

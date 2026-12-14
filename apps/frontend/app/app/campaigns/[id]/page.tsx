@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, use, useMemo } from "react";
+import { useState, useMemo } from "react";
+import { useParams } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -91,7 +92,7 @@ const statusColors = {
   sent: "bg-gray-500/10 text-gray-400 border-gray-500/20",
   delivered: "bg-blue-500/10 text-blue-400 border-blue-500/20",
   opened: "bg-yellow-500/10 text-yellow-400 border-yellow-500/20",
-  clicked: "bg-purple-500/10 text-purple-400 border-purple-500/20",
+  clicked: "bg-sky-500/10 text-sky-400 border-sky-500/20",
   replied: "bg-green-500/10 text-green-400 border-green-500/20",
   bounced: "bg-red-500/10 text-red-400 border-red-500/20",
   unsubscribed: "bg-orange-500/10 text-orange-400 border-orange-500/20",
@@ -111,9 +112,9 @@ const statusIcons: Record<string, typeof Mail> = {
   failed: AlertCircle,
 };
 
-export default function CampaignDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const resolvedParams = use(params);
-  const campaignId = resolvedParams.id;
+export default function CampaignDetailPage() {
+  const params = useParams<{ id: string }>();
+  const campaignId = String(params?.id || "");
   const { data: rawCampaign, isLoading, isError, error, refetch } = useCampaign(campaignId);
   const { data: stats } = useCampaignStats(campaignId);
   const { data: emailsData } = useCampaignEmails(campaignId, { limit: 100 });
@@ -181,7 +182,7 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
   ];
 
   const colorMap: Record<string, string> = {
-    purple: "bg-purple-500/10 border-purple-500/20 text-purple-400",
+    purple: "bg-sky-500/10 border-sky-500/20 text-sky-400",
     blue: "bg-blue-500/10 border-blue-500/20 text-blue-400",
     yellow: "bg-yellow-500/10 border-yellow-500/20 text-yellow-400",
     green: "bg-green-500/10 border-green-500/20 text-green-400",
@@ -241,7 +242,7 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
         </div>
         <div className="flex items-center gap-2">
           <span>Created by:</span>
-          <div className="w-6 h-6 rounded-full bg-gradient-to-br from-purple-500 to-purple-600 flex items-center justify-center text-xs font-bold">
+          <div className="w-6 h-6 rounded-full bg-gradient-to-br from-sky-500 to-sky-600 flex items-center justify-center text-xs font-bold">
             {campaign.createdBy.charAt(0)}
           </div>
           <span>{campaign.createdBy}</span>
@@ -290,7 +291,7 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
                   initial={{ width: 0 }}
                   animate={{ width: `${campaign.openRate}%` }}
                   transition={{ duration: 1, delay: 0.2 }}
-                  className="h-full bg-gradient-to-r from-purple-500 to-purple-400 rounded-full"
+                  className="h-full bg-gradient-to-r from-sky-500 to-sky-400 rounded-full"
                 />
               </div>
             </div>
@@ -345,8 +346,8 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
           </div>
           <div className="space-y-3">
             <div className="flex items-center gap-3 p-3 rounded-lg bg-white/5">
-              <div className="w-8 h-8 rounded-lg bg-purple-500/10 border border-purple-500/20 flex items-center justify-center">
-                <Mail className="w-4 h-4 text-purple-400" />
+              <div className="w-8 h-8 rounded-lg bg-sky-500/10 border border-sky-500/20 flex items-center justify-center">
+                <Mail className="w-4 h-4 text-sky-400" />
               </div>
               <div className="flex-1">
                 <div className="text-sm font-medium">Initial Email</div>
@@ -400,10 +401,10 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="p-6 rounded-2xl border border-white/10 bg-gradient-to-b from-purple-500/5 to-transparent"
+          className="p-6 rounded-2xl border border-white/10 bg-gradient-to-b from-sky-500/5 to-transparent"
         >
           <div className="flex items-center gap-3 mb-4">
-            <FlaskConical className="w-6 h-6 text-purple-400" />
+            <FlaskConical className="w-6 h-6 text-sky-400" />
             <h3 className="text-xl font-bold">A/B Test Results</h3>
           </div>
           <p className="text-sm text-gray-400">A/B test metrics are not configured for this campaign yet.</p>

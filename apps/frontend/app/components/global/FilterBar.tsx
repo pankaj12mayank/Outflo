@@ -45,7 +45,7 @@ export function FilterBar({
   return (
     <div
       className={cn(
-        "flex flex-col lg:flex-row lg:items-center gap-3 p-3 rounded-2xl border border-white/10 bg-[#0b0d15]/80 backdrop-blur-xl",
+        "flex flex-col lg:flex-row lg:items-center gap-3 p-3 rounded-[20px] border border-white/[0.08] bg-[#0f172a]/60 backdrop-blur-xl",
         className
       )}
     >
@@ -56,7 +56,7 @@ export function FilterBar({
           value={searchValue}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder={searchPlaceholder}
-          className="w-full h-10 pl-10 pr-9 rounded-xl bg-[#060810] border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-violet-500/60 focus:ring-2 focus:ring-violet-500/25 transition-all"
+          className="w-full h-10 pl-10 pr-9 rounded-xl bg-[#090d18]/90 border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400/60 focus:ring-2 focus:ring-sky-500/20 transition-all"
         />
         {searchValue && (
           <button
@@ -88,7 +88,7 @@ export function FilterBar({
                   <motion.span
                     layoutId={pillLayoutId}
                     transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-xl bg-gradient-to-r from-[#6d28d9]/80 to-[#7c3aed]/80 border border-violet-400/35 shadow-[0_4px_16px_rgba(109,40,217,0.35)]"
+                    className="absolute inset-0 rounded-xl bg-gradient-to-r from-[#2563eb] to-[#059669] border border-white/15 shadow-[0_4px_16px_rgba(37,99,235,0.35)]"
                   />
                 )}
                 <span className="relative z-10 flex items-center gap-1.5">

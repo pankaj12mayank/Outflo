@@ -92,7 +92,7 @@ export default function EmailQueuePage() {
           <button 
             onClick={processQueue}
             disabled={processing || pending.length === 0}
-            className="flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-500 rounded-lg text-sm font-medium disabled:opacity-50"
+            className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#2563eb] to-[#059669] hover:from-[#1d4ed8] hover:to-[#047857] rounded-lg text-sm font-medium disabled:opacity-50"
           >
             <Play className={`w-4 h-4 ${processing ? 'animate-spin' : ''}`} />
             Process Queue
@@ -102,7 +102,7 @@ export default function EmailQueuePage() {
     >
       {loading ? (
         <div className="flex items-center justify-center h-64">
-          <RefreshCw className="w-8 h-8 animate-spin text-purple-500" />
+          <RefreshCw className="w-8 h-8 animate-spin text-sky-500" />
         </div>
       ) : (
         <div className="space-y-8">

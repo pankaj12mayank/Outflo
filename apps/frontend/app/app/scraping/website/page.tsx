@@ -18,6 +18,7 @@ import { cn } from "@/app/lib/utils";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Badge } from "@/app/components/ui/badge";
+import { AIStatusRibbon } from "@/app/components/global";
 import { useCrawlWebsite, useCrawlWebsiteSync } from "@/app/hooks/use-scraping";
 import { normalizeWebsiteUrl } from "@/app/lib/scraping-stats";
 import { toast } from "@/app/components/toast";
@@ -97,10 +98,12 @@ export default function WebsiteCrawlerPage() {
         <span className="text-white">Website Crawler</span>
       </div>
 
+      <AIStatusRibbon compact />
+
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent"
+        className="glass-obsidian rounded-[20px] p-6"
       >
         <h2 className="text-xl font-bold mb-6">Crawl Website</h2>
 
@@ -233,7 +236,7 @@ export default function WebsiteCrawlerPage() {
             {lastJobId && (
               <p className="text-xs text-gray-400 mt-4">
                 Background job: {lastJobId} —{" "}
-                <Link href="/app/scraping" className="text-purple-400 hover:underline">
+                <Link href="/app/scraping" className="text-sky-400 hover:underline">
                   recent jobs
                 </Link>
               </p>
@@ -244,7 +247,7 @@ export default function WebsiteCrawlerPage() {
             <h3 className="font-medium mb-4">Pages Crawled</h3>
             <div className="flex flex-wrap gap-2">
               {result.pages_crawled.map((page) => (
-                <Badge key={page} className="bg-purple-500/10 text-purple-400">
+                <Badge key={page} className="bg-sky-500/10 text-sky-400">
                   {page}
                 </Badge>
               ))}

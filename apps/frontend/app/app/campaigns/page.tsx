@@ -27,7 +27,13 @@ import { Input } from "@/app/components/ui/input";
 import { Badge } from "@/app/components/ui/badge";
 import { toast } from "@/app/components/toast";
 import { campaignsAPI } from "@/app/lib/api";
-import { Card3D, FilterBar } from "@/app/components/global";
+import { Card3D, FilterBar, AIStatusRibbon } from "@/app/components/global";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@/app/components/ui/dropdown-menu";
 import {
   Modal,
   ModalHeader,
@@ -66,7 +72,6 @@ export default function CampaignsPage() {
   const [showModal, setShowModal] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Campaign | null>(null);
   const [campaignList, setCampaignList] = useState<Campaign[]>([]);
-  const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toggling, setToggling] = useState<string | null>(null);
@@ -136,7 +141,6 @@ export default function CampaignsPage() {
 
   const handleViewCampaign = (id: string) => {
     router.push(`/app/campaigns/${id}`);
-    setActiveMenu(null);
   };
 
   const handleDuplicateCampaign = async (campaign: Campaign) => {
@@ -151,7 +155,6 @@ export default function CampaignsPage() {
           { ...campaign, id: res.data.id, name: `${campaign.name} (Copy)`, status: "draft", emails_sent: 0 },
         ]);
       }
-      setActiveMenu(null);
       toast.success("Campaign duplicated");
     } catch (err: any) {
       toast.error(err?.message || "Failed to duplicate campaign");
@@ -184,7 +187,7 @@ export default function CampaignsPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <Loader2 className="w-8 h-8 animate-spin text-violet-400" />
+        <Loader2 className="w-8 h-8 animate-spin text-indigo-400" />
       </div>
     );
   }
@@ -224,9 +227,11 @@ export default function CampaignsPage() {
         </Can>
       </div>
 
+      <AIStatusRibbon compact />
+
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {[
-          { label: "Active Campaigns", value: activeCount, icon: Target, color: "text-violet-300", box: "bg-violet-500/15 border-violet-500/30" },
+          { label: "Active Campaigns", value: activeCount, icon: Target, color: "text-indigo-300", box: "bg-indigo-500/15 border-indigo-500/30" },
           { label: "Total Leads", value: totalLeads.toLocaleString(), icon: Users, color: "text-sky-300", box: "bg-sky-500/15 border-sky-500/30" },
           { label: "Emails Sent", value: totalEmailsSent.toLocaleString(), icon: Send, color: "text-emerald-300", box: "bg-emerald-500/15 border-emerald-500/30" },
           { label: "Total Campaigns", value: campaignList.length, icon: BarChart3, color: "text-amber-300", box: "bg-amber-500/15 border-amber-500/30" },
@@ -310,7 +315,7 @@ export default function CampaignsPage() {
                     <div>
                       <div className="flex items-center gap-3 mb-1.5">
                         <h3
-                          className="text-lg sm:text-xl font-display font-bold cursor-pointer hover:text-violet-300 transition-colors"
+                          className="text-lg sm:text-xl font-display font-bold cursor-pointer hover:text-indigo-300 transition-colors"
                           onClick={() => handleViewCampaign(campaign.id)}
                         >
                           {campaign.name}
@@ -361,36 +366,27 @@ export default function CampaignsPage() {
                           <Trash2 className="w-4 h-4" />
                         </Button>
                       </Can>
-                      <div className="relative">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label="Campaign actions"
-                          onClick={() => setActiveMenu(activeMenu === campaign.id ? null : campaign.id)}
-                        >
-                          <MoreHorizontal className="w-4 h-4" />
-                        </Button>
-                        {activeMenu === campaign.id && (
-                          <div className="absolute right-0 top-full mt-1 z-50 w-40 p-1.5 rounded-xl bg-[#0c0f1b]/95 border border-white/15 shadow-2xl backdrop-blur-xl">
-                            <button
-                              type="button"
-                              onClick={() => handleViewCampaign(campaign.id)}
-                              className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-white/10 hover:text-white"
-                            >
-                              <Eye className="w-4 h-4" />
-                              View
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDuplicateCampaign(campaign)}
-                              className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-white/10 hover:text-white"
-                            >
-                              <Copy className="w-4 h-4" />
-                              Duplicate
-                            </button>
-                          </div>
-                        )}
-                      </div>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label="Campaign actions"
+                          >
+                            <MoreHorizontal className="w-4 h-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" sideOffset={6}>
+                          <DropdownMenuItem onSelect={() => handleViewCampaign(campaign.id)}>
+                            <Eye className="w-4 h-4 text-sky-400" />
+                            View
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onSelect={() => handleDuplicateCampaign(campaign)}>
+                            <Copy className="w-4 h-4 text-emerald-400" />
+                            Duplicate
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </div>
                   </div>
 

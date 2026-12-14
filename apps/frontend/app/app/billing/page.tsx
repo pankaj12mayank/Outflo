@@ -21,6 +21,14 @@ import { cn } from "@/app/lib/utils";
 import { Button } from "@/app/components/ui/button";
 import { Badge } from "@/app/components/ui/badge";
 import { Input } from "@/app/components/ui/input";
+import { Card3D, AIStatusRibbon } from "@/app/components/global";
+import {
+  Modal,
+  ModalHeader,
+  ModalTitle,
+  ModalContent,
+  ModalFooter,
+} from "@/app/components/premium/modal";
 import { toast } from "@/app/components/toast";
 import api, { billingAPI } from "@/app/lib/api";
 import { useAuth } from "@/app/hooks/useAuth";
@@ -208,7 +216,7 @@ export default function BillingPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <Loader2 className="w-8 h-8 animate-spin text-purple-500" />
+        <Loader2 className="w-8 h-8 animate-spin text-sky-500" />
       </div>
     );
   }
@@ -244,12 +252,14 @@ export default function BillingPage() {
         </Button>
       </div>
 
-      <div className="p-6 rounded-2xl border border-purple-500/30 bg-gradient-to-b from-purple-500/10 to-transparent">
+      <AIStatusRibbon compact />
+
+      <Card3D className="p-6 border-sky-500/30" glowColor="blue" hoverEffect="lift">
         <div className="flex items-start justify-between mb-6">
           <div>
             <div className="flex items-center gap-2 mb-2">
               {hasSubscription ? (
-                <Badge className="bg-purple-500/10 text-purple-400 border-purple-500/20">
+                <Badge className="bg-sky-500/10 text-sky-400 border-sky-500/20">
                   <Zap className="w-3 h-3 mr-1" />
                   {planName} Plan
                 </Badge>
@@ -287,9 +297,9 @@ export default function BillingPage() {
             Manage Subscription
           </Button>
         </div>
-      </div>
+      </Card3D>
 
-      <div className="p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent">
+      <Card3D className="p-6" glowColor="emerald" hoverEffect="lift">
         <h2 className="text-xl font-bold mb-6">Current Usage</h2>
         <div className="space-y-6">
           {usage.map((item, i) => (
@@ -316,7 +326,7 @@ export default function BillingPage() {
                       ? "bg-red-500"
                       : item.percentage > 80
                       ? "bg-yellow-500"
-                      : "bg-purple-500"
+                      : "bg-sky-500"
                   )}
                 />
               </div>
@@ -328,9 +338,9 @@ export default function BillingPage() {
             </motion.div>
           ))}
         </div>
-      </div>
+      </Card3D>
 
-      <div className="p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent">
+      <Card3D className="p-6" glowColor="indigo" hoverEffect="lift">
         <h2 className="text-xl font-bold mb-6">Payment Method</h2>
         <div className="flex items-center gap-4 p-4 rounded-xl bg-white/5">
           <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center">
@@ -342,9 +352,9 @@ export default function BillingPage() {
           </div>
           <Button variant="outline" size="sm" onClick={() => setShowPaymentModal(true)}>Add</Button>
         </div>
-      </div>
+      </Card3D>
 
-      <div className="p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent">
+      <Card3D className="p-6" glowColor="blue" hoverEffect="lift">
         <h2 className="text-xl font-bold mb-6">Billing History</h2>
         {invoices.length > 0 ? (
           <div className="space-y-2">
@@ -387,80 +397,77 @@ export default function BillingPage() {
             <p>No invoices yet</p>
           </div>
         )}
-      </div>
+      </Card3D>
 
-      {showSubscriptionModal && (
-        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
-          <div className="w-full max-w-3xl p-6 rounded-2xl border border-white/10 bg-[#0a0a0f] max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-xl font-bold">Choose a plan</h2>
-              <Button variant="ghost" size="icon" onClick={() => setShowSubscriptionModal(false)}>
-                <X className="w-5 h-5" />
-              </Button>
-            </div>
-            {plans.length === 0 ? (
-              <p className="text-gray-400 text-sm">No plans available. Ask your administrator to configure pricing plans.</p>
-            ) : (
-              <div className="grid md:grid-cols-3 gap-4">
-                {plans.map((plan) => (
-                  <div
-                    key={plan.id || plan.name}
-                    className={cn(
-                      "p-5 rounded-xl border",
-                      plan.popular ? "border-purple-500/40 bg-purple-500/5" : "border-white/10 bg-white/5"
-                    )}
-                  >
-                    {plan.popular && (
-                      <Badge className="mb-2 bg-purple-500/10 text-purple-400 border-purple-500/20">Popular</Badge>
-                    )}
-                    <h3 className="font-bold text-lg">{plan.name}</h3>
-                    <div className="text-3xl font-bold my-2">
-                      ${plan.price_monthly ?? plan.price}
-                      <span className="text-sm text-gray-400 font-normal">/mo</span>
-                    </div>
-                    <ul className="text-sm text-gray-400 space-y-1 mb-4">
-                      {plan.features.slice(0, 5).map((f) => (
-                        <li key={f} className="flex items-start gap-2">
-                          <Check className="w-4 h-4 text-green-400 shrink-0 mt-0.5" />
-                          {f}
-                        </li>
-                      ))}
-                    </ul>
-                    <Button
-                      className="w-full"
-                      variant={plan.popular ? "default" : "outline"}
-                      disabled={subscribing}
-                      onClick={() => handleSubscribe(plan)}
-                    >
-                      {subscribing ? <Loader2 className="w-4 h-4 animate-spin" /> : "Subscribe"}
-                    </Button>
+      <Modal isOpen={showSubscriptionModal} onClose={() => setShowSubscriptionModal(false)} size="xl">
+        <ModalHeader>
+          <ModalTitle>Choose a plan</ModalTitle>
+        </ModalHeader>
+        <ModalContent>
+          {plans.length === 0 ? (
+            <p className="text-slate-400 text-sm">No plans available. Ask your administrator to configure pricing plans.</p>
+          ) : (
+            <div className="grid md:grid-cols-3 gap-4">
+              {plans.map((plan) => (
+                <Card3D
+                  key={plan.id || plan.name}
+                  className={cn(
+                    "p-5",
+                    plan.popular ? "border-sky-500/40" : ""
+                  )}
+                  glowColor={plan.popular ? "emerald" : "blue"}
+                  hoverEffect="lift"
+                >
+                  {plan.popular && (
+                    <Badge className="mb-2 bg-sky-500/15 text-sky-300 border-sky-500/30">Popular</Badge>
+                  )}
+                  <h3 className="font-bold text-lg text-white">{plan.name}</h3>
+                  <div className="text-3xl font-bold my-2 text-white">
+                    ${plan.price_monthly ?? plan.price}
+                    <span className="text-sm text-slate-400 font-normal">/mo</span>
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+                  <ul className="text-sm text-slate-300 space-y-1.5 mb-4">
+                    {plan.features.slice(0, 5).map((f) => (
+                      <li key={f} className="flex items-start gap-2">
+                        <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                        {f}
+                      </li>
+                    ))}
+                  </ul>
+                  <Button
+                    className="w-full"
+                    variant={plan.popular ? "default" : "outline"}
+                    disabled={subscribing}
+                    onClick={() => handleSubscribe(plan)}
+                  >
+                    {subscribing ? <Loader2 className="w-4 h-4 animate-spin" /> : "Subscribe"}
+                  </Button>
+                </Card3D>
+              ))}
+            </div>
+          )}
+        </ModalContent>
+      </Modal>
 
-      {showPaymentModal && (
-        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
-          <div className="w-full max-w-md p-6 rounded-2xl border border-white/10 bg-[#0a0a0f]">
-            <h2 className="text-xl font-bold mb-4">Update payment method</h2>
-            <p className="text-sm text-gray-400 mb-4">
-              Payment gateway integration is pending. Card details are not stored yet.
-            </p>
-            <Input placeholder="Card number" value={cardNumber} onChange={(e) => setCardNumber(e.target.value)} className="mb-3" />
-            <div className="grid grid-cols-2 gap-3 mb-4">
-              <Input placeholder="MM/YY" value={expiry} onChange={(e) => setExpiry(e.target.value)} />
-              <Input placeholder="CVC" value={cvc} onChange={(e) => setCvc(e.target.value)} />
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setShowPaymentModal(false)}>Cancel</Button>
-              <Button onClick={handleUpdatePayment}>Save</Button>
-            </div>
+      <Modal isOpen={showPaymentModal} onClose={() => setShowPaymentModal(false)} size="sm">
+        <ModalHeader>
+          <ModalTitle>Update payment method</ModalTitle>
+        </ModalHeader>
+        <ModalContent className="space-y-3">
+          <p className="text-sm text-slate-400">
+            Payment gateway integration is pending. Card details are not stored yet.
+          </p>
+          <Input placeholder="Card number" value={cardNumber} onChange={(e) => setCardNumber(e.target.value)} />
+          <div className="grid grid-cols-2 gap-3">
+            <Input placeholder="MM/YY" value={expiry} onChange={(e) => setExpiry(e.target.value)} />
+            <Input placeholder="CVC" value={cvc} onChange={(e) => setCvc(e.target.value)} />
           </div>
-        </div>
-      )}
+        </ModalContent>
+        <ModalFooter>
+          <Button variant="outline" onClick={() => setShowPaymentModal(false)}>Cancel</Button>
+          <Button onClick={handleUpdatePayment}>Save</Button>
+        </ModalFooter>
+      </Modal>
     </div>
   );
 }

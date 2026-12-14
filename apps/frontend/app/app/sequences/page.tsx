@@ -29,7 +29,7 @@ import { Input } from "@/app/components/ui/input";
 import { Badge } from "@/app/components/ui/badge";
 import { Select } from "@/app/components/ui/select";
 import { Modal, ModalHeader, ModalTitle, ModalContent, ModalFooter, ConfirmModal } from "@/app/components/premium/modal";
-import { Card3D } from "@/app/components/global";
+import { Card3D, AIStatusRibbon } from "@/app/components/global";
 import { toast } from "@/app/components/toast";
 import { Can } from "@/app/components/Can";
 import { PageError, PageLoading } from "@/app/components/page-state";
@@ -142,7 +142,7 @@ const stepTypeIcons = {
 };
 
 const stepTypeColors = {
-  email: "bg-purple-500/10 border-purple-500/20 text-purple-400",
+  email: "bg-sky-500/10 border-sky-500/20 text-sky-400",
   delay: "bg-blue-500/10 border-blue-500/20 text-blue-400",
   condition: "bg-green-500/10 border-green-500/20 text-green-400",
 };
@@ -327,11 +327,13 @@ export default function SequencesPage() {
         </ModalFooter>
       </Modal>
 
+      <AIStatusRibbon compact />
+
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card3D className="p-6">
           <div className="flex items-center gap-4 mb-4">
-            <div className="w-12 h-12 rounded-xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center">
-              <Zap className="w-6 h-6 text-violet-400" />
+            <div className="w-12 h-12 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center">
+              <Zap className="w-6 h-6 text-indigo-400" />
             </div>
             <div className="text-3xl font-bold font-display">{sequenceList.length}</div>
           </div>
@@ -391,7 +393,7 @@ export default function SequencesPage() {
               className={cn(
                 "px-3 py-1.5 rounded-lg text-sm font-medium transition-all capitalize",
                 statusFilter === status
-                  ? "bg-purple-500/10 text-purple-400 border border-purple-500/20"
+                  ? "bg-sky-500/10 text-sky-400 border border-sky-500/20"
                   : "text-gray-400 hover:text-white hover:bg-white/5"
               )}
             >

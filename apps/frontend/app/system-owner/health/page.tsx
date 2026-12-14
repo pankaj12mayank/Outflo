@@ -16,6 +16,7 @@ import {
 import api from "@/app/lib/api";
 import { useSystemOwnerAuth } from "@/app/hooks/useSystemOwnerAuth";
 import { SoPageLayout } from "@/app/system-owner/components/SoPageLayout";
+import { Card3D } from "@/app/components/global";
 import { Button, ConfirmModal } from "@/app/components/premium";
 
 type PlatformStatus = {
@@ -112,13 +113,13 @@ export default function SystemHealthPage() {
 
       {loading ? (
         <div className="flex justify-center py-20">
-          <Loader2 className="w-8 h-8 animate-spin text-purple-500" />
+          <Loader2 className="w-8 h-8 animate-spin text-sky-500" />
         </div>
       ) : (
         <div className="space-y-6">
-          <section className="rounded-2xl border border-white/10 bg-white/5 p-6 space-y-4">
-            <h2 className="text-lg font-semibold flex items-center gap-2">
-              <Activity className="w-5 h-5 text-purple-400" />
+          <Card3D className="p-6 space-y-4" glowColor="blue" hoverEffect="lift">
+            <h2 className="text-lg font-display font-semibold flex items-center gap-2 text-white">
+              <Activity className="w-5 h-5 text-sky-400" />
               Health checker
             </h2>
             <StatusRow ok={status?.api?.status === "ok"} label="API" detail={`${status?.api?.version} (${status?.api?.env})`} />
@@ -141,10 +142,10 @@ export default function SystemHealthPage() {
                 {JSON.stringify(health, null, 2)}
               </pre>
             )}
-          </section>
+          </Card3D>
 
-          <section className="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-6 space-y-4">
-            <h2 className="text-lg font-semibold flex items-center gap-2 text-amber-200">
+          <Card3D className="p-6 space-y-4 border-amber-500/20" glowColor="amber" hoverEffect="lift">
+            <h2 className="text-lg font-display font-semibold flex items-center gap-2 text-amber-200">
               <Trash2 className="w-5 h-5" />
               Reset dashboard CRM data
             </h2>
@@ -165,7 +166,7 @@ export default function SystemHealthPage() {
                 {JSON.stringify(purgeResult, null, 2)}
               </pre>
             )}
-          </section>
+          </Card3D>
 
           <p className="text-xs text-gray-500 flex items-center gap-2">
             <AlertTriangle className="w-4 h-4" />

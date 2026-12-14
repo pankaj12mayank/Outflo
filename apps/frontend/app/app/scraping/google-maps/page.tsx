@@ -22,6 +22,7 @@ import { cn } from "@/app/lib/utils";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Badge } from "@/app/components/ui/badge";
+import { AIStatusRibbon } from "@/app/components/global";
 import { useGoogleMapsSearch } from "@/app/hooks/use-scraping";
 import { scrapingAPI } from "@/app/lib/api";
 import { toast } from "@/app/components/toast";
@@ -142,14 +143,16 @@ export default function GoogleMapsScraperPage() {
     <div className="space-y-6">
       <div className="flex items-center gap-4 text-sm text-gray-400">
         <span className="flex items-center gap-2">
-          <MapPin className="w-4 h-4 text-purple-400" />
+          <MapPin className="w-4 h-4 text-sky-400" />
           Scraping
         </span>
         <ChevronRight className="w-4 h-4" />
         <span className="text-white">Google Maps Scraper</span>
       </div>
 
-      <div className="p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent">
+      <AIStatusRibbon compact />
+
+      <div className="glass-obsidian rounded-[20px] p-6">
         <h2 className="text-xl font-bold mb-6">Search Google Maps</h2>
 
         <div className="grid md:grid-cols-3 gap-4 mb-6">
@@ -203,8 +206,8 @@ export default function GoogleMapsScraperPage() {
         </Button>
         {lastJobId && (
           <p className="mt-4 text-sm text-gray-400">
-            Job <span className="text-purple-400 font-mono">{lastJobId}</span> created.{" "}
-            <Link href="/app/scraping" className="text-purple-400 hover:underline">
+            Job <span className="text-sky-400 font-mono">{lastJobId}</span> created.{" "}
+            <Link href="/app/scraping" className="text-sky-400 hover:underline">
               View all jobs
             </Link>
           </p>
@@ -262,7 +265,7 @@ export default function GoogleMapsScraperPage() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="font-medium">{result.name}</span>
-                    <Badge className="bg-purple-500/10 text-purple-400 border-purple-500/20 text-xs">
+                    <Badge className="bg-sky-500/10 text-sky-400 border-sky-500/20 text-xs">
                       {result.category}
                     </Badge>
                   </div>

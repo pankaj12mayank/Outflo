@@ -37,31 +37,33 @@
     --font-display: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", "Inter Variable", sans-serif;
     --font-mono: "JetBrains Mono Variable", "JetBrains Mono", monospace;
 
-    /* Layered Obsidian Depth Palette */
-    --color-bg-primary: #05060b;
-    --color-bg-secondary: #0b0d15;
-    --color-bg-tertiary: #121524;
-    --color-bg-elevated: #181c2e;
+    /* Layered Obsidian Depth Palette (freestylefreelancer reference) */
+    --color-bg-primary: #050508;
+    --color-bg-secondary: #09090e;
+    --color-bg-tertiary: #0f172a;
+    --color-bg-elevated: #162038;
 
     /* Specular Glass Surfaces */
-    --color-surface: #0e111c;
-    --color-surface-glass: rgba(255, 255, 255, 0.035);
-    --color-surface-glass-hover: rgba(255, 255, 255, 0.075);
+    --color-surface: #0b101e;
+    --color-surface-glass: rgba(15, 23, 42, 0.6);
+    --color-surface-glass-hover: rgba(30, 41, 59, 0.72);
 
     /* Borders & Specular Highlights */
     --color-border: rgba(255, 255, 255, 0.08);
-    --color-border-hover: rgba(167, 139, 250, 0.28);
+    --color-border-hover: rgba(56, 189, 248, 0.38);
     --color-border-strong: rgba(255, 255, 255, 0.16);
 
     /* Typography Colors */
-    --color-text-primary: #f8fafc;
-    --color-text-secondary: #a1a8bd;
-    --color-text-tertiary: #737b94;
-    --color-text-muted: #525970;
+    --color-text-primary: #ffffff;
+    --color-text-secondary: #94a3b8;
+    --color-text-tertiary: #64748b;
+    --color-text-muted: #475569;
 
-    /* Primary Brand Accent — WCAG AA Accessible Violet */
-    --color-purple: #8b5cf6;
-    --color-purple-cta: #6d28d9;
+    /* Primary Brand Accent — Cobalt-to-Emerald + Indigo AI */
+    --color-cobalt: #2563eb;
+    --color-cyan: #38bdf8;
+    --color-purple: #6366f1;
+    --color-purple-cta: #2563eb;
     --color-purple-muted: #5b21b6;
     --color-purple-dim: rgba(139, 92, 246, 0.16);
     --color-purple-glow: rgba(139, 92, 246, 0.42);
@@ -133,8 +135,8 @@
     @apply bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] antialiased;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     background-image:
-      radial-gradient(ellipse 80% 50% at 50% -15%, rgba(109, 40, 217, 0.14), transparent 70%),
-      radial-gradient(ellipse 55% 45% at 95% 15%, rgba(56, 189, 248, 0.06), transparent 65%);
+      radial-gradient(ellipse 75% 48% at 50% -12%, rgba(37, 99, 235, 0.16), transparent 72%),
+      radial-gradient(ellipse 52% 42% at 92% 18%, rgba(16, 185, 129, 0.08), transparent 65%);
     background-attachment: fixed;
   }
 
@@ -171,28 +173,26 @@
 }
 
 @layer components {
-  /* 3D Obsidian Specular Glass Surface */
+  /* Frosted Obsidian Bento Glass (20px radius, rgba(15,23,42,0.6)) */
+  .glass-obsidian,
   .glass-card {
     @apply relative overflow-hidden;
-    background: linear-gradient(
-      145deg,
-      rgba(16, 19, 32, 0.88) 0%,
-      rgba(10, 12, 21, 0.94) 100%
-    );
-    backdrop-filter: blur(22px);
-    -webkit-backdrop-filter: blur(22px);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-xl);
-    box-shadow: var(--shadow-3d);
+    background: rgba(15, 23, 42, 0.6);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 20px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   }
 
-  .glass-card::before {
+  .glass-card::before,
+  .glass-obsidian::before {
     content: "";
     @apply absolute inset-0 pointer-events-none;
     background: linear-gradient(
       135deg,
-      rgba(255, 255, 255, 0.055) 0%,
-      transparent 45%
+      rgba(255, 255, 255, 0.045) 0%,
+      transparent 48%
     );
     border-radius: inherit;
   }
@@ -202,42 +202,44 @@
   }
 
   .glass-card-hover:hover {
-    border-color: var(--color-border-hover);
+    border-color: rgba(56, 189, 248, 0.32);
     transform: translateY(-3px);
     box-shadow:
-      0 26px 54px -14px rgba(2, 4, 12, 0.9),
-      0 0 38px rgba(139, 92, 246, 0.16),
-      inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      0 22px 48px -12px rgba(0, 0, 0, 0.65),
+      0 0 34px rgba(37, 99, 235, 0.16),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14);
   }
 
-  /* 3D Cinematic Perspective Card */
+  /* 3D Cinematic Perspective Bento Card */
   .card-3d-surface {
     transform-style: preserve-3d;
     perspective: 1200px;
     transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.3s ease;
-    background: linear-gradient(
-      155deg,
-      rgba(20, 24, 40, 0.86) 0%,
-      rgba(9, 11, 19, 0.95) 100%
-    );
-    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: rgba(15, 23, 42, 0.6);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 20px;
     box-shadow:
-      0 24px 48px -12px rgba(0, 0, 0, 0.78),
-      inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      0 14px 36px -10px rgba(0, 0, 0, 0.55),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
   }
 
-  .btn-glow {
-    @apply relative inline-flex items-center justify-center font-semibold transition-all duration-200;
-    background: linear-gradient(135deg, #6d28d9 0%, #7c3aed 55%, #8b5cf6 100%);
+  .btn-glow,
+  .btn-cobalt-emerald {
+    @apply relative inline-flex items-center justify-center font-bold transition-all duration-200;
+    background: linear-gradient(135deg, #2563eb 0%, #059669 100%);
     color: #ffffff;
-    padding: 0.75rem 1.5rem;
-    border-radius: var(--radius-md);
-    box-shadow: 0 6px 28px rgba(109, 40, 217, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+    padding: 0.65rem 1.35rem;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    box-shadow: 0 4px 16px rgba(37, 99, 235, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.22);
   }
 
-  .btn-glow:hover {
+  .btn-glow:hover,
+  .btn-cobalt-emerald:hover {
     transform: translateY(-2px);
-    box-shadow: 0 10px 38px rgba(124, 58, 237, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    box-shadow: 0 8px 28px rgba(16, 185, 129, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.28);
   }
 
   .btn-glow:active {
@@ -319,16 +321,21 @@
 
   .text-gradient {
     @apply bg-clip-text text-transparent;
-    background-image: linear-gradient(135deg, #f8fafc 0%, #c4b5fd 55%, #38bdf8 100%);
+    background-image: linear-gradient(135deg, #ffffff 0%, #c084fc 50%, #818cf8 100%);
+  }
+
+  .text-gradient-emerald {
+    @apply bg-clip-text text-transparent;
+    background-image: linear-gradient(135deg, #38bdf8 0%, #10b981 100%);
   }
 
   .mesh-gradient,
   .bg-gradient-mesh {
     background:
-      radial-gradient(at 30% 18%, rgba(109, 40, 217, 0.26) 0px, transparent 52%),
-      radial-gradient(at 82% 8%, rgba(56, 189, 248, 0.16) 0px, transparent 48%),
-      radial-gradient(at 12% 62%, rgba(139, 92, 246, 0.16) 0px, transparent 52%),
-      radial-gradient(at 86% 78%, rgba(52, 211, 153, 0.12) 0px, transparent 50%);
+      radial-gradient(at 30% 18%, rgba(37, 99, 235, 0.22) 0px, transparent 52%),
+      radial-gradient(at 82% 8%, rgba(16, 185, 129, 0.14) 0px, transparent 48%),
+      radial-gradient(at 12% 62%, rgba(99, 102, 241, 0.14) 0px, transparent 52%),
+      radial-gradient(at 86% 78%, rgba(56, 189, 248, 0.1) 0px, transparent 50%);
   }
 
   .backdrop-blur-premium {
@@ -374,7 +381,7 @@
     top: 0;
     left: 0;
     height: 3px;
-    background: linear-gradient(90deg, #7c3aed, #38bdf8, #34d399);
+    background: linear-gradient(90deg, #38bdf8, #10b981, #6366f1);
     z-index: 9999;
     transition: width 0.1s ease-out;
   }

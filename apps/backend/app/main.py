@@ -1,3 +1,4 @@
+import sys
 import time
 import uuid
 import logging
@@ -7,7 +8,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from .core.config import settings
@@ -212,6 +213,59 @@ async def readiness_check():
             "timestamp": time.time(),
         },
     )
+
+
+GITHUB_WINDOWS_RELEASE_URL = (
+    "https://github.com/pankaj12mayank/Outflo/releases/latest/download/Outflo-Windows-x64.zip"
+)
+
+
+def _resolve_windows_installer_zip() -> Path | None:
+    candidates = [
+        Path(__file__).resolve().parents[3] / "dist" / "Outflo-Windows-x64.zip",
+        Path(sys.executable).resolve().parent.parent / "Outflo-Windows-x64.zip",
+        Path(sys.executable).resolve().parent / "Outflo-Windows-x64.zip",
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+@app.get("/api/v1/downloads/windows-installer/info")
+async def windows_installer_info():
+    zip_path = _resolve_windows_installer_zip()
+    size_bytes = zip_path.stat().st_size if zip_path else None
+    sha_path = Path(f"{zip_path}.sha256") if zip_path else None
+    sha256 = None
+    if sha_path and sha_path.is_file():
+        try:
+            sha256 = sha_path.read_text(encoding="utf-8").strip().split()[0]
+        except Exception:
+            sha256 = None
+
+    return {
+        "available_locally": zip_path is not None,
+        "filename": "Outflo-Windows-x64.zip",
+        "size_bytes": size_bytes,
+        "size_mb": round(size_bytes / (1024 * 1024), 1) if size_bytes else None,
+        "version": settings.app_version,
+        "sha256": sha256,
+        "download_url": "/api/v1/downloads/windows-installer",
+        "github_release_url": GITHUB_WINDOWS_RELEASE_URL,
+    }
+
+
+@app.get("/api/v1/downloads/windows-installer")
+async def download_windows_installer():
+    zip_path = _resolve_windows_installer_zip()
+    if zip_path is not None:
+        return FileResponse(
+            path=str(zip_path),
+            filename="Outflo-Windows-x64.zip",
+            media_type="application/zip",
+        )
+    return RedirectResponse(url=GITHUB_WINDOWS_RELEASE_URL, status_code=302)
 
 
 if __name__ == "__main__":

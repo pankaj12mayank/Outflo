@@ -25,7 +25,14 @@ import {
 import { useAuth } from "@/app/hooks/useAuth";
 import { cn } from "@/app/lib/utils";
 import { ScrollReveal, ScrollProgress } from "@/app/components/premium/sections";
-import { Card3D } from "@/app/components/global";
+import { Card3D, AIStatusRibbon } from "@/app/components/global";
+import { Button } from "@/app/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@/app/components/ui/dropdown-menu";
 import api from "@/app/lib/api";
 
 interface DashboardStats {
@@ -90,7 +97,7 @@ function StatCard({
     return (
       <div className="p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent">
         <div className="flex items-start justify-between mb-4">
-          <div className={cn("w-12 h-12 rounded-xl flex items-center justify-center animate-pulse", color === "purple" ? "bg-purple-500/10" : "bg-green-500/10")} />
+          <div className={cn("w-12 h-12 rounded-xl flex items-center justify-center animate-pulse", color === "purple" ? "bg-sky-500/10" : "bg-green-500/10")} />
         </div>
         <div className="h-8 bg-white/5 rounded-lg mb-1 animate-pulse" />
         <div className="h-4 bg-white/5 rounded w-24 animate-pulse" />
@@ -107,14 +114,14 @@ function StatCard({
             isNeutral
               ? "bg-slate-500/10 border border-slate-500/20"
               : color === "purple"
-              ? "bg-violet-500/15 border border-violet-500/25"
+              ? "bg-indigo-500/15 border border-indigo-500/25"
               : "bg-emerald-500/15 border border-emerald-500/25"
           )}
         >
           <Icon
             className={cn(
               "w-6 h-6",
-              isNeutral ? "text-slate-400" : color === "purple" ? "text-violet-300" : "text-emerald-400"
+              isNeutral ? "text-slate-400" : color === "purple" ? "text-indigo-300" : "text-emerald-400"
             )}
           />
         </div>
@@ -141,7 +148,6 @@ function StatCard({
 export default function DashboardPage() {
   const { user } = useAuth();
   const router = useRouter();
-  const [showDatePicker, setShowDatePicker] = useState(false);
   const [dateRange, setDateRange] = useState("Last 30 days");
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<DashboardStats>({
@@ -319,43 +325,29 @@ export default function DashboardPage() {
           </div>
         </ScrollReveal>
         <div className="flex flex-wrap items-center gap-3 relative max-w-full">
-          <div className="relative">
-          <button
-            onClick={() => setShowDatePicker(!showDatePicker)}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl border border-white/10 hover:border-white/20 text-white font-medium transition-all"
-          >
-            <Calendar className="w-4 h-4" />
-            {dateRange}
-          </button>
-{showDatePicker && (
-  <div className="absolute top-full mt-2 left-0 right-auto sm:left-auto sm:right-0 z-50 w-48 max-w-[calc(100vw-2rem)] p-2 rounded-xl bg-gray-900 border border-white/10 shadow-xl">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" className="gap-2">
+                <Calendar className="w-4 h-4 text-sky-400" />
+                {dateRange}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" sideOffset={6} className="w-48">
               {dateOptions.map((option) => (
-                <button
+                <DropdownMenuItem
                   key={option}
-                  onClick={() => {
-                    setDateRange(option);
-                    setShowDatePicker(false);
-                  }}
-                  className={cn(
-                    "w-full text-left px-3 py-2 rounded-lg text-sm transition-all",
-                    dateRange === option
-                      ? "bg-purple-500/10 text-purple-400"
-                      : "text-gray-400 hover:text-white hover:bg-white/5"
-                  )}
+                  onSelect={() => setDateRange(option)}
+                  className={cn(dateRange === option && "bg-sky-500/15 text-sky-300")}
                 >
                   {option}
-                </button>
+                </DropdownMenuItem>
               ))}
-            </div>
-          )}
-          </div>
-          <button
-            onClick={() => router.push("/app/campaigns")}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-medium transition-all"
-          >
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button onClick={() => router.push("/app/campaigns")} className="gap-2">
             <Plus className="w-4 h-4" />
             New Campaign
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -366,7 +358,7 @@ export default function DashboardPage() {
           <p className="text-gray-400 mb-4">Start by creating your first campaign to see analytics here.</p>
           <button
             onClick={() => router.push("/app/campaigns")}
-            className="px-6 py-2 bg-purple-600 hover:bg-purple-500 rounded-lg font-medium transition-colors"
+            className="px-6 py-2 bg-gradient-to-r from-[#2563eb] to-[#059669] hover:from-[#1d4ed8] hover:to-[#047857] rounded-lg font-medium transition-colors"
           >
             Create Campaign
           </button>
@@ -386,11 +378,12 @@ export default function DashboardPage() {
       </div>
 
       {/* Habit-Forming Next-Step Autopilot Checklist */}
+      <AIStatusRibbon />
       <Card3D className="p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
             <h2 className="text-lg font-display font-bold flex items-center gap-2">
-              <Rocket className="w-5 h-5 text-violet-400" />
+              <Rocket className="w-5 h-5 text-indigo-400" />
               Connected Revenue Pipeline
             </h2>
             <p className="text-xs text-slate-400">One-click flow from prospect discovery to booked meetings</p>
@@ -398,7 +391,7 @@ export default function DashboardPage() {
           <button
             type="button"
             onClick={() => router.push("/app/automation")}
-            className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-violet-500/20 text-violet-300 border border-violet-500/35 hover:bg-violet-500/30 transition-colors"
+            className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-indigo-500/20 text-indigo-300 border border-indigo-500/35 hover:bg-indigo-500/30 transition-colors"
           >
             Open Autopilot Studio
           </button>
@@ -440,13 +433,13 @@ export default function DashboardPage() {
                 key={step.title}
                 type="button"
                 onClick={() => router.push(step.href)}
-                className="flex items-start gap-3 p-3.5 rounded-xl bg-white/[0.03] border border-white/10 hover:border-violet-500/40 hover:bg-white/[0.06] text-left transition-all"
+                className="flex items-start gap-3 p-3.5 rounded-xl bg-white/[0.03] border border-white/10 hover:border-indigo-500/40 hover:bg-white/[0.06] text-left transition-all"
               >
                 <div className={cn(
                   "w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border",
                   step.done
                     ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-400"
-                    : "bg-violet-500/15 border-violet-500/30 text-violet-300"
+                    : "bg-indigo-500/15 border-indigo-500/30 text-indigo-300"
                 )}>
                   {step.done ? <CheckCircle2 className="w-4 h-4" /> : <StepIcon className="w-4 h-4" />}
                 </div>
@@ -467,7 +460,7 @@ export default function DashboardPage() {
               <h2 className="text-xl font-bold">Top Campaigns</h2>
               <button 
                 onClick={() => router.push("/app/campaigns")}
-                className="text-sm text-purple-400 hover:text-purple-300 font-medium"
+                className="text-sm text-sky-400 hover:text-sky-300 font-medium"
               >
                 View all
               </button>
@@ -483,8 +476,8 @@ export default function DashboardPage() {
                     onClick={() => router.push(`/app/campaigns/${campaign.id}`)}
                     className="flex items-center gap-4 p-4 rounded-xl bg-white/5 hover:bg-white/10 transition-colors cursor-pointer"
                   >
-                    <div className="w-12 h-12 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center">
-                      <Target className="w-6 h-6 text-purple-400" />
+                    <div className="w-12 h-12 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center">
+                      <Target className="w-6 h-6 text-sky-400" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="font-medium mb-1">{campaign.name}</div>
@@ -523,7 +516,7 @@ export default function DashboardPage() {
                     transition={{ delay: i * 0.1 }}
                     className="flex items-start gap-3"
                   >
-                    <div className="w-2 h-2 rounded-full bg-purple-400 mt-2 flex-shrink-0" />
+                    <div className="w-2 h-2 rounded-full bg-sky-400 mt-2 flex-shrink-0" />
                     <div className="flex-1 min-w-0">
                       <div className="text-sm">{activity.message}</div>
                       <div className="text-xs text-gray-400 mt-1">{activity.time}</div>
@@ -554,7 +547,7 @@ export default function DashboardPage() {
                       initial={{ height: 0 }}
                       animate={{ height: `${Math.max(value, 5)}%` }}
                       transition={{ delay: i * 0.05, duration: 0.5 }}
-                      className="flex-1 rounded-t-lg bg-gradient-to-t from-purple-600 to-purple-400"
+                      className="flex-1 rounded-t-lg bg-gradient-to-t from-sky-600 to-sky-400"
                     />
                   ))}
                 </div>
@@ -591,7 +584,7 @@ export default function DashboardPage() {
                         initial={{ width: 0 }}
                         animate={{ width: `${item.percentage}%` }}
                         transition={{ delay: i * 0.1, duration: 0.5 }}
-                        className="h-full rounded-full bg-gradient-to-r from-purple-500 to-purple-400"
+                        className="h-full rounded-full bg-gradient-to-r from-sky-500 to-sky-400"
                       />
                     </div>
                   </div>

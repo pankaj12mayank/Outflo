@@ -48,7 +48,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
 
 function DefaultErrorFallback({ error, onRetry }: { error: Error | null; onRetry: () => void }) {
   return (
-    <div className="min-h-screen bg-[#0a0a0f] flex items-center justify-center p-8">
+    <div className="min-h-screen bg-[#050508] flex items-center justify-center p-8">
       <div className="max-w-md w-full text-center">
         <div className="w-16 h-16 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center mx-auto mb-6">
           <AlertTriangle className="w-8 h-8 text-rose-400" />

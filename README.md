@@ -20,7 +20,7 @@ An end-to-end B2B lead discovery, real website enrichment, AI copywriting, multi
 
 - **🤖 Zero-Touch Autopilot (`/app/automation`):** One-click end-to-end pipeline connecting scraping/discovery → automatic CRM ingest & deduplication → domain/website metadata enrichment → AI personalization → sequence creation & lead enrollment → background APScheduler email drip execution.
 - **🎯 Multi-Source Lead Discovery (`/app/scraping`):** Google Maps Business Scraper, Website Contact Crawler, LinkedIn Enrichment, and Smart CSV Column Mapper — auto-ingesting directly into deduplicated CRM leads.
-- **📊 High-Contrast SSP Obsidian 3D UI:** Volumetric 3D hover cards (`Card3D`), `Plus Jakarta Sans` + `Inter` + `JetBrains Mono` typography, accessible WCAG AA violet CTAs, global React Query network progress bar, consolidated bottom-right toast stack, Radix UI Select & Dialog portals (zero native browser `<select>` / `confirm()` traps), and `⌘K` / `Ctrl+K` Command Palette.
+- **📊 Deep Obsidian Cobalt-Emerald UI:** Interactive `OrbitalGlobeCanvas` hero, `Card3D` volumetric glass bento surfaces (`#0f172a/60`, `20px` blur), `Plus Jakarta Sans` + `Inter` + `JetBrains Mono` bundled offline fonts, Cobalt-to-Emerald CTAs (`#2563eb -> #059669`), Split-Vault Auth pages, global React Query network progress bar, consolidated bottom-right toast stack, Radix UI Portal dropdowns/selects/modals (eliminating all table clipping), Inbox Compose/Reply/Forward/Archive workflows, animated Analytics tabs with CSV export, and `⌘K` / `Ctrl+K` Command Palette.
 - **🗄️ Zero-Config Persistent `LocalDB` + Optional MongoDB:** Automatic pure-Python SQLite Motor-compatible storage (`%LOCALAPPDATA%\Outflo\outflo_local.db`) with WAL tuning, `start_session()` transaction shim, and automatic fallback when `mongod` is unavailable.
 - **🌐 100% True Offline Engine (Web PWA + `.exe`):** Offline-first Service Worker (`/sw.js`) caches authenticated `/app/*` workspace shells, static chunks, and offline fallback; Axios read-cache (`localStorage`) + automatic offline mutation queue (`OfflineStatusBanner`) replay edits cleanly on reconnect; backend scrapers (`Edge/Chrome` fallback) & enrichment synthesize deterministic offline intelligence when external DNS/SMTP is unreachable; desktop `.exe` auto-negotiates free ports and detects already-running instances.
 - **🤝 Connected Habit-Forming UX Workflows:** 1-click **Create Workspace Now** onboarding on `/register`, interactive Dashboard **Connected Revenue Pipeline** checklist, clickable **Lead Intelligence Modal** (`Enrich Now` · `Launch Autopilot` · `Book Meeting`), unified Radix dialogs across Campaigns/Sequences/Calendar/Leads, and 1-click **Schedule Follow-Up** in Inbox.
@@ -47,9 +47,13 @@ An end-to-end B2B lead discovery, real website enrichment, AI copywriting, multi
 |---|---|
 | ![Outflo Leads CRM](docs/screenshots/05-leads.png) | ![Outflo Campaigns](docs/screenshots/06-campaigns.png) |
 
-| Automated Drip Sequences | `⌘K` Global Command Palette |
+| Automated Drip Sequences | Analytics (`6 Animated Tabs`) |
 |---|---|
-| ![Outflo Sequences](docs/screenshots/07-sequences.png) | ![Outflo Command Palette](docs/screenshots/08-command-palette.png) |
+| ![Outflo Sequences](docs/screenshots/07-sequences.png) | ![Outflo Analytics](docs/screenshots/08-analytics.png) |
+
+| Unified Inbox (`Compose/Reply/Forward/Archive`) | `⌘K` Global Command Palette |
+|---|---|
+| ![Outflo Inbox](docs/screenshots/10-inbox.png) | ![Outflo Command Palette](docs/screenshots/08-command-palette.png) |
 
 ### System Owner Operations Console
 

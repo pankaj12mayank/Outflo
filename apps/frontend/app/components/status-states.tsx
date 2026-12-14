@@ -117,7 +117,7 @@ export function NoResultsState({ query, onClear }: { query?: string; onClear?: (
         {query ? `No results for "${query}"` : "No items to display"}
       </p>
       {onClear && (
-        <button onClick={onClear} className="text-xs text-violet-400 hover:text-violet-300">
+        <button onClick={onClear} className="text-xs text-indigo-400 hover:text-indigo-300">
           Clear filters
         </button>
       )}
@@ -158,8 +158,8 @@ export function ServiceUnavailableState({ service }: { service: string }) {
 export function MaintenanceState() {
   return (
     <div className="flex flex-col items-center justify-center py-16">
-      <div className="w-16 h-16 rounded-2xl bg-violet-500/10 border border-violet-500/20 flex items-center justify-center mb-4">
-        <Server className="w-8 h-8 text-violet-400 animate-pulse" />
+      <div className="w-16 h-16 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center mb-4">
+        <Server className="w-8 h-8 text-indigo-400 animate-pulse" />
       </div>
       <h3 className="text-white font-semibold mb-1">Under Maintenance</h3>
       <p className="text-gray-500 text-sm">We're updating the system. Please check back soon.</p>

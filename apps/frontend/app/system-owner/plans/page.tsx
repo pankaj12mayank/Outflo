@@ -5,6 +5,7 @@ import { Edit2, X, Save, RefreshCw, Eye, EyeOff } from "lucide-react";
 import api from "@/app/lib/api";
 import { toast } from "@/app/components/toast";
 import { SoPageLayout } from "@/app/system-owner/components/SoPageLayout";
+import { Card3D } from "@/app/components/global";
 import { getAuthHeaders } from "@/app/lib/auth";
 
 type Plan = {
@@ -164,7 +165,7 @@ export default function SystemOwnerPlansPage() {
         <button
           type="button"
           onClick={ensureTemplates}
-          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-sm"
+          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-[#2563eb] to-[#059669] hover:from-[#1d4ed8] hover:to-[#047857] text-white text-sm"
         >
           <RefreshCw className="w-4 h-4" />
           Reset templates
@@ -176,22 +177,25 @@ export default function SystemOwnerPlansPage() {
       ) : plans.length === 0 ? (
         <div className="rounded-xl border border-white/10 p-8 text-center">
           <p className="text-gray-400 mb-4">No plans yet.</p>
-          <button type="button" onClick={ensureTemplates} className="text-purple-400 underline">
+          <button type="button" onClick={ensureTemplates} className="text-sky-400 underline">
             Load default plans
           </button>
         </div>
       ) : (
         <div className="grid gap-4">
           {plans.map((plan) => (
-            <div
+            <Card3D
               key={plan.id}
-              className="rounded-xl border border-white/10 bg-white/5 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              glowColor={plan.is_popular ? "emerald" : "blue"}
+              hoverEffect="lift"
+              className="p-4 sm:p-5"
             >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h2 className="text-lg font-semibold text-white">{plan.name}</h2>
                   {plan.is_default && (
-                    <span className="text-xs px-2 py-0.5 rounded bg-purple-500/20 text-purple-300">Default</span>
+                    <span className="text-xs px-2 py-0.5 rounded bg-sky-500/20 text-sky-300">Default</span>
                   )}
                   {plan.is_popular && (
                     <span className="text-xs px-2 py-0.5 rounded bg-green-500/20 text-green-300">Popular</span>
@@ -235,12 +239,13 @@ export default function SystemOwnerPlansPage() {
                 <button
                   type="button"
                   onClick={() => openEdit(plan)}
-                  className="px-3 py-1.5 rounded-lg text-xs bg-purple-600 text-white hover:bg-purple-500 flex items-center gap-1"
+                  className="px-3 py-1.5 rounded-lg text-xs bg-gradient-to-r from-[#2563eb] to-[#059669] text-white hover:brightness-110 flex items-center gap-1"
                 >
                   <Edit2 className="w-3 h-3" /> Edit
                 </button>
               </div>
-            </div>
+              </div>
+            </Card3D>
           ))}
         </div>
       )}
@@ -321,7 +326,7 @@ export default function SystemOwnerPlansPage() {
               <button
                 type="button"
                 onClick={savePlan}
-                className="px-4 py-2 rounded-lg bg-purple-600 text-white hover:bg-purple-500 flex items-center gap-2"
+                className="px-4 py-2 rounded-lg bg-gradient-to-r from-[#2563eb] to-[#059669] text-white hover:brightness-110 flex items-center gap-2"
               >
                 <Save className="w-4 h-4" /> Save
               </button>

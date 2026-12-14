@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import {
@@ -31,7 +32,16 @@ import { toast } from "@/app/components/toast";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Badge } from "@/app/components/ui/badge";
-import { Card3D, FilterBar } from "@/app/components/global";
+import { Card3D, FilterBar, AIStatusRibbon } from "@/app/components/global";
+import { leadsAPI } from "@/app/lib/api";
+import { useAISettings, classifyLeadScore } from "@/app/hooks/use-ai-settings";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/app/components/ui/dropdown-menu";
 import {
   Modal,
   ModalHeader,
@@ -93,6 +103,9 @@ const statusConfig = {
 
 export default function LeadsPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const { data: aiSettings } = useAISettings();
+  const [rescoring, setRescoring] = useState(false);
   const { data: apiData, isLoading, isError, error, refetch } = useLeads();
   useLeadStats();
   const createLead = useCreateLead();
@@ -105,7 +118,6 @@ export default function LeadsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedLeads, setSelectedLeads] = useState<(string | number)[]>([]);
   const [enrichmentFilter, setEnrichmentFilter] = useState<string>("all");
-  const [activeMenu, setActiveMenu] = useState<string | number | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [editingLead, setEditingLead] = useState<LeadRow | null>(null);
@@ -134,6 +146,19 @@ export default function LeadsPage() {
   if (isLoading && apiLeads.length === 0) {
     return <PageLoading label="Loading leads..." />;
   }
+
+  const handleRescoreAll = async () => {
+    setRescoring(true);
+    try {
+      const res = await leadsAPI.recalculateScores();
+      await queryClient.invalidateQueries({ queryKey: ["leads"] });
+      toast.success("AI Lead Scoring Complete", `${res.data?.updated ?? 0} lead(s) scored cleanly`);
+    } catch {
+      toast.error("Failed to recalculate lead scores");
+    } finally {
+      setRescoring(false);
+    }
+  };
 
   const handleEnrichSelected = () => {
     if (selectedLeads.length === 0) return;
@@ -233,7 +258,6 @@ export default function LeadsPage() {
       phone: lead.phone || "",
     });
     setShowEditModal(true);
-    setActiveMenu(null);
   };
 
   const handleUpdateLead = (e: React.FormEvent) => {
@@ -332,6 +356,18 @@ export default function LeadsPage() {
               </div>
             </div>
           </Can>
+          <Can permission="leads:update">
+            <Button
+              variant="outline"
+              className="gap-2"
+              onClick={handleRescoreAll}
+              disabled={rescoring}
+              data-testid="leads-rescore-btn"
+            >
+              <Sparkles className={cn("w-4 h-4 text-emerald-400", rescoring && "animate-spin")} />
+              {rescoring ? "Scoring..." : "AI Score"}
+            </Button>
+          </Can>
           <Can permission="leads:enrich">
             <Button
               variant="outline"
@@ -352,11 +388,17 @@ export default function LeadsPage() {
         </div>
       </div>
 
+      <AIStatusRibbon compact />
+
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
           { label: "Total Leads", value: leads.length, cls: "text-white" },
           { label: "Enriched", value: leads.filter((l) => l.enrichment === "completed").length, cls: "text-emerald-400" },
-          { label: "In Progress", value: leads.filter((l) => l.enrichment === "in_progress").length, cls: "text-sky-400" },
+          {
+            label: `Hot Leads (≥${aiSettings?.scoring?.hot_threshold ?? 75})`,
+            value: leads.filter((l) => l.score >= (aiSettings?.scoring?.hot_threshold ?? 75)).length,
+            cls: "text-sky-400",
+          },
           { label: "Need Enrichment", value: leads.filter((l) => l.enrichment === "pending").length, cls: "text-amber-400" },
         ].map((card) => (
           <Card3D key={card.label} className="p-5">
@@ -401,17 +443,29 @@ export default function LeadsPage() {
                   setSelectedLeads(filteredLeads.map((l) => l.id));
                 }
               }}
-              className="w-4 h-4 rounded border-white/20 bg-white/5 accent-violet-500"
+              className="w-4 h-4 rounded border-white/20 bg-white/5 accent-indigo-500"
             />
             <span className="text-sm text-slate-300">Select all ({filteredLeads.length})</span>
           </label>
 
           {selectedLeads.length > 0 && (
             <div className="flex items-center gap-2">
-              <Badge className="bg-violet-500/15 text-violet-300 border-violet-500/30">
+              <Badge className="bg-indigo-500/15 text-indigo-300 border-indigo-500/30">
                 {selectedLeads.length} selected
               </Badge>
-              <Can permission="leads:enrich">
+              <Can permission="leads:update">
+            <Button
+              variant="outline"
+              className="gap-2"
+              onClick={handleRescoreAll}
+              disabled={rescoring}
+              data-testid="leads-rescore-btn"
+            >
+              <Sparkles className={cn("w-4 h-4 text-emerald-400", rescoring && "animate-spin")} />
+              {rescoring ? "Scoring..." : "AI Score"}
+            </Button>
+          </Can>
+          <Can permission="leads:enrich">
                 <Button variant="outline" size="sm" className="gap-1.5" onClick={handleEnrichSelected}>
                   <Zap className="w-3.5 h-3.5" />
                   Enrich
@@ -467,7 +521,7 @@ export default function LeadsPage() {
                         type="checkbox"
                         checked={selectedLeads.includes(lead.id)}
                         onChange={() => toggleLeadSelection(lead.id)}
-                        className="w-4 h-4 rounded border-white/20 bg-white/5 accent-violet-500"
+                        className="w-4 h-4 rounded border-white/20 bg-white/5 accent-sky-500"
                       />
                     </td>
                     <td className="p-4">
@@ -477,11 +531,11 @@ export default function LeadsPage() {
                         onClick={() => setViewingLead(lead)}
                         className="flex items-center gap-3 text-left group/lead focus:outline-none"
                       >
-                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#6d28d9] to-[#8b5cf6] flex items-center justify-center font-bold text-xs text-white shadow-md group-hover/lead:scale-105 transition-transform">
+                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-emerald-600 flex items-center justify-center font-bold text-xs text-white shadow-md group-hover/lead:scale-105 transition-transform">
                           {lead.name.charAt(0)}
                         </div>
                         <div>
-                          <div className="font-semibold text-white group-hover/lead:text-violet-300 transition-colors">{lead.name}</div>
+                          <div className="font-semibold text-white group-hover/lead:text-sky-300 transition-colors">{lead.name}</div>
                           <div className="text-xs text-slate-400">{lead.title || lead.email || "—"}</div>
                         </div>
                       </button>
@@ -509,25 +563,27 @@ export default function LeadsPage() {
                         {status.label}
                       </Badge>
                     </td>
-                    <td className="p-4">
-                      <div className="flex items-center gap-2">
-                        <div className="w-16 h-2 rounded-full bg-white/10 overflow-hidden">
-                          <div
-                            className={cn(
-                              "h-full rounded-full",
-                              lead.score >= 80 ? "bg-emerald-400" : lead.score >= 60 ? "bg-amber-400" : "bg-rose-400"
-                            )}
-                            style={{ width: `${lead.score}%` }}
-                          />
-                        </div>
-                        <span className="text-xs font-mono font-semibold tabular-nums">{lead.score}</span>
-                      </div>
+                    <td className="p-4 whitespace-nowrap">
+                      {(() => {
+                        const cls = classifyLeadScore(lead.score, aiSettings?.scoring);
+                        return (
+                          <div className="flex items-center gap-2">
+                            <div className="w-16 h-2 rounded-full bg-white/10 overflow-hidden shrink-0">
+                              <div className={cn("h-full rounded-full", cls.barClass)} style={{ width: `${lead.score}%` }} />
+                            </div>
+                            <span className="text-xs font-mono font-semibold tabular-nums whitespace-nowrap">{lead.score}</span>
+                            <Badge className={cn("text-[10px] px-1.5 py-0 font-mono", cls.badgeClass)}>
+                              {cls.tier}
+                            </Badge>
+                          </div>
+                        );
+                      })()}
                     </td>
-                    <td className="p-4">
-                      <span className="text-xs font-mono text-slate-400">{lead.lastContact || "—"}</span>
+                    <td className="p-4 whitespace-nowrap">
+                      <span className="text-xs font-mono text-slate-400 whitespace-nowrap">{lead.lastContact || "—"}</span>
                     </td>
-                    <td className="p-4">
-                      <div className="flex items-center gap-1 relative">
+                    <td className="p-4 whitespace-nowrap">
+                      <div className="flex items-center gap-1">
                         {lead.email && (
                           <Button variant="ghost" size="icon-sm" aria-label="Email lead" onClick={() => handleSendEmail(lead.email!)}>
                             <Mail className="w-4 h-4" />
@@ -543,54 +599,36 @@ export default function LeadsPage() {
                             <Globe className="w-4 h-4" />
                           </Button>
                         )}
-                        <div className="relative">
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label="More lead actions"
-                            onClick={() => setActiveMenu(activeMenu === lead.id ? null : lead.id)}
-                          >
-                            <MoreHorizontal className="w-4 h-4" />
-                          </Button>
-                          {activeMenu === lead.id && (
-                            <div className="absolute right-0 top-full mt-1 z-50 w-40 p-1.5 rounded-xl bg-[#0c0f1b]/95 border border-white/15 shadow-2xl backdrop-blur-xl">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setActiveMenu(null);
-                                  setViewingLead(lead);
-                                }}
-                                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-white/10 hover:text-white"
-                              >
-                                <Eye className="w-4 h-4" />
-                                View
-                              </button>
-                              <Can permission="leads:update">
-                                <button
-                                  type="button"
-                                  onClick={() => openEditLead(lead)}
-                                  className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-slate-300 hover:bg-white/10 hover:text-white"
-                                >
-                                  <Pencil className="w-4 h-4" />
-                                  Edit
-                                </button>
-                              </Can>
-                              <Can permission="leads:delete">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setActiveMenu(null);
-                                    setDeleteTarget(lead);
-                                  }}
-                                  className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-rose-400 hover:bg-rose-500/10"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                  Delete
-                                </button>
-                              </Can>
-                            </div>
-                          )}
-                        </div>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label="More lead actions"
+                            >
+                              <MoreHorizontal className="w-4 h-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" sideOffset={6}>
+                            <DropdownMenuItem onSelect={() => setViewingLead(lead)}>
+                              <Eye className="w-4 h-4 text-sky-400" />
+                              View
+                            </DropdownMenuItem>
+                            <Can permission="leads:update">
+                              <DropdownMenuItem onSelect={() => openEditLead(lead)}>
+                                <Pencil className="w-4 h-4 text-emerald-400" />
+                                Edit
+                              </DropdownMenuItem>
+                            </Can>
+                            <Can permission="leads:delete">
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem destructive onSelect={() => setDeleteTarget(lead)}>
+                                <Trash2 className="w-4 h-4" />
+                                Delete
+                              </DropdownMenuItem>
+                            </Can>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </div>
                     </td>
                   </motion.tr>
@@ -687,13 +725,13 @@ export default function LeadsPage() {
                 </div>
                 <div className="p-3 rounded-xl bg-white/5 border border-white/10 col-span-2">
                   <div className="text-[11px] text-slate-400">Direct Contact</div>
-                  <div className="text-sm font-mono text-violet-300 truncate mt-1">{viewingLead.email || viewingLead.phone || "Pending"}</div>
+                  <div className="text-sm font-mono text-indigo-300 truncate mt-1">{viewingLead.email || viewingLead.phone || "Pending"}</div>
                 </div>
               </div>
 
-              <div className="p-4 rounded-xl bg-violet-500/10 border border-violet-500/25 space-y-2">
+              <div className="p-4 rounded-xl bg-indigo-500/10 border border-indigo-500/25 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-violet-300">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-indigo-300">
                     AI Outreach Opener Preview
                   </span>
                   <span className="text-[11px] text-slate-400">Powered by SSP</span>

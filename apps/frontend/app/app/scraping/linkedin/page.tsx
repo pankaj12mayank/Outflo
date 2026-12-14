@@ -16,6 +16,7 @@ import {
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Badge } from "@/app/components/ui/badge";
+import { AIStatusRibbon } from "@/app/components/global";
 import { useEnrichLinkedIn, useEnrichLinkedInSync } from "@/app/hooks/use-scraping";
 import { toast } from "@/app/components/toast";
 import { PageError } from "@/app/components/page-state";
@@ -78,10 +79,12 @@ export default function LinkedInEnrichPage() {
         <span className="text-white">LinkedIn Enrichment</span>
       </div>
 
+      <AIStatusRibbon compact />
+
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent"
+        className="glass-obsidian rounded-[20px] p-6"
       >
         <div className="flex items-center gap-4 mb-6 p-4 rounded-xl bg-yellow-500/10 border border-yellow-500/20">
           <AlertCircle className="w-5 h-5 text-yellow-400 flex-shrink-0" />
@@ -166,7 +169,7 @@ export default function LinkedInEnrichPage() {
             {lastJobId && (
               <p className="text-xs text-gray-400 mt-4">
                 Background job: {lastJobId} —{" "}
-                <Link href="/app/scraping" className="text-purple-400 hover:underline">
+                <Link href="/app/scraping" className="text-sky-400 hover:underline">
                   view recent jobs
                 </Link>
               </p>

@@ -59,6 +59,30 @@ def _lead_service(org_id: str):
 
 # --- Static paths (must be before /{lead_id}) ---
 
+@router.post("/recalculate-scores")
+async def recalculate_lead_scores(
+    current_user: dict = Depends(require_permissions(["leads:update"])),
+):
+    """Recalculate all workspace lead scores using current AI scoring weights."""
+    from app.services.automation_service import compute_lead_score
+
+    org_id = current_user.get("organization_id")
+    ai_doc = await MongoDB.get_collection("ai_settings").find_one({"organization_id": org_id})
+    scoring_rules = (ai_doc or {}).get("scoring") or {}
+    leads_coll = MongoDB.get_collection("leads")
+    cursor = leads_coll.find({"organization_id": org_id, "deleted_at": None})
+    updated = 0
+    now = datetime.utcnow().isoformat()
+    async for doc in cursor:
+        new_score = compute_lead_score(doc, scoring_rules)
+        await leads_coll.update_one(
+            {"_id": doc["_id"]},
+            {"$set": {"score": new_score, "updated_at": now}},
+        )
+        updated += 1
+    return {"updated": updated, "scoring": scoring_rules}
+
+
 @router.get("/stats")
 async def get_lead_stats(
     current_user: dict = Depends(require_permissions(["leads:read"])),

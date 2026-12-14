@@ -15,6 +15,43 @@ from app.db.mongodb import MongoDB
 logger = logging.getLogger(__name__)
 
 
+async def _ensure_free_ai_provider(org_id: str | None) -> None:
+    from app.services.ai.providers import FREE_BUILTIN_MODELS
+
+    coll = MongoDB.get_collection("ai_providers")
+    now_iso = datetime.utcnow().isoformat()
+
+    if await coll.count_documents({"organization_id": None}) == 0:
+        await coll.insert_one({
+            "organization_id": None,
+            "name": "Outflo Free AI (Keyless)",
+            "provider_type": "free",
+            "base_url": "https://text.pollinations.ai",
+            "api_key": None,
+            "is_active": True,
+            "is_default": True,
+            "models": list(FREE_BUILTIN_MODELS),
+            "selected_model": "outflo-free-v1",
+            "created_at": now_iso,
+            "updated_at": now_iso,
+        })
+
+    if org_id and await coll.count_documents({"organization_id": org_id}) == 0:
+        await coll.insert_one({
+            "organization_id": org_id,
+            "name": "Outflo Free AI (Keyless)",
+            "provider_type": "free",
+            "base_url": "https://text.pollinations.ai",
+            "api_key": None,
+            "is_active": True,
+            "is_default": True,
+            "models": list(FREE_BUILTIN_MODELS),
+            "selected_model": "outflo-free-v1",
+            "created_at": now_iso,
+            "updated_at": now_iso,
+        })
+
+
 async def seed_initial_local_data() -> None:
     if not getattr(settings, "auto_seed_demo", True):
         return
@@ -40,6 +77,9 @@ async def seed_initial_local_data() -> None:
                     "is_verified": True,
                 }},
             )
+        await _ensure_free_ai_provider(
+            str(existing_admin["organization_id"]) if existing_admin.get("organization_id") else None
+        )
         return
 
     existing_org = await orgs_coll.find_one({"slug": "ssp-demo-org"})
@@ -132,4 +172,6 @@ async def seed_initial_local_data() -> None:
             },
         ])
 
-    logger.info("Seeded initial demo organization, users, and plans for zero-touch startup")
+    await _ensure_free_ai_provider(org_id)
+
+    logger.info("Seeded initial demo organization, users, plans, and keyless Free AI provider for zero-touch startup")

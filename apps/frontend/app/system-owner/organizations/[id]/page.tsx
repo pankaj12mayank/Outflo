@@ -130,7 +130,7 @@ export default function OrganizationDetailPage() {
                   <button
                     type="button"
                     onClick={() => toggleMember(m.user_id, m.is_active === false)}
-                    className="text-xs text-purple-400 hover:underline"
+                    className="text-xs text-sky-400 hover:underline"
                   >
                     {m.is_active !== false ? "Deactivate" : "Activate"}
                   </button>

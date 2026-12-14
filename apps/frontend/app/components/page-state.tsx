@@ -6,7 +6,7 @@ import { Button } from "@/app/components/ui/button";
 export function PageLoading({ label = "Loading..." }: { label?: string }) {
   return (
     <div className="flex flex-col items-center justify-center gap-3 py-16 text-gray-400">
-      <Loader2 className="w-8 h-8 animate-spin text-purple-400" />
+      <Loader2 className="w-8 h-8 animate-spin text-sky-400" />
       <p className="text-sm">{label}</p>
     </div>
   );
