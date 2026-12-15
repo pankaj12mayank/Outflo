@@ -421,6 +421,7 @@ function Field({
 function assetUrl(path: string) {
   if (!path) return "";
   if (path.startsWith("http")) return path;
+  if (process.env.NEXT_PUBLIC_USE_INTERNAL_PROXY === "1") return path;
   const base = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
   return `${base.replace(/\/$/, "")}${path}`;
 }

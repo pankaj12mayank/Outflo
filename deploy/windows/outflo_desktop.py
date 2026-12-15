@@ -184,7 +184,7 @@ def _configure_environment() -> None:
     os.environ.setdefault("LOCAL_DB_PATH", str(data_dir / "outflo_local.db"))
     os.environ.setdefault("AUTO_SEED_DEMO", "true")
     os.environ.setdefault("OUTFLO_STORAGE_DIR", str(data_dir / "storage"))
-    os.environ.setdefault("NEXT_PUBLIC_API_URL", "http://127.0.0.1:8000")
+    os.environ.setdefault("NEXT_PUBLIC_USE_INTERNAL_PROXY", "1")
 
     backend_dir = _backend_root()
     if backend_dir and str(backend_dir) not in sys.path:
@@ -225,6 +225,7 @@ class DesktopSupervisor:
         env["PORT"] = str(self.ui_port)
         env["HOSTNAME"] = "127.0.0.1"
         env["NODE_ENV"] = "production"
+        env["OUTFLO_INTERNAL_API_URL"] = f"http://127.0.0.1:{self.api_port}"
         env["NEXT_PUBLIC_API_URL"] = f"http://127.0.0.1:{self.api_port}"
 
         creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -273,6 +274,7 @@ def main() -> int:
         api_port = args.api_port if existing_api else _find_free_port(args.api_port)
         ui_port = _find_free_port(args.ui_port)
 
+    os.environ["OUTFLO_INTERNAL_API_URL"] = f"http://127.0.0.1:{api_port}"
     os.environ["NEXT_PUBLIC_API_URL"] = f"http://127.0.0.1:{api_port}"
 
     supervisor = DesktopSupervisor(api_port=api_port, ui_port=ui_port)
@@ -329,6 +331,7 @@ def main() -> int:
         if browser:
             data_profile = _app_data_dir() / "browser-profile"
             data_profile.mkdir(parents=True, exist_ok=True)
+            launched_at = time.time()
             proc = subprocess.Popen([
                 browser,
                 f"--app={target_url}",
@@ -337,9 +340,14 @@ def main() -> int:
             ])
             if not (existing_api and existing_ui):
                 proc.wait()
-                supervisor.stop()
-            return 0
-        webbrowser.open(target_url)
+                # If browser delegated immediately to an existing instance (< 3s), keep internal engine running cleanly
+                if (time.time() - launched_at) >= 3.0:
+                    supervisor.stop()
+                    return 0
+            else:
+                return 0
+        else:
+            webbrowser.open(target_url)
 
     if existing_api and existing_ui:
         return 0

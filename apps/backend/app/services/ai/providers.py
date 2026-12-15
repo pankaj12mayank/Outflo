@@ -184,7 +184,7 @@ class FreeBuiltInProvider(AIProvider):
     def _extract_field(text: str, label: str, default: str = "") -> str:
         import re
 
-        match = re.search(rf"{re.escape(label)}\s*:\s*([^\n]+)", text, re.IGNORECASE)
+        match = re.search(rf"{re.escape(label)}\s*:\s*([^\n|]+)", text, re.IGNORECASE)
         return match.group(1).strip() if match else default
 
     def _synthesize_offline(self, request: AIRequest) -> str:

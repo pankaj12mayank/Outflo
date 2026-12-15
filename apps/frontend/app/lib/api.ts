@@ -9,11 +9,16 @@ import {
   saveCachedGet,
 } from "@/app/lib/offline-sync";
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ||
-  (typeof window !== "undefined"
-    ? `${window.location.protocol}//${window.location.hostname}:8000`
-    : "http://127.0.0.1:8000");
+const USE_INTERNAL_PROXY = process.env.NEXT_PUBLIC_USE_INTERNAL_PROXY === "1";
+
+const API_BASE_URL = USE_INTERNAL_PROXY
+  ? typeof window !== "undefined"
+    ? ""
+    : process.env.OUTFLO_INTERNAL_API_URL || "http://127.0.0.1:8000"
+  : process.env.NEXT_PUBLIC_API_URL ||
+    (typeof window !== "undefined"
+      ? `${window.location.protocol}//${window.location.hostname}:8000`
+      : "http://127.0.0.1:8000");
 
 const api = axios.create({
   baseURL: API_BASE_URL,

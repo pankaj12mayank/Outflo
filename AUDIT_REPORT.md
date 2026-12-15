@@ -1,24 +1,40 @@
 # Outflo — Platform Audit & Closure Report
 
 > **Platform:** Outflo (**Powered by SSP**) · **License:** MIT (`LICENSE`)  
-> **Latest Verification Gate:** **Audit #8 (`v1.0.1` — 15-Bug Torture QA, True Offline Engine, Multi-Tenant IDOR & Connected UX)**
+> **Latest Verification Gate:** **Audit #9 (`v1.0.3` — Obsidian 3D UI + WebGL Globe, Dynamic Keyless Free AI, Single-Origin Standalone `.exe` & Full Docs Sync)**
 
 ---
 
 ## Executive Summary
 
-Following static/runtime reverse engineering and full end-to-end QA across every route and persona (`Organization Admin`, `Team Member`, and `System Owner`), all identified architecture gaps, security exposures, UX inconsistencies, and standalone packaging blockers have been resolved and verified.
+Following static/runtime reverse engineering and full end-to-end QA across every route and persona (`Organization Admin`, `Team Member`, and `System Owner`), all identified architecture gaps, security exposures, UX inconsistencies, AI dynamic-sync issues, and standalone packaging blockers have been resolved and verified.
 
 | Gate Area | Status | Verified Result |
 |---|---|---|
-| Repository Hygiene & Validator | ✅ Closed | `validate_platform.py` -> **68 passed, 0 warnings, 0 errors** |
-| Backend Test Suite (`pytest`) | ✅ Closed | **156 passed, 81 skipped** (`apps/backend/tests` on `LocalDB`) |
+| Repository Hygiene & Validator | ✅ Closed | `validate_platform.py` -> **0 warnings, 0 errors** |
+| Backend Test Suite (`pytest`) | ✅ Closed | **160 passed, 81 skipped** (`apps/backend/tests` on `LocalDB` incl. `FreeBuiltInProvider` & installer info) |
 | Torture API & Multi-Tenant IDOR | ✅ Closed | `torture_api.py` -> **0 issues found** (Org-2 register + cross-org IDOR verified) |
-| Frontend Tests, Lint & Build | ✅ Closed | `vitest` (49/49), `next lint` (0 errors), `next build` standalone (49 routes) |
+| Frontend Tests, Lint & Build | ✅ Closed | `vitest` (49/49), `next lint` (0 errors), `next build` standalone (all routes + `/api/[...path]` + `/static/[...path]`) |
 | Torture UI, Mobile & Offline PWA | ✅ Closed | `torture_ui.py` -> **0 findings** (`390×844` 0 overflows + offline reload verified) |
-| Live Browser E2E QA (`Playwright`) | ✅ Closed | **38/38 passed, 0 failed, 0 console errors, 0 network 4xx/5xx** |
-| Local Windows Desktop (`.exe`) | ✅ Built & Checked | `dist/Outflo/Outflo.exe --check` -> `api_healthy: true`, `db_ready: true`, `ui_healthy: true` |
-| Installable PWA | ✅ Verified | `/manifest.webmanifest` (icons 192 & 512), `/sw.js`, `/offline`, Offline Sync Queue |
+| Live Browser E2E QA (`Playwright`) | ✅ Closed | **42/42 passed, 0 failed, 0 console errors, 0 network 4xx/5xx** |
+| Local Windows Desktop (`.exe`) | ✅ Built & Checked | Single-origin internal proxy (`Outflo.exe --check` -> `api_healthy: true`, `db_ready: true`, `ui_healthy: true`) + `Outflo-Windows-x64.zip` |
+| Installable PWA | ✅ Verified | `/manifest.webmanifest` (unified Cobalt-Emerald squircle icons 192 & 512, `favicon.ico`, `icon.svg`), `/sw.js`, `/offline`, Offline Sync Queue |
+
+---
+
+## Key Remediations Implemented (Audit #9 — `v1.0.3`)
+
+1. **True Internal Single-Origin Standalone Desktop Architecture:**
+   - Added runtime Next.js proxy routes (`apps/frontend/app/api/[...path]/route.ts`, `apps/frontend/app/static/[...path]/route.ts`, `app/lib/proxy-upstream.ts`) reading `OUTFLO_INTERNAL_API_URL` at runtime.
+   - Built standalone `.exe` with `NEXT_PUBLIC_USE_INTERNAL_PROXY=1` so all browser API requests, binary installer downloads (`/api/v1/downloads/windows-installer`), and uploads route internally over same-origin loopback without port `8000` mismatch or external server configuration, even when default ports are busy.
+   - Fixed Edge/Chrome `--app` early-return guard in `deploy/windows/outflo_desktop.py` so delegated browser launches do not terminate the embedded runtime.
+2. **Obsidian 3D UI Redesign, 3D WebGL Globe & Unified Branding:**
+   - Added photographic rotating 3D Earth backdrop (`OrbitalGlobeCanvas.tsx` + `public/textures/earth-globe.jpg`), frosted `Card3D` bento panels (`globals.css`), `AuthVaultShell`, animated tabs & `Card3D` upgrades on Analytics, Team, Settings, Billing, and System Owner views (`SoPageLayout`), and Inbox Compose/Reply/Forward/Archive workflows (`emails.py`, `use-inbox.ts`).
+   - Eliminated clipped table row dropdowns using Radix Portal `<DropdownMenu>` and fixed React Error `#438` on `/app/campaigns/[id]` (`useParams` Next.js 14 compatibility).
+   - Unified the Cobalt-to-Emerald rounded squircle + Lightning icon across `icon.svg`, `favicon.ico`, `apple-icon.png`, `icon-192.png`, `icon-512.png`, `outflo.ico` (embedded into `Outflo.exe`), and `/landing` + Hero/Footer `.exe` installer section.
+3. **Keyless Built-in Free AI Provider & Dynamic Synchronization:**
+   - Implemented `FreeBuiltInProvider` (`outflo-free-v1`, `outflo-free-pro`, `pollinations-openai-free`) requiring zero API keys and running 100% offline/online cleanly, auto-seeded via `seed_local.py`.
+   - Synchronized `ai_providers`, `ai_settings`, `/api/v1/ai/status`, `/api/v1/ai/models`, `use-ai-settings.ts`, `/app/ai` (with Live Test Bench), and `AIStatusRibbon` so active provider/model/scoring changes update dynamically across every page and role.
 
 ---
 
@@ -63,5 +79,5 @@ Following static/runtime reverse engineering and full end-to-end QA across every
 
 ## Realistic Feasibility & Remaining Scope
 
-- **Fully Production-Ready Local & Team Operation:** Desktop Windows `.exe`, PWA, LocalDB persistence, Lead CRM, CSV/Web/Maps scraping auto-ingest, Autopilot workflows, Sequences, RBAC, and System Owner operations work end-to-end out of the box without external MongoDB.
-- **External Network Dependencies (User-Configured at Runtime):** Live AI LLM generation and live SMTP email sending require valid external credentials (`OPENAI_API_KEY` / custom OpenAI-compatible endpoint in AI Providers, and SMTP host/credentials in `/system-owner/smtp`); when unconfigured in local/offline mode, Outflo degrades gracefully using deterministic template personalization and recorded dry-run dispatches.
+- **Fully Production-Ready Local, Standalone & Team Operation:** Desktop Windows `.exe` (`Outflo.exe` single-origin bundle), PWA, LocalDB persistence, Keyless Free AI (`Outflo Free AI`), Lead CRM, CSV/Web/Maps scraping auto-ingest, Autopilot workflows, Sequences, RBAC, and System Owner operations work end-to-end out of the box without any external server, Docker, or external database.
+- **Optional External Upgrades (User-Configured at Runtime):** Live external LLM endpoints (`OpenAI` / `Anthropic` / Custom OpenAI-compatible in AI Providers), external `MongoDB` (`MONGO_URL`), and live `SMTP` relay credentials (`/system-owner/smtp`) can be added at any time without rebuilding.

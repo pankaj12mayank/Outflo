@@ -21,16 +21,16 @@ This script generates secrets, creates `deploy/generated/render.env` + `vercel.e
 
 ## Pre-requisites
 
-First, verify locally:
-```bat
-cd D:\Py_Projects\Outflo
-.\run.bat
+First, verify locally (from repository root):
+```powershell
+.\dist\Outflo\Outflo.exe --check
+# Or dev servers: uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload + npm run dev
 ```
 
-- System Owner: http://localhost:3000/system-owner/login  
-  - Email: `admin@outflo.com`  
-  - Password: `Admin@123`
-- Platform Setup: http://localhost:3000/system-owner/setup
+- Unified Portal Login: http://127.0.0.1:3000/login (routes both Org users and System Owner `admin@outflo.com`)
+  - System Owner Email: `admin@outflo.com`
+  - System Owner Password: `Admin@123` (dev/desktop default — override via `SYSTEM_OWNER_PASSWORD` in production)
+- System Health & Diagnostics: http://127.0.0.1:3000/system-owner/health
 
 ---
 
@@ -169,18 +169,18 @@ Then **Manual Deploy** → Redeploy backend.
 
 ## Part D — System Owner Setup (Points 1–6)
 
-Login: `https://YOUR-APP.vercel.app/system-owner/login`
+Login: `https://YOUR-APP.vercel.app/login` (unified portal automatically routes System Owner emails to `/system-owner/dashboard`)
 
-Then open: **`/system-owner/setup`**
+Then open: **`/system-owner/health`** and **`/system-owner/smtp`**
 
 | # | Task | How |
 |---|------|-----|
-| **1** | MongoDB | Setup → MongoDB status green. Set Atlas URI on Render. |
-| **2** | Real email | Setup → SMTP configs + **Send test email**. |
-| **3** | Campaigns | Create org → leads → campaign → **Launch**. |
-| **4** | Health | Setup → **Run full health check** |
-| **5** | Plans | `/system-owner/plans` — create/edit plans |
-| **6** | Deploy | This guide + env vars on Vercel/Render |
+| **1** | MongoDB / LocalDB | `/system-owner/health` → Database connectivity status green. Set Atlas `MONGO_URL` on Render (or LocalDB fallback locally). |
+| **2** | Real email | `/system-owner/smtp` → SMTP configs + **Send test email**. |
+| **3** | AI Providers | `/system-owner/ai-providers` → Built-in **Outflo Free AI (Keyless)** works immediately, or add OpenAI/Anthropic/Custom keys. |
+| **4** | Campaigns | Create org → leads → campaign / Autopilot → **Launch**. |
+| **5** | Health | `/system-owner/health` → **Run full health check**. |
+| **6** | Plans | `/system-owner/plans` — create/edit plans. |
 
 ### Add SMTP via Swagger
 
@@ -206,12 +206,13 @@ Then open: **`/system-owner/setup`**
 
 ### Auth Flows Test Checklist
 
-- [ ] System owner login  
-- [ ] `/system-owner/setup` — Mongo green  
-- [ ] Test email received  
+- [ ] System owner login (`/login`)  
+- [ ] `/system-owner/health` — Database green  
+- [ ] `/system-owner/smtp` — Test email received  
+- [ ] `/system-owner/ai-providers` — Keyless Free AI or cloud provider active  
 - [ ] Register new org (`/register`)  
 - [ ] Org login (`/login`)  
-- [ ] Forgot password → dev/prod link → reset → login  
+- [ ] Forgot password → reset → login  
 
 ---
 
@@ -311,12 +312,12 @@ Test: login → `/app/ai-providers` → add or select a provider and click **Tes
 ## Quick Reference — URLs After Deploy
 
 ```
-Frontend:  https://YOUR-APP.vercel.app
-Backend:   https://outflo-api.onrender.com
-API Docs:  https://outflo-api.onrender.com/docs
-SO Login:  https://YOUR-APP.vercel.app/system-owner/login
-SO Setup:  https://YOUR-APP.vercel.app/system-owner/setup
-Health:    https://outflo-api.onrender.com/api/v1/ready
+Frontend:   https://YOUR-APP.vercel.app
+Backend:    https://outflo-api.onrender.com
+API Docs:   https://outflo-api.onrender.com/docs
+Unified UI: https://YOUR-APP.vercel.app/login
+SO Health:  https://YOUR-APP.vercel.app/system-owner/health
+API Health: https://outflo-api.onrender.com/api/v1/ready
 ```
 
 ---
@@ -325,8 +326,9 @@ Health:    https://outflo-api.onrender.com/api/v1/ready
 
 - `apps/frontend/vercel.json` — Vercel hints  
 - `apps/backend/render.yaml` — Render Blueprint (optional)  
+- `deploy/windows/build_exe.ps1` — Standalone Windows `.exe` package builder  
 - `docs/DEPLOY_VERCEL_RENDER.md` — this guide  
 
 ---
 
-**Last updated:** May 2026 — Outflo MVP stack (Next.js 14 + FastAPI + MongoDB)
+**Last updated:** December 2026 — Outflo `v1.0.3` (Powered by SSP · Next.js 14 Standalone + FastAPI + LocalDB/MongoDB)

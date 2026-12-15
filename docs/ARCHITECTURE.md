@@ -10,19 +10,22 @@
 
 ```text
 +-----------------------------------------------------------------------+
-|                       Client Surface (Browser / PWA / .exe)           |
+|              Single-Origin Client Surface (Browser / PWA / .exe)      |
 |  Next.js 14 App Router (apps/frontend)                                |
-|  - SSP Obsidian 3D UI, Radix Select & Dialog Portals, FilterBar       |
+|  - SSP Obsidian 3D UI, OrbitalGlobeCanvas (WebGL Earth), Card3D       |
+|  - Radix Portal Dropdowns/Selects/Modals, AIStatusRibbon, FilterBar   |
 |  - Command Palette (Cmd/Ctrl+K), Bottom-Right Toast Stack             |
 |  - PWA: manifest.webmanifest, public/sw.js, /offline fallback         |
+|  - Internal Proxy: /api/[...path] & /static/[...path] (Runtime)       |
 +-----------------------------------+-----------------------------------+
-                                    | HTTPS / REST JSON (Bearer JWT)
+                                    | Internal Loopback / REST JSON
 +-----------------------------------v-----------------------------------+
-|                     Backend API & Scheduler (apps/backend)            |
+|                  Embedded Backend API & Scheduler (apps/backend)       |
 |  FastAPI + ASGI Middlewares (CORSMiddleware outermost -> RateLimit -> |
 |  RequestLogging -> ErrorHandling -> SecurityHeaders)                  |
-|  - 349 Versioned Endpoints (/api/v1/*)                                |
+|  - Versioned Endpoints (/api/v1/*) + Installer Asset Route            |
 |  - Dual Auth: Organization RBAC + Isolated System Owner JWT           |
+|  - Keyless Built-In Free AI + OpenAI/Anthropic/Custom Providers       |
 |  - Automation Engine (services/automation_service.py)                 |
 |  - APScheduler Worker (tasks/scheduler.py)                            |
 +-----------------------------------+-----------------------------------+
@@ -69,13 +72,13 @@ Outflo/
 │       │   │   ├── premium/            # Radix Modal, ConfirmModal, Pagination, Sections
 │       │   │   └── toast/              # Bottom-right Portal ToastViewport + Store
 │       │   ├── hooks/                  # React Query hooks & unified useAuth / usePermission
-│       │   ├── lib/                    # Axios API client, public route classification
+│       │   ├── lib/                    # Axios offline-sync client & runtime proxy (/api/*, /static/*)
 │       │   ├── manifest.ts             # Dynamic PWA /manifest.webmanifest
 │       │   ├── offline/                # Offline PWA fallback page
-│       │   └── landing/, login/, register/
+│       │   └── landing/, login/, register/, api/[...path]/, static/[...path]/, icon.svg
 │       ├── middleware.ts               # Host-preserving Edge redirect & cookie gate
 │       ├── next.config.js              # Standalone output enabled for Windows packaging
-│       ├── public/sw.js & icons/       # Service worker + PNG PWA icons (192x192, 512x512)
+│       ├── public/sw.js, favicon.ico, icons/ & textures/earth-globe.jpg
 │       └── tests/                      # Vitest unit & component tests
 ├── deploy/
 │   └── windows/
@@ -108,5 +111,9 @@ Outflo/
 - `automation/autopilot` creates a Campaign + 3-step Drip Sequence, enriches leads (`enrich_lead_real`), generates personalized messages (`personalize_lead_real`), enrolls leads into `sequence_enrollments`, and enqueues background worker tasks dispatched by APScheduler.
 
 ### 3.4 Standalone Windows Executable (`deploy/windows/`)
-- `build_exe.ps1` compiles Next.js in `output: "standalone"` mode, stages `.next/static`, `public/`, and Node.js runtime, and packages everything via PyInstaller (`--onedir`) alongside `app.main` and `local_store`.
-- `outflo_desktop.py` generates per-install random `SECRET_KEY` and `SYSTEM_OWNER_JWT_SECRET` in `%LOCALAPPDATA%\Outflo\desktop_secrets.json`, boots FastAPI in-process, starts Next.js standalone on `127.0.0.1:3000`, and opens Microsoft Edge or Chrome in desktop app mode (`--app`).
+- `build_exe.ps1` compiles Next.js in `output: "standalone"` with `NEXT_PUBLIC_USE_INTERNAL_PROXY=1` (same-origin `/api/*`), embeds the unified `--icon` (`outflo.ico`), packages everything via PyInstaller (`--onedir`) alongside `app.main` and `local_store`, runs `Outflo.exe --check`, and outputs `dist/Outflo-Windows-x64.zip` + `.sha256`.
+- `outflo_desktop.py` generates per-install random `SECRET_KEY` and `SYSTEM_OWNER_JWT_SECRET` in `%LOCALAPPDATA%\Outflo\desktop_secrets.json`, boots FastAPI internally on any free loopback port (`_find_free_port`), starts Next.js standalone with `OUTFLO_INTERNAL_API_URL` pointed at that internal backend, and opens Microsoft Edge or Chrome in desktop app mode (`--app`) — requiring zero external servers or port configuration.
+
+### 3.5 Dynamic Keyless Free AI & Scoring Engine (`services/ai/`)
+- `FreeBuiltInProvider` (`outflo-free-v1`, `outflo-free-pro`, `pollinations-openai-free`) executes zero-key email generation, personalization, website analysis, and reply classification locally offline and online.
+- `ai_settings`, `ai_providers`, `GET /api/v1/ai/status`, `GET /api/v1/ai/models`, and `AIStatusRibbon` stay synchronized dynamically across all roles and pages.

@@ -20,13 +20,16 @@ if (Test-Path $StageDir) { Remove-Item -Recurse -Force $StageDir }
 New-Item -ItemType Directory -Force -Path $StageDir | Out-Null
 
 if (-not $SkipFrontendBuild) {
-  Write-Host "==> [2/5] Building Next.js standalone PWA frontend..."
+  Write-Host "==> [2/5] Building Next.js standalone PWA frontend (internal single-origin proxy mode)..."
   Push-Location $FrontendDir
   try {
-    $env:NEXT_PUBLIC_API_URL = "http://127.0.0.1:8000"
+    $env:NEXT_PUBLIC_USE_INTERNAL_PROXY = "1"
+    $env:NEXT_PUBLIC_API_URL = ""
     npm run build
     if ($LASTEXITCODE -ne 0) { throw "Frontend build failed" }
   } finally {
+    Remove-Item Env:NEXT_PUBLIC_USE_INTERNAL_PROXY -ErrorAction SilentlyContinue
+    Remove-Item Env:NEXT_PUBLIC_API_URL -ErrorAction SilentlyContinue
     Pop-Location
   }
 }

@@ -1,61 +1,67 @@
 <div align="center">
 
+<img src="apps/frontend/app/icon.svg" alt="Outflo Logo" width="72" height="72" />
+
 # ⚡ Outflo — Autonomous AI Outreach Platform
 
-### **Powered by SSP** · Local Windows Desktop App (`.exe`) · Progressive Web App (PWA)
+### **Powered by SSP** · Standalone Windows Desktop App (`Outflo.exe`) · Progressive Web App (PWA)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-7c3aed.svg)](LICENSE)
-[![Powered by SSP](https://img.shields.io/badge/Powered%20by-SSP-6d28d9.svg)](#credits--license)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20.exe%20%7C%20PWA%20%7C%20Web-059669.svg)](#quick-start)
-[![Backend](https://img.shields.io/badge/Backend-FastAPI%20%2B%20LocalDB%2FMongoDB-0284c7.svg)](docs/ARCHITECTURE.md)
-[![Frontend](https://img.shields.io/badge/Frontend-Next.js%2014%20App%20Router-111827.svg)](docs/ARCHITECTURE.md)
+[![Powered by SSP](https://img.shields.io/badge/Powered%20by-SSP-2563eb.svg)](#credits--license)
+[![Release](https://img.shields.io/badge/Release-Windows%20.exe%20Installer-059669.svg)](https://github.com/pankaj12mayank/Outflo/releases/latest)
+[![AI Engine](https://img.shields.io/badge/AI-Free%20Keyless%20%2B%20OpenAI%20%2B%20Anthropic-0ea5e9.svg)](#free-keyless-ai--dynamic-scoring-engine)
+[![Architecture](https://img.shields.io/badge/Stack-Next.js%2014%20Standalone%20%2B%20FastAPI%20%2B%20LocalDB-111827.svg)](docs/ARCHITECTURE.md)
 
-An end-to-end B2B lead discovery, real website enrichment, AI copywriting, multi-step drip sequencing, and outreach automation workspace — architected to eliminate **90%+ of manual outbound setup** via the **Zero-Touch Autopilot** engine, packaged for **offline-ready PWA** browsers and a **standalone Local Windows `.exe`**.
+An end-to-end B2B lead discovery, real website enrichment, **keyless built-in AI copywriting**, multi-step drip sequencing, and outreach automation workspace — architected to eliminate **90%+ of manual outbound setup** via the **Zero-Touch Autopilot** engine. Runs **100% standalone on Windows (`Outflo.exe`) with zero external servers** and installs cleanly as an **offline-first PWA**.
 
 </div>
 
 ---
 
-## ✨ Key Capabilities
+## ✨ Key Highlights
 
-- **🤖 Zero-Touch Autopilot (`/app/automation`):** One-click end-to-end pipeline connecting scraping/discovery → automatic CRM ingest & deduplication → domain/website metadata enrichment → AI personalization → sequence creation & lead enrollment → background APScheduler email drip execution.
-- **🎯 Multi-Source Lead Discovery (`/app/scraping`):** Google Maps Business Scraper, Website Contact Crawler, LinkedIn Enrichment, and Smart CSV Column Mapper — auto-ingesting directly into deduplicated CRM leads.
-- **📊 Deep Obsidian Cobalt-Emerald UI:** Interactive `OrbitalGlobeCanvas` hero, `Card3D` volumetric glass bento surfaces (`#0f172a/60`, `20px` blur), `Plus Jakarta Sans` + `Inter` + `JetBrains Mono` bundled offline fonts, Cobalt-to-Emerald CTAs (`#2563eb -> #059669`), Split-Vault Auth pages, global React Query network progress bar, consolidated bottom-right toast stack, Radix UI Portal dropdowns/selects/modals (eliminating all table clipping), Inbox Compose/Reply/Forward/Archive workflows, animated Analytics tabs with CSV export, and `⌘K` / `Ctrl+K` Command Palette.
-- **🗄️ Zero-Config Persistent `LocalDB` + Optional MongoDB:** Automatic pure-Python SQLite Motor-compatible storage (`%LOCALAPPDATA%\Outflo\outflo_local.db`) with WAL tuning, `start_session()` transaction shim, and automatic fallback when `mongod` is unavailable.
-- **🌐 100% True Offline Engine (Web PWA + `.exe`):** Offline-first Service Worker (`/sw.js`) caches authenticated `/app/*` workspace shells, static chunks, and offline fallback; Axios read-cache (`localStorage`) + automatic offline mutation queue (`OfflineStatusBanner`) replay edits cleanly on reconnect; backend scrapers (`Edge/Chrome` fallback) & enrichment synthesize deterministic offline intelligence when external DNS/SMTP is unreachable; desktop `.exe` auto-negotiates free ports and detects already-running instances.
-- **🤝 Connected Habit-Forming UX Workflows:** 1-click **Create Workspace Now** onboarding on `/register`, interactive Dashboard **Connected Revenue Pipeline** checklist, clickable **Lead Intelligence Modal** (`Enrich Now` · `Launch Autopilot` · `Book Meeting`), unified Radix dialogs across Campaigns/Sequences/Calendar/Leads, and 1-click **Schedule Follow-Up** in Inbox.
-- **🖥️ Standalone Windows `.exe` + Installable PWA:** Ships as a self-contained Windows desktop bundle (`deploy/windows/build_exe.ps1` → `dist/Outflo/Outflo.exe`) launching FastAPI + Next.js Standalone + Edge/Chrome App Window mode, plus full PWA support (`/manifest.webmanifest`, `/sw.js`, `/offline`).
-- **🔐 Role-Based Access & System Owner Console:** Fine-grained RBAC across `organization_admin`, `team_member`, and isolated `system_owner` admin console (`/system-owner/dashboard`, billing, SMTP, email engine templates/triggers, CMS, AI providers, and health diagnostics).
+- **🖥️ Zero-External-Server Standalone Desktop (`Outflo.exe`):** Ships with an embedded FastAPI backend, `APScheduler` automation worker, persistent SQLite-backed `LocalDB`, bundled Node.js + Next.js Standalone runtime, and runtime **single-origin proxy (`/api/[...path]`, `/static/[...path]`)**. Even if default ports are busy, `Outflo.exe` automatically binds free loopback ports and runs completely self-contained with zero Docker, MongoDB, Python, or Node.js installation required.
+- **🤖 Built-in Free Keyless AI + Live Provider Sync (`/app/ai`, `/app/ai-providers`):** Works out of the box **without any API key** via **Outflo Free AI (`outflo-free-v1`, `outflo-free-pro`, `pollinations-openai-free`)** for cold email generation, personalization, reply classification, and website analysis. Dynamically switches between Free AI, OpenAI, Anthropic, or Custom OpenAI-compatible endpoints and syncs live across every workspace page via `AIStatusRibbon`.
+- **🌌 Deep Obsidian 3D UI & Interactive WebGL Earth Globe:** Matching the modern obsidian glass aesthetic (`#050508` base, `#0f172a/60` frosted `Card3D` panels, Cobalt-to-Emerald `#2563eb -> #059669` CTAs), rotating photographic WebGL globe (`OrbitalGlobeCanvas`), unified squircle Lightning icon across browser favicon / PWA / `.exe`, Radix Portal dropdowns/modals (zero table clipping), global `⌘K` Command Palette, and consolidated bottom-right toast stack.
+- **🚀 Zero-Touch Autopilot (`90%+` Automated):** One-click pipeline connecting multi-source lead discovery → CRM auto-ingest & deduplication → dynamic lead scoring (`Hot ≥ 75` / `Warm ≥ 50`) → AI personalization → multi-step sequence enrollment → background email dispatch & reply auto-pause.
+- **🌐 100% True Offline Engine:** Offline-first Service Worker (`/sw.js`), Axios read-through cache, queued offline mutation replay (`OfflineStatusBanner`), and local-first Edge/Chrome scraping & enrichment fallbacks.
+- **🔐 Role-Based Portals:** Fine-grained RBAC across `organization_admin`, `team_member`, and isolated `system_owner` operations (`/system-owner/dashboard`, billing, SMTP, email templates/triggers, CMS, AI providers, and health diagnostics).
 
 ---
 
-## 📸 Platform Screenshots (Redesigned 3D UI)
+## 📸 Live Application Screenshots
 
-### Public Landing & Volumetric Obsidian Auth
+### Landing Experience, 3D WebGL Globe & Direct `.exe` Installer
 
-| Landing Page (`Powered by SSP` · `MIT`) | Sign In (`3D Obsidian Card`) |
+| Landing Hero (`OrbitalGlobeCanvas` · `Powered by SSP`) | Dedicated Windows `.exe` Installer Section (`#download`) |
 |---|---|
-| ![Outflo Landing Page](docs/screenshots/01-landing.png) | ![Outflo Login](docs/screenshots/02-login.png) |
+| ![Outflo Landing Page](docs/screenshots/01-landing.png) | ![Outflo Windows Installer](docs/screenshots/01b-landing-download.png) |
 
-### Organization Workspace & Zero-Touch Automation
+### Obsidian Vault Auth & Executive Workspace
 
-| Executive Dashboard | Zero-Touch Autopilot (`92% Automated`) |
+| Split-Vault Sign In (`/login`) | Executive Dashboard (`/app/dashboard`) |
 |---|---|
-| ![Outflo Dashboard](docs/screenshots/03-dashboard.png) | ![Outflo Autopilot](docs/screenshots/04-autopilot.png) |
+| ![Outflo Login](docs/screenshots/02-login.png) | ![Outflo Dashboard](docs/screenshots/03-dashboard.png) |
 
-| Leads CRM + Bottom-Right Toast Stack | Outreach Campaigns (`FilterBar` + `Pagination`) |
+| Zero-Touch Autopilot (`/app/automation`) | Leads CRM + Portal Menu + Toast (`/app/leads`) |
 |---|---|
-| ![Outflo Leads CRM](docs/screenshots/05-leads.png) | ![Outflo Campaigns](docs/screenshots/06-campaigns.png) |
+| ![Outflo Autopilot](docs/screenshots/04-autopilot.png) | ![Outflo Leads CRM](docs/screenshots/05-leads.png) |
 
-| Automated Drip Sequences | Analytics (`6 Animated Tabs`) |
+| Outreach Campaigns (`/app/campaigns`) | Automated Drip Sequences (`/app/sequences`) |
 |---|---|
-| ![Outflo Sequences](docs/screenshots/07-sequences.png) | ![Outflo Analytics](docs/screenshots/08-analytics.png) |
+| ![Outflo Campaigns](docs/screenshots/06-campaigns.png) | ![Outflo Sequences](docs/screenshots/07-sequences.png) |
+
+### AI Studio (Keyless Free AI), Analytics, Unified Inbox & Command Palette
+
+| AI Studio & Live Test Bench (`Outflo Free AI`) | Analytics (`6 Animated Tabs` + CSV Export) |
+|---|---|
+| ![Outflo AI Studio](docs/screenshots/11-ai-studio.png) | ![Outflo Analytics](docs/screenshots/08-analytics.png) |
 
 | Unified Inbox (`Compose/Reply/Forward/Archive`) | `⌘K` Global Command Palette |
 |---|---|
 | ![Outflo Inbox](docs/screenshots/10-inbox.png) | ![Outflo Command Palette](docs/screenshots/08-command-palette.png) |
 
-### System Owner Operations Console
+### System Owner Operations Portal
 
 | System Owner Dashboard (`admin@outflo.com`) |
 |---|
@@ -65,31 +71,36 @@ An end-to-end B2B lead discovery, real website enrichment, AI copywriting, multi
 
 ## 🚀 Quick Start
 
-### Option 1 — Local Windows Desktop App (`Outflo.exe`, Zero External Dependencies)
+### Option 1 — Standalone Windows Desktop App (`Outflo.exe`, Recommended)
 
-**Download Prebuilt Release (Recommended):**
-Download **`Outflo-Windows-x64.zip`** from [**GitHub Releases**](https://github.com/pankaj12mayank/Outflo/releases), extract it anywhere on Windows, and double-click **`Outflo.exe`** (automatically built & verified via `.github/workflows/release-windows.yml`).
+No external backend server, database, Python, or Node.js required.
 
-**Or build from source:**
+1. Download **`Outflo-Windows-x64.zip`** directly from the [**Landing Page (`#download`)**](/landing#download) or [**GitHub Releases**](https://github.com/pankaj12mayank/Outflo/releases/latest).
+2. Extract anywhere on Windows and double-click **`Outflo.exe`**.
+   - Embedded FastAPI + `APScheduler` + SQLite `LocalDB` (`%LOCALAPPDATA%\Outflo\outflo_local.db`) + Next.js Standalone boot internally on a single loopback origin (`OUTFLO_INTERNAL_API_URL`) and launch a native desktop app window (`msedge --app` / `chrome --app`).
+
+**Or build `Outflo.exe` + `.zip` + `.sha256` from source:**
 
 ```powershell
 # From repository root
 powershell -ExecutionPolicy Bypass -File deploy\windows\build_exe.ps1
 ```
 
-Launch the desktop app (opens native Edge/Chrome `--app` window and persists all data in `%LOCALAPPDATA%\Outflo\outflo_local.db`):
-
+Useful Desktop CLI commands:
 ```powershell
+# Launch desktop app window
 .\dist\Outflo\Outflo.exe
-```
 
-Useful CLI flags for CI/diagnostics:
-- `.\dist\Outflo\Outflo.exe --check` — Starts FastAPI + Standalone UI + LocalDB, runs `/health` and `/api/v1/ready`, prints JSON verification report, and exits cleanly.
-- `.\dist\Outflo\Outflo.exe --no-browser` — Keeps local API (`127.0.0.1:8000`) & PWA UI (`127.0.0.1:3000`) running headlessly without opening a browser window.
+# Run headless self-check (prints JSON report: api_healthy, db_ready, ui_healthy)
+.\dist\Outflo\Outflo.exe --check
+
+# Run cleanly on custom internal ports without opening a window
+.\dist\Outflo\Outflo.exe --no-browser --api-port 18088 --ui-port 13088
+```
 
 ---
 
-### Option 2 — Development Mode (Web + PWA)
+### Option 2 — Local Developer Mode (Web + PWA)
 
 **1. Install dependencies:**
 
@@ -97,12 +108,12 @@ Useful CLI flags for CI/diagnostics:
 # Backend (Python 3.11+)
 pip install -r apps/backend/requirements.txt
 
-# Frontend (Node.js 18+)
+# Frontend (Node.js 18+/20+)
 cd apps/frontend
 npm install
 ```
 
-**2. Run Backend & Frontend (zero external MongoDB required — `LocalDB` activates automatically if MongoDB is absent):**
+**2. Run Backend & Frontend (`LocalDB` activates automatically if MongoDB is not running):**
 
 ```powershell
 # Terminal 1: FastAPI API + APScheduler
@@ -114,41 +125,43 @@ cd apps/frontend
 npm run dev
 ```
 
-Open [http://127.0.0.1:3000](http://127.0.0.1:3000) (or install as a PWA directly from Chrome/Edge's address bar icon or sidebar topbar **Install App** button).
+Open [http://127.0.0.1:3000/landing](http://127.0.0.1:3000/landing) (or install as a PWA from Edge/Chrome).
 
 ---
 
-## 🔑 Default Development Credentials
+## 🤖 Free Keyless AI & Dynamic Scoring Engine
 
-Zero-touch seeding initializes a ready workspace automatically on first run:
+Outflo ships with **Outflo Free AI (Keyless)** enabled out of the box alongside support for OpenAI, Anthropic, and Custom OpenAI-compatible gateways:
+
+- **Zero-Key Models:**
+  - `outflo-free-v1` — fast offline cold email generation, personalization, website analysis, and reply intent classification.
+  - `outflo-free-pro` — multi-angle B2B personalization and objection-aware outreach copy.
+  - `pollinations-openai-free` — keyless cloud inference (`text.pollinations.ai`) with automatic offline fallback.
+- **Live Workspace Synchronization:** Switching providers or models in `/app/ai-providers`, `/system-owner/ai-providers`, or `/app/ai` synchronizes `ai_settings`, `ai_providers`, `/api/v1/ai/status`, `/api/v1/ai/models`, and the global **`AIStatusRibbon`** across all views automatically.
+- **Custom Lead Scoring:** Customize `hot_threshold` (`≥ 75`), `warm_threshold` (`≥ 50`), and signal weights in `/app/ai` and recalculate lead scores in bulk via `POST /api/v1/leads/recalculate-scores`.
+
+---
+
+## 🔑 Default Credentials (Zero-Touch Local Seeding)
 
 | Persona | Email | Password | Portal |
 |---|---|---|---|
 | **Organization Admin** | `orgadmin@test.com` | `Test@1234` | `/app/dashboard` |
 | **Team Member** | `teammember@test.com` | `Test@1234` | `/app/dashboard` |
-| **System Owner** | `admin@outflo.com` | `Admin@123` (dev only) | `/system-owner/dashboard` |
+| **System Owner** | `admin@outflo.com` | `Admin@123` (dev/desktop) | `/system-owner/dashboard` |
 
 > [!IMPORTANT]
-> For non-desktop/public deployments (`APP_ENV=production`), explicitly configure `SECRET_KEY`, `SYSTEM_OWNER_JWT_SECRET`, and `SYSTEM_OWNER_PASSWORD` via environment variables. Local `.exe` installs automatically generate and persist random 64-char machine secrets in `%LOCALAPPDATA%\Outflo\desktop_secrets.json`.
+> In non-desktop cloud deployments (`APP_ENV=production`), configure `SECRET_KEY`, `SYSTEM_OWNER_JWT_SECRET`, and `SYSTEM_OWNER_PASSWORD` via environment variables. Local `.exe` builds automatically generate and persist random 64-char machine secrets in `%LOCALAPPDATA%\Outflo\desktop_secrets.json`.
 
 ---
 
-## 🧭 Automation Workflow (90%+ Effort Reduction)
-
-1. **Discover** prospects via Google Maps / Website Crawler / CSV Import / LinkedIn (`/app/scraping`).
-2. **Auto-Ingest & Score** — completed jobs automatically deduplicate and score leads (`0–100`) into `leads`.
-3. **One-Click Autopilot** (`/app/automation`) — creates a Campaign, builds a 3-step AI-personalized Drip Sequence, generates bespoke openers/subjects via active AI provider (or deterministic template fallback), enrolls qualified leads, and queues scheduler tasks.
-4. **Execute & Triage** — `APScheduler` background worker enriches pending domains, sends SMTP or simulated outreach, tracks opens/clicks/bounces, and auto-pauses sequences upon prospect reply.
-
----
-
-## 🧪 Verification & Quality Checks
+## 🧪 Verification & Quality Gates
 
 ```powershell
-# 1. Platform structure & RBAC validation (68 checks)
+# 1. Platform structure, RBAC & hygiene validation
 python validate_platform.py
 
-# 2. Backend test suite (FastAPI, LocalDB, RBAC, Automation, API)
+# 2. Backend test suite (FastAPI, LocalDB, RBAC, Automation, Free Keyless AI)
 cd apps/backend
 python -m pytest -q
 
@@ -159,7 +172,16 @@ npm run lint
 npm run build
 ```
 
-See [MANUAL_QA_CHECKLIST.md](MANUAL_QA_CHECKLIST.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for full operational details.
+---
+
+## 📚 Additional Documentation
+
+- [Technical Architecture (`docs/ARCHITECTURE.md`)](docs/ARCHITECTURE.md)
+- [Database Architecture (`docs/DATABASE_ARCHITECTURE.md`)](docs/DATABASE_ARCHITECTURE.md)
+- [Authentication & RBAC (`docs/AUTH_ARCHITECTURE.md`)](docs/AUTH_ARCHITECTURE.md)
+- [Cloud Deployment Guide — Vercel + Render (`docs/DEPLOY_VERCEL_RENDER.md`)](docs/DEPLOY_VERCEL_RENDER.md)
+- [Audit & Closure Report (`AUDIT_REPORT.md`)](AUDIT_REPORT.md)
+- [Pull & Verify QA Checklist (`MANUAL_QA_CHECKLIST.md`)](MANUAL_QA_CHECKLIST.md)
 
 ---
 

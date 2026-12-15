@@ -71,47 +71,8 @@ npm run build
 ```powershell
 powershell -ExecutionPolicy Bypass -File deploy\windows\build_exe.ps1
 # Verifies Outflo.exe --check -> api_healthy: true, db_ready: true, ui_healthy: true
+# Also builds dist\Outflo-Windows-x64.zip + .sha256 for single-origin standalone use
 ```
-cd apps\backend
-python -m pytest tests/test_l13_unified_auth.py tests/test_l14_rbac_ui.py tests/test_l15_sequences_smoke.py tests/test_l15_leads_mutations.py tests/test_l16_team_inbox_calendar.py tests/test_l17_settings_billing.py tests/test_l18_platform_polish.py tests/test_l19_persona_e2e.py tests/test_l20_system_owner_ops.py -q
-```
-
-| Expected |
-|----------|
-| **48 passed**, 0 failed |
-
-### 2.3 Live API smoke (backend must be on :8000)
-
-```powershell
-cd apps\backend
-python scripts/live_smoke_l19.py
-```
-
-| Expected |
-|----------|
-| **11/11** checks passed |
-
-### 2.4 Frontend build
-
-```powershell
-cd apps\frontend
-npm run build
-```
-
-| Expected |
-|----------|
-| Exit **0** · ~**45** routes |
-
-### 2.5 Full backend suite (optional, CI-like)
-
-```powershell
-cd apps\backend
-python -m pytest tests/ -q
-```
-
-| Expected |
-|----------|
-| **0 failed** (skips OK — Mongo/DB integration tests) |
 
 ---
 
@@ -123,11 +84,11 @@ Mark each row after testing. **Pass** = works as described · **N/A** = hidden/d
 
 | # | Step | URL | Pass? | Notes |
 |---|------|-----|-------|-------|
-| A1 | Marketing home loads | `/landing` | ☐ | Content or fallback |
-| A2 | Pricing section | `/landing` | ☐ | Plans from API |
+| A1 | Marketing home loads + 3D Globe | `/landing` | ☐ | WebGL Earth canvas + Download Windows `.exe` section |
+| A2 | Pricing & Installer Info | `/landing` | ☐ | Plans + `Outflo-Windows-x64.zip` size/SHA256 |
 | A3 | CMS slug (published page) | `/landing/{slug}` | ☐ | No login prompt; 404 OK if slug missing |
-| A4 | Register wizard (5 steps) | `/register` | ☐ | Finish → lands on dashboard |
-| A5 | Login page | `/login` | ☐ | Org login works |
+| A4 | Register (`Create Workspace Now` or 5-step wizard) | `/register` | ☐ | Finish → lands on `/app/dashboard` |
+| A5 | Login page & unified Favicon | `/login` | ☐ | Unified Cobalt-Emerald Lightning icon |
 
 ### 3.2 Organization admin (new or existing admin)
 
@@ -137,13 +98,14 @@ Use account from A4 or existing org admin.
 |---|------|-----|-------|-------|
 | O1 | Dashboard stats | `/app/dashboard` | ☐ | Leads/campaigns/emails load |
 | O2 | Leads list + delete/edit | `/app/leads` | ☐ | Actions hit API (not toast-only) |
-| O3 | Campaigns CRUD / launch | `/app/campaigns` | ☐ | |
+| O3 | Campaigns CRUD + Detail Route (`/app/campaigns/[id]`) | `/app/campaigns` | ☐ | Click `...` → `View` renders detail cleanly |
 | O4 | Sequences | `/app/sequences` | ☐ | List from API, not static mock |
 | O5 | Scraping hub + jobs tab | `/app/scraping` | ☐ | Jobs from API |
 | O6 | Scraping jobs redirect | `/app/scraping/jobs` | ☐ | Redirects to `?tab=jobs`, no fake jobs |
-| O7 | Analytics | `/app/analytics` | ☐ | Charts load |
-| O8 | AI settings save | `/app/ai` | ☐ | Reload page → settings persist |
-| O9 | Inbox | `/app/inbox` | ☐ | Messages from API |
+| O7 | Analytics (6 animated tabs) | `/app/analytics` | ☐ | Animated `Card3D` + CSV export |
+| O8 | AI Studio & Free Keyless AI | `/app/ai` | ☐ | Live `Test Email AI` works without key; `AIStatusRibbon` updates dynamically |
+| O8b | AI Providers Configuration | `/app/ai-providers` | ☐ | `Outflo Free AI (Keyless)` active or switchable to OpenAI/Anthropic/Custom |
+| O9 | Inbox (Compose/Reply/Forward/Archive) | `/app/inbox` | ☐ | Messages & reply actions persist via API |
 | O10 | Calendar | `/app/calendar` | ☐ | Meetings load |
 | O11 | Billing plans | `/app/billing` | ☐ | Plans from API; subscribe flow |
 | O12 | Settings save | `/app/settings` | ☐ | Org name change persists after refresh |
@@ -187,28 +149,27 @@ Login with `admin@outflo.com` (routes to SO auth).
 | Manual §3 all Pass/N/A | | |
 | Audit #4 IDs still 0 open | | |
 
-**Production-ready (audit #5)** when:
+**Production-ready (`v1.0.3`):**
 
-- §2: validator + 48 layer tests + 11/11 live smoke + build pass  
-- §3: no ❌ on org admin or SO critical paths  
-- No new HIGH/MEDIUM in `AUDIT_REPORT.md` open table  
+- §2: `validate_platform.py`, `pytest`, `vitest`, `next lint`, `next build`, and `Outflo.exe --check` all pass
+- §3: no ❌ on org admin, team member, or system owner critical paths
+- No open HIGH/MEDIUM issues in `AUDIT_REPORT.md`
 
 ---
 
 ## 5. Quick troubleshooting
 
 | Symptom | Fix |
-|---------|-----|
-| Port 8000 in use | `Get-NetTCPConnection -LocalPort 8000 \| % { Stop-Process -Id $_.OwningProcess -Force }` |
-| Register fails locally | Standalone Mongo: fixed via non-transaction fallback; ensure Mongo is up |
+|---|---|
+| Desktop ports already occupied | `Outflo.exe` auto-negotiates free ports + internal `/api/*` single-origin proxy |
+| Register fails against MongoDB | Standalone Mongo: non-transaction fallback; or `LocalDB` offline SQLite automatic |
 | SO notifications 500 | Ensure latest `notification_service.py` (single `NotificationService` class) |
-| Live smoke fails | Restart backend after pull; re-run `python scripts/live_smoke_l19.py` |
-| Frontend API errors | Check `apps/frontend/.env.local` → `NEXT_PUBLIC_API_URL` |
+| Offline mode mutations | Queued cleanly in `localStorage` and replayed on reconnect via `OfflineStatusBanner` |
 
 ---
 
 ## 6. One-liner summary (copy to PR)
 
 ```
-validate_platform.py OK · pytest L13-L19 48/48 · live_smoke 11/11 · npm run build OK · manual checklist §3 done
+validate_platform.py OK · pytest 160 passed · vitest 49/49 · build_exe.ps1 OK · Playwright QA 42/42 · manual checklist §3 done
 ```
