@@ -199,25 +199,85 @@ class RateLimiter:
 
 
 class EmailService:
+    """Transactional auth email delivery: SMTP when configured, console fallback otherwise."""
+
+    @staticmethod
+    def _app_url() -> str:
+        from app.core.config import settings
+        return (getattr(settings, "app_url", None) or "http://localhost:3000").rstrip("/")
+
+    @staticmethod
+    def _html(title: str, link: str, cta: str) -> str:
+        return (
+            f"<div style='font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px'>"
+            f"<h2 style='color:#0f172a'>{title}</h2>"
+            f"<p style='color:#475569'>Click the button below to continue. If you did not request this, you can ignore this email.</p>"
+            f"<p><a href='{link}' style='display:inline-block;background:#2563eb;color:#fff;padding:12px 20px;"
+            f"border-radius:10px;text-decoration:none;font-weight:600'>{cta}</a></p>"
+            f"<p style='color:#94a3b8;font-size:12px;word-break:break-all'>{link}</p></div>"
+        )
+
+    @staticmethod
+    async def _deliver(to_email: str, subject: str, html: str, text: str) -> bool:
+        reason = "smtp not configured"
+        try:
+            from app.email_engine.services.email_delivery import EmailDeliveryService
+
+            result = await EmailDeliveryService.send_email(
+                to_email=to_email,
+                subject=subject,
+                html_content=html,
+                text_content=text,
+            )
+            if result.get("success"):
+                return True
+            reason = str(result.get("error") or reason)
+        except Exception as exc:
+            reason = str(exc)
+        # Keep the link recoverable locally, but never leak live auth tokens into
+        # production logs when SMTP is misconfigured.
+        from app.core.config import settings
+
+        if settings.debug or settings.app_env != "production":
+            print(f"[Outflo email fallback] {subject} -> {to_email} ({reason}): {text}")
+        else:
+            print(f"[Outflo email fallback] {subject} -> {to_email}: delivery failed ({reason}); link not logged in production")
+        return False
+
     @staticmethod
     async def send_verification_email(email: str, token: str) -> bool:
-        print(f"Sending verification email to {email}: {token}")
-        return True
+        link = f"{EmailService._app_url()}/verify-email?token={token}"
+        return await EmailService._deliver(
+            email, "Verify your Outflo email",
+            EmailService._html("Verify your email", link, "Verify email"),
+            f"Verify your Outflo email: {link}",
+        )
 
     @staticmethod
     async def send_magic_link(email: str, token: str) -> bool:
-        print(f"Sending magic link to {email}: {token}")
-        return True
+        link = f"{EmailService._app_url()}/login/magic-link?token={token}"
+        return await EmailService._deliver(
+            email, "Your Outflo magic link",
+            EmailService._html("Sign in to Outflo", link, "Sign in"),
+            f"Sign in to Outflo: {link}",
+        )
 
     @staticmethod
-    async def send_password_reset(email: str, token: str) -> bool:
-        print(f"Sending password reset to {email}: {token}")
-        return True
+    async def send_password_reset(email: str, reset_url: str) -> bool:
+        return await EmailService._deliver(
+            email, "Reset your Outflo password",
+            EmailService._html("Reset your password", reset_url, "Reset password"),
+            f"Reset your Outflo password: {reset_url}",
+        )
 
     @staticmethod
     async def send_welcome_email(email: str, name: str) -> bool:
-        print(f"Sending welcome email to {email}")
-        return True
+        link = f"{EmailService._app_url()}/login"
+        return await EmailService._deliver(
+            email, "Welcome to Outflo",
+            EmailService._html(f"Welcome, {name or 'there'}!", link, "Open Outflo"),
+            f"Welcome to Outflo, {name or 'there'}! Sign in: {link}",
+        )
 
 
 class AuthService:
@@ -342,6 +402,11 @@ class AuthService:
             )
         except Exception:
             await EmailService.send_welcome_email(data["email"], data["full_name"])
+
+        try:
+            await self._issue_email_verification(user["id"], email_normalized)
+        except Exception as e:
+            print(f"Email verification dispatch skipped: {e}")
 
         tokens = self._create_tokens(user, organization["id"])
         return {
@@ -643,6 +708,97 @@ class AuthService:
         )
 
         return {"message": "Password reset successfully"}
+
+    async def change_password(self, user_id: str, current_password: str, new_password: str) -> Dict:
+        user = await self._get_user_by_id(user_id)
+        if not user:
+            raise ValueError("User not found")
+
+        stored_hash = user.get("password_hash") or user.get("hashed_password") or ""
+        if not stored_hash or not await verify_password(current_password, stored_hash):
+            raise ValueError("Current password is incorrect")
+
+        is_valid, error = validate_password_strength(new_password)
+        if not is_valid:
+            raise ValueError(error)
+
+        await MongoDB.get_collection("users").update_one(
+            {"_id": ObjectId(user_id)},
+            {"$set": {"password_hash": await get_password_hash(new_password), "updated_at": datetime.utcnow().isoformat()}},
+        )
+        return {"message": "Password changed successfully"}
+
+    async def _issue_email_verification(self, user_id: str, email: str) -> None:
+        token = generate_token(48)
+        coll = MongoDB.get_collection("email_verifications")
+        await coll.delete_many({"user_id": user_id, "used": False})
+        await coll.insert_one({
+            "user_id": user_id,
+            "email": email,
+            "token_hash": hash_token(token),
+            "expires_at": datetime.utcnow() + timedelta(hours=AUTH_CONFIG["EMAIL_VERIFY_EXPIRE_HOURS"]),
+            "created_at": datetime.utcnow(),
+            "used": False,
+        })
+        await EmailService.send_verification_email(email, token)
+
+    async def verify_email(self, user_id: Optional[str], token: str) -> Dict:
+        token_hash = hash_token(token)
+        coll = MongoDB.get_collection("email_verifications")
+        query: Dict = {"token_hash": token_hash, "used": False}
+        if user_id:
+            query["user_id"] = user_id
+        doc = await coll.find_one(query)
+        if not doc:
+            raise ValueError("Invalid or expired verification token")
+        if doc.get("expires_at") < datetime.utcnow():
+            raise ValueError("Verification token has expired")
+
+        await MongoDB.get_collection("users").update_one(
+            {"_id": ObjectId(doc["user_id"])},
+            {"$set": {"is_email_verified": True, "email_verified_at": datetime.utcnow(), "updated_at": datetime.utcnow().isoformat()}},
+        )
+        await coll.update_one({"_id": doc["_id"]}, {"$set": {"used": True, "used_at": datetime.utcnow()}})
+        return {"message": "Email verified successfully"}
+
+    async def request_magic_link(self, email: str) -> Dict:
+        email_normalized = (email or "").lower().strip()
+        user = await self._get_user_by_email_any_org(email_normalized)
+        if user and user.get("is_active"):
+            token = generate_token(48)
+            coll = MongoDB.get_collection("magic_links")
+            await coll.delete_many({"user_id": user["id"], "used": False})
+            await coll.insert_one({
+                "user_id": user["id"],
+                "email": email_normalized,
+                "token_hash": hash_token(token),
+                "expires_at": datetime.utcnow() + timedelta(minutes=AUTH_CONFIG["MAGIC_LINK_EXPIRE_MINUTES"]),
+                "created_at": datetime.utcnow(),
+                "used": False,
+            })
+            await EmailService.send_magic_link(email_normalized, token)
+        return {"message": "If the account exists, a magic link has been sent"}
+
+    async def verify_magic_link(self, token: str, request=None) -> Dict:
+        coll = MongoDB.get_collection("magic_links")
+        doc = await coll.find_one({"token_hash": hash_token(token), "used": False})
+        if not doc:
+            raise ValueError("Invalid or expired magic link")
+        if doc.get("expires_at") < datetime.utcnow():
+            raise ValueError("Magic link has expired")
+
+        user = await self._get_user_by_id(doc["user_id"])
+        if not user or not user.get("is_active"):
+            raise ValueError("User not found or inactive")
+        organization = await self._get_org(user.get("organization_id"))
+        if not organization or not organization.get("is_active"):
+            raise ValueError("Organization is inactive")
+
+        await coll.update_one({"_id": doc["_id"]}, {"$set": {"used": True, "used_at": datetime.utcnow()}})
+        return {
+            "user": self._user_to_dict(user, organization),
+            "tokens": self._create_tokens(user, organization["id"]),
+        }
 
     async def get_user_sessions(self, user_id: str) -> List[Dict]:
         session_coll = MongoDB.get_collection("sessions")

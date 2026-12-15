@@ -169,6 +169,7 @@ class MongoDB:
                 IndexModel([("email", ASCENDING)], unique=True),
             ],
             "notifications": [
+                IndexModel([("organization_id", ASCENDING)]),
                 IndexModel([("user_id", ASCENDING), ("is_read", ASCENDING)]),
                 IndexModel([("created_at", DESCENDING)]),
             ],
@@ -239,6 +240,39 @@ class MongoDB:
                 IndexModel([("email", ASCENDING)]),
                 IndexModel([("token_hash", ASCENDING)], unique=True),
                 IndexModel([("expires_at", ASCENDING)]),
+            ],
+            "ai_usage": [
+                IndexModel([("organization_id", ASCENDING), ("created_at", DESCENDING)]),
+                IndexModel([("feature", ASCENDING)]),
+            ],
+            "meetings": [
+                IndexModel([("organization_id", ASCENDING), ("scheduled_at", ASCENDING)]),
+            ],
+            "smtp_configs": [
+                IndexModel([("organization_id", ASCENDING)]),
+                IndexModel([("is_default", ASCENDING), ("is_active", ASCENDING)]),
+            ],
+            "ai_providers": [
+                IndexModel([("organization_id", ASCENDING), ("is_active", ASCENDING)]),
+            ],
+            "ai_prompts": [
+                IndexModel([("organization_id", ASCENDING), ("category", ASCENDING)]),
+            ],
+            "dashboard_configs": [
+                IndexModel([("organization_id", ASCENDING), ("dashboard_type", ASCENDING)], unique=True),
+            ],
+            "magic_links": [
+                IndexModel([("token_hash", ASCENDING)], unique=True),
+                IndexModel([("expires_at", ASCENDING)]),
+            ],
+            "email_verifications": [
+                IndexModel([("token_hash", ASCENDING)], unique=True),
+                IndexModel([("user_id", ASCENDING)]),
+                IndexModel([("expires_at", ASCENDING)]),
+            ],
+            "team_invitations": [
+                IndexModel([("email", ASCENDING), ("status", ASCENDING)]),
+                IndexModel([("organization_id", ASCENDING)]),
             ],
         }
 

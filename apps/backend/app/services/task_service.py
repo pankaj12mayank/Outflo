@@ -53,15 +53,14 @@ class TaskService:
             doc_id = ObjectId(task_id)
         except:
             return None
-        
-        result = await coll.update_one(
-            {"_id": doc_id},
-            {"$set": {"status": "running", "started_at": datetime.utcnow(), "updated_at": datetime.utcnow()}}
+
+        # Atomic claim: only one worker/process can transition pending -> running.
+        doc = await coll.find_one_and_update(
+            {"_id": doc_id, "status": "pending"},
+            {"$set": {"status": "running", "started_at": datetime.utcnow(), "updated_at": datetime.utcnow()}},
+            return_document=True,
         )
-        if result.modified_count > 0:
-            doc = await coll.find_one({"_id": doc_id})
-            return serialize_doc(doc)
-        return None
+        return serialize_doc(doc) if doc else None
 
     async def mark_task_completed(self, task_id: str, result_data: dict) -> Optional[dict]:
         coll = MongoDB.get_collection("background_tasks")
@@ -92,17 +91,17 @@ class TaskService:
         if not doc:
             return None
         
-        retry_count = doc.get("retry_count", 0) + 1
-        max_attempts = doc.get("max_attempts", 3)
+        attempts = int(doc.get("attempts", 0) or 0) + 1
+        max_attempts = int(doc.get("max_attempts", 3) or 3)
         
-        new_status = "failed" if retry_count >= max_attempts else "pending"
+        new_status = "failed" if attempts >= max_attempts else "pending"
         
         result = await coll.update_one(
             {"_id": doc_id},
             {"$set": {
                 "status": new_status,
                 "error": error,
-                "attempts": retry_count,
+                "attempts": attempts,
                 "updated_at": datetime.utcnow()
             }}
         )

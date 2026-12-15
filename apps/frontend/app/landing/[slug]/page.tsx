@@ -201,7 +201,7 @@ function PricingBlock({ data }: { data: any }) {
                   </li>
                 ))}
               </ul>
-              <a href="/signup" className="mt-8 block w-full py-3 text-center bg-purple-600 text-white rounded-lg font-semibold hover:bg-purple-700">Get Started</a>
+              <a href="/register" className="mt-8 block w-full py-3 text-center bg-purple-600 text-white rounded-lg font-semibold hover:bg-purple-700">Get Started</a>
             </div>
           ))}
         </div>

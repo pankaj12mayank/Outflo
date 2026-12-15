@@ -71,6 +71,22 @@ if (Test-Path $PublicSrc) {
   Copy-Item -Recurse -Force (Join-Path $PublicSrc "*") $PublicDst
 }
 
+# Bake the release version so the desktop launcher can check GitHub for updates.
+$AppVersion = if ($env:OUTFLO_VERSION) {
+  $env:OUTFLO_VERSION
+} else {
+  (Get-Content (Join-Path $Root "package.json") -Raw | ConvertFrom-Json).version
+}
+$AppVersion = "$AppVersion".Trim().TrimStart("v")
+$VersionJson = @{ version = $AppVersion; built_at = (Get-Date).ToUniversalTime().ToString("o") } | ConvertTo-Json
+# No BOM: json.loads() rejects a leading BOM and the updater would misread the version.
+[System.IO.File]::WriteAllText(
+  (Join-Path $FrontendStage "version.json"),
+  $VersionJson,
+  (New-Object System.Text.UTF8Encoding($false))
+)
+Write-Host "    Version baked into bundle: $AppVersion"
+
 $NodeExe = (Get-Command node).Source
 $RuntimeNodeDir = Join-Path $StageDir "runtime\node"
 New-Item -ItemType Directory -Force -Path $RuntimeNodeDir | Out-Null

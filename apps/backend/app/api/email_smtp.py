@@ -145,8 +145,25 @@ async def send_email(
             "error": "Daily limit reached"
         }
     
-    # Here we would actually send the email using aiosmtplib
-    # For now, just record the email
+    # Actually deliver through the configured SMTP engine.
+    from app.email_engine.services.email_delivery import EmailDeliveryService
+
+    delivery = await EmailDeliveryService.send_email(
+        to_email=email.to_email,
+        to_name=email.to_name,
+        subject=email.subject,
+        html_content=email.body_html or email.body_text,
+        text_content=email.body_text,
+        from_email=account.get("email"),
+        from_name=account.get("from_name") or account.get("name") or "Outflo",
+        organization_id=org_id,
+    )
+    if not delivery.get("success"):
+        return {
+            "success": False,
+            "error": delivery.get("error") or "Email delivery failed",
+        }
+
     email_record = {
         "organization_id": org_id,
         "account_id": str(account["_id"]),
@@ -157,22 +174,24 @@ async def send_email(
         "body_html": email.body_html,
         "lead_id": email.lead_id,
         "campaign_id": email.campaign_id,
+        "message_id": delivery.get("message_id"),
         "status": "sent",
         "sent_at": datetime.utcnow().isoformat()
     }
-    
-    await MongoDB.get_collection("sent_emails").insert_one(email_record)
-    
+
+    inserted = await MongoDB.get_collection("sent_emails").insert_one(email_record)
+
     # Update daily count
     await MongoDB.get_collection("email_accounts").update_one(
         {"_id": account["_id"]},
         {"$inc": {"sent_today": 1}}
     )
-    
+
     return {
         "success": True,
-        "message": "Email queued for sending",
-        "email_id": str(email_record.get("_id", ""))
+        "message": "Email sent",
+        "email_id": str(inserted.inserted_id),
+        "message_id": delivery.get("message_id"),
     }
 
 

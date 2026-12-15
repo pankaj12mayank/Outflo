@@ -182,15 +182,6 @@ async def health():
     }
 
 
-@app.get("/api/v1/health")
-async def health_check():
-    return {
-        "status": "healthy",
-        "version": settings.app_version,
-        "timestamp": time.time(),
-    }
-
-
 @app.get("/api/v1/ready")
 async def readiness_check():
     checks = {"api": "ok", "database": "unknown"}

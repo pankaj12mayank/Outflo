@@ -10,7 +10,7 @@ from typing import Optional, List
 from datetime import datetime
 
 from app.services.auth_service import AuthService, AUTH_CONFIG, PermissionChecker
-from app.middleware.auth import get_current_user
+from app.middleware.auth import get_current_user, get_current_user_optional
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -322,11 +322,11 @@ async def reset_password(data: ResetPasswordRequest):
 
 
 @router.post("/verify-email", status_code=status.HTTP_200_OK, summary="Verify email address")
-async def verify_email(data: VerifyEmailRequest, current_user: dict = Depends(get_current_user)):
+async def verify_email(data: VerifyEmailRequest, current_user: Optional[dict] = Depends(get_current_user_optional)):
     """Verify email address with token."""
     auth_service = AuthService()
     try:
-        await auth_service.verify_email(current_user["sub"], data.token)
+        await auth_service.verify_email((current_user or {}).get("sub"), data.token)
         return {"message": "Email verified successfully"}
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))

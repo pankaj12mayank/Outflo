@@ -182,7 +182,7 @@ export function useUpdatePlan() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ planId, data }: { planId: number; data: Record<string, unknown> }) =>
-      api.patch(`/api/v1/admin/plans/${planId}`, data),
+      api.put(`/api/v1/admin/plans/${planId}`, data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "plans"] }),
   });
 }
@@ -190,7 +190,7 @@ export function useUpdatePlan() {
 export function useAdminLimits(orgId: number) {
   return useQuery({
     queryKey: ["admin", "limits", orgId],
-    queryFn: () => api.get(`/api/v1/admin/limits/${orgId}`).then((r) => r.data),
+    queryFn: () => api.get(`/api/v1/admin/organizations/${orgId}/limits`).then((r) => r.data),
     enabled: false,
   });
 }
@@ -199,7 +199,7 @@ export function useUpdateLimits() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (data: Record<string, unknown>) =>
-      api.post("/api/v1/admin/limits", data),
+      api.put(`/api/v1/admin/organizations/${data.organization_id}/limits`, data),
     onSuccess: (_, vars) => qc.invalidateQueries({ queryKey: ["admin", "limits", vars.organization_id] }),
   });
 }

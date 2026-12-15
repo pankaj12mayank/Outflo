@@ -118,9 +118,9 @@ function DataTable<T extends { id?: string | number }>({
                       <div className="w-5 h-5 bg-[var(--color-bg-tertiary)] rounded-md animate-pulse" />
                     </td>
                   )}
-                  {columns.map((col) => (
+                  {columns.map((col, ci) => (
                     <td key={String(col.key)} className="px-4 py-4">
-                      <div className="h-4 bg-[var(--color-bg-tertiary)] rounded animate-pulse" style={{ width: `${60 + Math.random() * 40}%` }} />
+                      <div className="h-4 bg-[var(--color-bg-tertiary)] rounded animate-pulse" style={{ width: `${60 + ((i * 7 + ci * 13) % 40)}%` }} />
                     </td>
                   ))}
                 </tr>

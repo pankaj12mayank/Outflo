@@ -30,6 +30,8 @@ import time
 import urllib.error
 import urllib.request
 import webbrowser
+import hashlib
+import zipfile
 from pathlib import Path
 from typing import Optional
 
@@ -191,6 +193,218 @@ def _configure_environment() -> None:
         sys.path.insert(0, str(backend_dir))
 
 
+GITHUB_REPO = "pankaj12mayank/Outflo"
+LATEST_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+RELEASE_ZIP_ASSET = "Outflo-Windows-x64.zip"
+RELEASE_SHA_ASSET = "Outflo-Windows-x64.zip.sha256"
+UPDATE_CHECK_INTERVAL_SECONDS = 24 * 60 * 60
+
+
+def _version_tuple(version: str) -> tuple:
+    parts = str(version or "").lstrip("vV").split(".")
+    out = []
+    for part in parts:
+        digits = "".join(ch for ch in part if ch.isdigit())
+        out.append(int(digits) if digits else 0)
+    return tuple(out)
+
+
+def _is_newer(latest: str, current: str) -> bool:
+    return _version_tuple(latest) > _version_tuple(current)
+
+
+def _current_version() -> str:
+    candidates = [
+        _resource_root() / "frontend" / "version.json",
+        _resource_root() / "version.json",
+        Path(__file__).resolve().parent / "version.json",
+        Path(__file__).resolve().parents[2] / "version.json",
+    ]
+    for candidate in candidates:
+        try:
+            if candidate.is_file():
+                data = json.loads(candidate.read_text(encoding="utf-8-sig"))
+                version = data.get("version") if isinstance(data, dict) else None
+                if version:
+                    return str(version).lstrip("vV")
+        except Exception:
+            continue
+    try:
+        pkg = json.loads((Path(__file__).resolve().parents[2] / "package.json").read_text(encoding="utf-8"))
+        if pkg.get("version"):
+            return str(pkg["version"]).lstrip("vV")
+    except Exception:
+        pass
+    return (os.environ.get("OUTFLO_VERSION") or "1.0.0").lstrip("vV")
+
+
+def _check_latest_release() -> Optional[dict]:
+    """Query GitHub for the latest published Windows release (never raises)."""
+    current = _current_version()
+    request = urllib.request.Request(
+        LATEST_RELEASE_API,
+        headers={
+            "User-Agent": f"Outflo-Desktop/{current}",
+            "Accept": "application/vnd.github+json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=6.0) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+    except Exception:
+        return None
+    tag = str(data.get("tag_name") or "").lstrip("vV")
+    assets = {
+        str(asset.get("name")): asset.get("browser_download_url")
+        for asset in (data.get("assets") or [])
+    }
+    return {
+        "current_version": current,
+        "latest_version": tag,
+        "update_available": bool(tag) and _is_newer(tag, current),
+        "html_url": data.get("html_url"),
+        "assets": assets,
+    }
+
+
+def _update_check_due() -> bool:
+    stamp = _app_data_dir() / "last_update_check"
+    try:
+        return (time.time() - float(stamp.read_text(encoding="utf-8").strip())) > UPDATE_CHECK_INTERVAL_SECONDS
+    except Exception:
+        return True
+
+
+def _mark_update_checked() -> None:
+    try:
+        (_app_data_dir() / "last_update_check").write_text(str(time.time()), encoding="utf-8")
+    except Exception:
+        pass
+
+
+def _download_file(url: str, destination: Path) -> None:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    request = urllib.request.Request(url, headers={"User-Agent": f"Outflo-Desktop/{_current_version()}"})
+    with urllib.request.urlopen(request, timeout=120.0) as resp, open(destination, "wb") as fh:
+        shutil.copyfileobj(resp, fh)
+
+
+def _stage_update(info: dict) -> Optional[Path]:
+    """Download + verify + extract the release zip. Returns the staged directory."""
+    version = str(info.get("latest_version") or "")
+    zip_url = (info.get("assets") or {}).get(RELEASE_ZIP_ASSET)
+    if not version or not zip_url:
+        return None
+
+    updates_dir = _app_data_dir() / "updates"
+    updates_dir.mkdir(parents=True, exist_ok=True)
+    zip_path = updates_dir / f"Outflo-{version}.zip"
+
+    try:
+        _download_file(zip_url, zip_path)
+
+        sha_url = (info.get("assets") or {}).get(RELEASE_SHA_ASSET)
+        if sha_url:
+            sha_path = updates_dir / f"Outflo-{version}.zip.sha256"
+            _download_file(sha_url, sha_path)
+            expected = sha_path.read_text(encoding="utf-8", errors="ignore").strip().split()[0].lower()
+            actual = hashlib.sha256(zip_path.read_bytes()).hexdigest().lower()
+            if expected and expected != actual:
+                zip_path.unlink(missing_ok=True)
+                return None
+
+        staged = updates_dir / f"staged-{version}"
+        if staged.exists():
+            shutil.rmtree(staged, ignore_errors=True)
+        with zipfile.ZipFile(zip_path) as archive:
+            target_root = staged.resolve()
+            for member in archive.infolist():
+                member_path = (staged / member.filename).resolve()
+                if not str(member_path).startswith(str(target_root)):
+                    raise ValueError("Unsafe path in release archive")
+            archive.extractall(staged)
+        zip_path.unlink(missing_ok=True)
+        return staged
+    except Exception:
+        return None
+
+
+def _apply_update(staged: Path) -> bool:
+    """Hand the swap to a detached PowerShell helper that waits for this process to exit."""
+    if not getattr(sys, "frozen", False):
+        return False  # running from source: never self-modify
+    install_dir = Path(sys.executable).resolve().parent
+    script = staged.parent / "apply_update.ps1"
+    staged_ps = str(staged).replace("'", "''")
+    install_ps = str(install_dir).replace("'", "''")
+    exe_ps = str(install_dir / "Outflo.exe").replace("'", "''")
+    try:
+        script.write_text(
+            "$ErrorActionPreference = 'SilentlyContinue'\n"
+            "Start-Sleep -Seconds 2\n"
+            f"Wait-Process -Id {os.getpid()} -Timeout 300\n"
+            f"robocopy '{staged_ps}' '{install_ps}' /E /R:1 /W:1 /NFL /NDL /NJH /NJS | Out-Null\n"
+            f"Start-Process -FilePath '{exe_ps}'\n",
+            encoding="utf-8",
+        )
+        subprocess.Popen(
+            [
+                "powershell",
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-WindowStyle",
+                "Hidden",
+                "-File",
+                str(script),
+            ],
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            close_fds=True,
+        )
+        return True
+    except Exception:
+        return False
+
+
+def _prompt_update(info: dict) -> bool:
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes
+
+        message = (
+            f"Outflo {info.get('latest_version')} is available "
+            f"(installed: {info.get('current_version')}).\n\n"
+            "Download and install it now? The app will restart automatically."
+        )
+        answer = ctypes.windll.user32.MessageBoxW(None, message, "Outflo Update", 0x4 | 0x40)
+        return answer == 6  # IDYES
+    except Exception:
+        return False
+
+
+def _maybe_self_update(auto_confirm: bool = False) -> bool:
+    """Returns True when an update was staged and the app should exit now."""
+    if not getattr(sys, "frozen", False):
+        print("[Outflo] Self-update is only available in the packaged desktop app.")
+        return False
+    info = _check_latest_release()
+    if not info:
+        return False
+    _mark_update_checked()
+    if not info.get("update_available"):
+        return False
+    print(f"[Outflo] Update available: {info.get('latest_version')} (installed {info.get('current_version')})")
+    if not auto_confirm and not _prompt_update(info):
+        return False
+    staged = _stage_update(info)
+    if not staged or not _apply_update(staged):
+        print("[Outflo] Update could not be staged; continuing on the installed version.", file=sys.stderr)
+        return False
+    print("[Outflo] Update staged. It will be applied when Outflo closes.")
+    return True
+
+
 class DesktopSupervisor:
     def __init__(self, api_port: int = 8000, ui_port: int = 3000) -> None:
         self.api_port = api_port
@@ -260,9 +474,36 @@ def main() -> int:
     parser.add_argument("--no-browser", action="store_true", help="Do not launch desktop browser window")
     parser.add_argument("--api-port", type=int, default=8000)
     parser.add_argument("--ui-port", type=int, default=3000)
+    parser.add_argument("--version", action="store_true", help="Print the installed version and exit")
+    parser.add_argument("--check-update", action="store_true", help="Check GitHub for a newer release (JSON) and exit")
+    parser.add_argument("--update", action="store_true", help="Download and stage the latest release update, then exit")
+    parser.add_argument("--no-update-check", action="store_true", help="Skip the automatic startup update check")
     args = parser.parse_args()
 
     _configure_environment()
+
+    if args.version:
+        print(_current_version())
+        return 0
+
+    if args.check_update:
+        print(json.dumps(_check_latest_release() or {"error": "update check unavailable"}, indent=2))
+        return 0
+
+    if args.update:
+        if _maybe_self_update(auto_confirm=True):
+            return 0
+        print("[Outflo] Already up to date (or update unavailable).")
+        return 0
+
+    if (
+        not args.no_update_check
+        and not args.check
+        and getattr(sys, "frozen", False)
+        and _update_check_due()
+    ):
+        if _maybe_self_update():
+            return 0
 
     existing_api = _probe_outflo_api("127.0.0.1", args.api_port)
     existing_ui = _wait_http_ok(f"http://127.0.0.1:{args.ui_port}/landing", timeout=1.0) if _is_port_open("127.0.0.1", args.ui_port) else False

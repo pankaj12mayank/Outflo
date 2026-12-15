@@ -96,7 +96,13 @@ Useful Desktop CLI commands:
 
 # Run cleanly on custom internal ports without opening a window
 .\dist\Outflo\Outflo.exe --no-browser --api-port 18088 --ui-port 13088
+
+# Check for (or stage) the latest GitHub release update
+.\dist\Outflo\Outflo.exe --check-update
+.\dist\Outflo\Outflo.exe --update
 ```
+
+Installed desktop builds also check GitHub once per day on startup, verify the release SHA-256, and apply the update automatically when the app closes.
 
 ---
 

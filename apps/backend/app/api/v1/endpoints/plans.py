@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from typing import List, Optional
 
 from app.middleware.system_owner_auth import get_current_system_owner
+from app.middleware.auth import get_current_user
 from app.services.plan_service import (
     PlanService, FeatureFlagService, UsageService, 
     SubscriptionService, PlanBuilderService
@@ -249,6 +250,18 @@ async def record_usage(
     """Record usage for an organization."""
     record = await UsageService.record_usage(organization_id, resource, count, metadata)
     return record
+
+
+@router4.get("/limits/me")
+async def get_my_limits(current_user: dict = Depends(get_current_user)):
+    """Current organization's plan limits and usage for the signed-in user."""
+    organization_id = current_user.get("organization_id")
+    if not organization_id:
+        raise HTTPException(status_code=400, detail="User must belong to an organization")
+    from app.middleware.plan_limiter import get_organization_limits
+
+    limits = await get_organization_limits(organization_id)
+    return {"limits": limits}
 
 
 @router4.get("/limits/{organization_id}")

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, Suspense } from "react";
+import { useState, Suspense, useEffect, useRef } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/app/hooks/useAuth";
 import { Button } from "@/app/components/ui/button";
@@ -10,11 +11,29 @@ import { AuthVaultShell } from "@/app/components/global";
 import { Loader2, Mail, AlertCircle, Sparkles } from "lucide-react";
 
 function MagicLinkForm() {
-  const { requestMagicLink } = useAuth();
+  const { requestMagicLink, verifyMagicLink } = useAuth();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const consumedRef = useRef(false);
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
+
+  // Consume the token from the emailed link exactly once.
+  useEffect(() => {
+    const token = searchParams.get("token");
+    if (!token || consumedRef.current) return;
+    consumedRef.current = true;
+    setIsVerifying(true);
+    verifyMagicLink(token)
+      .then(() => router.replace("/app/dashboard"))
+      .catch((err: any) => {
+        setError(err?.response?.data?.detail || "Magic link is invalid or has expired");
+        setIsVerifying(false);
+      });
+  }, [searchParams, verifyMagicLink, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,7 +54,21 @@ function MagicLinkForm() {
       headline="Passwordless Magic Link"
       subtitle="Authenticate cleanly into your Outflo workspace without typing a password."
     >
-      {success ? (
+      {isVerifying ? (
+        <div className="space-y-5 text-center py-8">
+          <Loader2 className="w-8 h-8 animate-spin text-sky-400 mx-auto" />
+          <div>
+            <h1 className="text-2xl font-display font-bold text-white mb-1.5">Signing you in…</h1>
+            <p className="text-sm text-slate-400">Validating your magic link.</p>
+          </div>
+          {error && (
+            <div className="flex items-center gap-2.5 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-300 text-sm text-left">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+        </div>
+      ) : success ? (
         <div className="space-y-5 text-center">
           <div className="w-14 h-14 bg-emerald-500/15 rounded-2xl border border-emerald-500/25 flex items-center justify-center mx-auto">
             <Mail className="w-7 h-7 text-emerald-400" />

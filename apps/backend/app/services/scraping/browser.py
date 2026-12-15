@@ -225,8 +225,10 @@ def get_browser_pool() -> BrowserPool:
 
 
 async def install_browsers():
+    import asyncio
     import subprocess
-    result = subprocess.run(
+    result = await asyncio.to_thread(
+        subprocess.run,
         ["playwright", "install", "chromium"],
         capture_output=True,
         text=True,

@@ -4,6 +4,7 @@ import { createContext, useContext, useState, useEffect, ReactNode, useCallback,
 import { useRouter, usePathname } from "next/navigation";
 import api from "@/app/lib/api";
 import { clearSystemOwnerAuthTokens } from "@/app/lib/api-auth";
+import { clearOfflineSyncStorage } from "@/app/lib/offline-sync";
 
 export interface User {
   id: number;
@@ -135,6 +136,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem("access_token");
     localStorage.removeItem("refresh_token");
     localStorage.removeItem("outflo_cached_user_v1");
+    clearOfflineSyncStorage();
     clearSystemOwnerAuthTokens();
     delete api.defaults.headers.common["Authorization"];
     syncAccessTokenCookie(null);

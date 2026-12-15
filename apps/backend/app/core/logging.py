@@ -1,5 +1,6 @@
 import logging
 import json
+import os
 import traceback
 import sys
 from datetime import datetime
@@ -8,8 +9,22 @@ from typing import Optional, Any
 from functools import wraps
 import asyncio
 
-LOG_DIR = Path("./logs")
-LOG_DIR.mkdir(exist_ok=True)
+
+def _resolve_log_dir() -> Path:
+    """Never write logs next to the running exe (may be read-only / Program Files)."""
+    explicit = os.environ.get("OUTFLO_LOG_DIR")
+    if explicit:
+        return Path(explicit)
+    storage = os.environ.get("OUTFLO_STORAGE_DIR")
+    if storage:
+        return Path(storage).parent / "logs"
+    if getattr(sys, "frozen", False):
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "Outflo" / "logs"
+    return Path("./logs")
+
+
+LOG_DIR = _resolve_log_dir()
+LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 class LogLevel:
     DEBUG = "DEBUG"

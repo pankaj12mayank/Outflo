@@ -3,6 +3,7 @@
 import { useIsFetching, useIsMutating } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 function OrbitalSpinner() {
   return (
@@ -18,28 +19,45 @@ function OrbitalSpinner() {
   );
 }
 
-/** Full-page 3D obsidian loader used by root route segments. */
-export function GlobalLoading({ label = "Initializing Outflo..." }: { label?: string }) {
-  return (
-    <div className="fixed inset-0 z-[180] flex items-center justify-center bg-[#050508]/95 backdrop-blur-xl">
-      <div className="flex flex-col items-center gap-4">
+/**
+ * Full-screen loading overlay rendered through a portal over the app shell,
+ * with the page content blurred behind it. It disappears as soon as the
+ * route/data finishes loading.
+ */
+export function LoadingOverlay({ label = "Loading..." }: { label?: string }) {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const overlay = (
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label={label}
+      className="fixed inset-0 z-[180] flex items-center justify-center bg-[#050508]/45 backdrop-blur-md pointer-events-auto"
+    >
+      <div className="flex flex-col items-center gap-4 rounded-2xl border border-white/10 bg-[#0b0d15]/75 px-9 py-7 shadow-2xl backdrop-blur-xl">
         <OrbitalSpinner />
         <p className="text-sm font-medium text-slate-300 tracking-wide">{label}</p>
       </div>
     </div>
   );
+
+  // SSR renders the overlay inline; after hydration it moves to <body>.
+  if (!mounted) return overlay;
+  return createPortal(overlay, document.body);
+}
+
+/** Full-page 3D obsidian loader used by root route segments. */
+export function GlobalLoading({ label = "Initializing Outflo..." }: { label?: string }) {
+  return <LoadingOverlay label={label} />;
 }
 
 /** In-layout loader used while an app or system-owner route is loading. */
 export function SectionLoading({ label = "Loading workspace..." }: { label?: string }) {
-  return (
-    <div className="flex min-h-[60vh] w-full items-center justify-center">
-      <div className="flex flex-col items-center gap-4 rounded-2xl border border-white/10 bg-[#0b0d15]/80 px-8 py-6 backdrop-blur-xl shadow-2xl">
-        <OrbitalSpinner />
-        <p className="text-sm text-slate-400">{label}</p>
-      </div>
-    </div>
-  );
+  return <LoadingOverlay label={label} />;
 }
 
 /**

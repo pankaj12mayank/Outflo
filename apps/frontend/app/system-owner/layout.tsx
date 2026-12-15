@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { SystemOwnerAuthProvider, useSystemOwnerAuth } from "@/app/hooks/useSystemOwnerAuth";
+import { useSystemOwnerAuth } from "@/app/hooks/useSystemOwnerAuth";
 import { SystemOwnerShell } from "./components/SystemOwnerShell";
 
 function SystemOwnerRouteGuard({ children }: { children: React.ReactNode }) {
@@ -48,9 +48,5 @@ export default function SystemOwnerLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return (
-    <SystemOwnerAuthProvider>
-      <SystemOwnerRouteGuard>{children}</SystemOwnerRouteGuard>
-    </SystemOwnerAuthProvider>
-  );
+  return <SystemOwnerRouteGuard>{children}</SystemOwnerRouteGuard>;
 }

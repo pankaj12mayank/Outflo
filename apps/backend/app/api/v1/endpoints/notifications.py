@@ -18,9 +18,37 @@ from app.services.notification_service import (
 router = APIRouter(prefix="/notifications", tags=["Notifications"])
 
 
+def _is_system_owner(user: dict) -> bool:
+    return (user.get("role") or "").strip().lower() == "system_owner"
+
+
+def _own_scope(user: dict) -> dict:
+    """Server-enforced tenant scope; query params can never widen it."""
+    scope: dict = {}
+    if user.get("organization_id"):
+        scope["organization_id"] = user["organization_id"]
+    if user.get("sub") and not _is_system_owner(user):
+        scope["user_id"] = user["sub"]
+    return scope
+
+
+async def _owned_notification(notification_id: str, user: dict) -> dict:
+    from app.db.mongodb import MongoDB, parse_object_id
+
+    oid = parse_object_id(notification_id, "Notification")
+    flt = {"_id": oid, **_own_scope(user)}
+    doc = await MongoDB.get_collection("notifications").find_one(flt)
+    if not doc:
+        raise HTTPException(status_code=404, detail="Notification not found")
+    return doc
+
+
 @router.post("", response_model=dict)
 async def create_notification(notification: NotificationCreate, current_user: dict = Depends(get_current_user_or_system_owner)):
     notif_dict = notification.model_dump()
+    if not _is_system_owner(current_user):
+        notif_dict["organization_id"] = current_user.get("organization_id")
+        notif_dict["user_id"] = str(current_user.get("sub") or "")
     return await NotificationService.create_notification(notif_dict)
 
 
@@ -40,7 +68,17 @@ async def get_notifications(
     limit: int = Query(50, ge=1, le=100),
     current_user: dict = Depends(get_current_user_or_system_owner)
 ):
-    return await NotificationService.get_notifications(user_id, organization_id, is_read, type, skip, limit)
+    if _is_system_owner(current_user):
+        return await NotificationService.get_notifications(user_id, organization_id, is_read, type, skip, limit)
+    scope = _own_scope(current_user)
+    return await NotificationService.get_notifications(
+        user_id=scope.get("user_id"),
+        organization_id=scope.get("organization_id"),
+        is_read=is_read,
+        notification_type=type,
+        skip=skip,
+        limit=limit,
+    )
 
 
 @router.get("/unread-count", response_model=dict)
@@ -49,6 +87,10 @@ async def get_unread_count(
     organization_id: Optional[str] = Query(None),
     current_user: dict = Depends(get_current_user_or_system_owner)
 ):
+    if not _is_system_owner(current_user):
+        scope = _own_scope(current_user)
+        user_id = scope.get("user_id")
+        organization_id = scope.get("organization_id")
     count = await NotificationService.get_unread_count(user_id, organization_id)
     return {"unread_count": count}
 
@@ -56,15 +98,13 @@ async def get_unread_count(
 @router.patch("/{notification_id}")
 async def patch_notification(notification_id: str, data: dict, current_user: dict = Depends(get_current_user_or_system_owner)):
     from app.db.mongodb import MongoDB, parse_object_id
+    await _owned_notification(notification_id, current_user)
     oid = parse_object_id(notification_id, "Notification")
     coll = MongoDB.get_collection("notifications")
     allowed = {k: v for k, v in data.items() if k in ("read", "archived")}
     if not allowed:
         raise HTTPException(status_code=400, detail="No valid fields to update")
-    flt = {"_id": oid}
-    if current_user.get("organization_id"):
-        flt["organization_id"] = current_user["organization_id"]
-    result = await coll.update_one(flt, {"$set": allowed})
+    result = await coll.update_one({"_id": oid, **_own_scope(current_user)}, {"$set": allowed})
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Notification not found")
     return {"success": True}
@@ -72,6 +112,7 @@ async def patch_notification(notification_id: str, data: dict, current_user: dic
 
 @router.post("/{notification_id}/read")
 async def mark_as_read(notification_id: str, current_user: dict = Depends(get_current_user_or_system_owner)):
+    await _owned_notification(notification_id, current_user)
     result = await NotificationService.mark_as_read(notification_id)
     if not result:
         raise HTTPException(status_code=404, detail="Notification not found")
@@ -84,6 +125,10 @@ async def mark_all_as_read(
     organization_id: Optional[str] = Query(None),
     current_user: dict = Depends(get_current_user_or_system_owner)
 ):
+    if not _is_system_owner(current_user):
+        scope = _own_scope(current_user)
+        user_id = scope.get("user_id")
+        organization_id = scope.get("organization_id")
     count = await NotificationService.mark_all_as_read(user_id, organization_id)
     return {"marked_as_read": count}
 
@@ -99,6 +144,7 @@ async def mark_all_as_read_alias(
 
 @router.delete("/{notification_id}")
 async def delete_notification(notification_id: str, current_user: dict = Depends(get_current_user_or_system_owner)):
+    await _owned_notification(notification_id, current_user)
     deleted = await NotificationService.delete_notification(notification_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Notification not found")
@@ -107,6 +153,7 @@ async def delete_notification(notification_id: str, current_user: dict = Depends
 
 @router.post("/{notification_id}/archive")
 async def archive_notification(notification_id: str, current_user: dict = Depends(get_current_user_or_system_owner)):
+    await _owned_notification(notification_id, current_user)
     result = await NotificationService.archive_notification(notification_id)
     if not result:
         raise HTTPException(status_code=404, detail="Notification not found")
@@ -128,22 +175,30 @@ async def get_email_logs(
     limit: int = Query(50, ge=1, le=100),
     current_user: dict = Depends(get_current_user_or_system_owner)
 ):
+    if not _is_system_owner(current_user):
+        raise HTTPException(status_code=403, detail="System owner access required")
     return await EmailLogService.get_logs(status, recipient_email, template_id, skip, limit)
 
 
 @router.post("/email-logs/{log_id}/retry")
 async def retry_failed_email(log_id: str, current_user: dict = Depends(get_current_user_or_system_owner)):
+    if not _is_system_owner(current_user):
+        raise HTTPException(status_code=403, detail="System owner access required")
     result = await EmailLogService.retry_failed_email(log_id)
     return result
 
 
 @router.get("/preferences", response_model=dict)
 async def get_preferences(user_id: str = Query(...), current_user: dict = Depends(get_current_user_or_system_owner)):
+    if not _is_system_owner(current_user):
+        user_id = str(current_user.get("sub") or "")
     return await NotificationPreferencesService.get_preferences(user_id)
 
 
 @router.api_route("/preferences", methods=["PUT", "POST"], response_model=dict)
 async def update_preferences(user_id: str = Query(...), current_user: dict = Depends(get_current_user_or_system_owner), **prefs):
+    if not _is_system_owner(current_user):
+        user_id = str(current_user.get("sub") or "")
     return await NotificationPreferencesService.update_preferences(user_id, prefs)
 
 

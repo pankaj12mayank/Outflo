@@ -11,8 +11,13 @@ from app.services.monitoring_service import (
     LoggingService, MonitoringService, AlertService,
     WorkerLogService, ScrapingLogService, MetricsService
 )
+from app.middleware.system_owner_auth import get_current_system_owner
 
-router = APIRouter(prefix="/monitoring", tags=["Monitoring"])
+router = APIRouter(
+    prefix="/monitoring",
+    tags=["Monitoring"],
+    dependencies=[Depends(get_current_system_owner)],
+)
 
 
 @router.get("/health", response_model=dict)

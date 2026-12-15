@@ -368,11 +368,39 @@ async def get_dashboard_data(
     campaigns_coll = MongoDB.get_collection("campaigns")
     total_leads = await leads_coll.count_documents({"organization_id": org_id})
     total_campaigns = await campaigns_coll.count_documents({"organization_id": org_id})
+    saved = await MongoDB.get_collection("dashboard_configs").find_one(
+        {"organization_id": org_id, "dashboard_type": dashboard_type}
+    )
     return {
         "type": dashboard_type,
         "leads": total_leads,
         "campaigns": total_campaigns,
+        "widgets": (saved or {}).get("widgets", []),
+        "layout": (saved or {}).get("layout", []),
+        "updated_at": (saved or {}).get("updated_at"),
     }
+
+
+@router.post("/dashboard")
+async def save_dashboard_config(
+    data: dict,
+    current_user: dict = Depends(get_current_user),
+):
+    org_id = current_user.get("organization_id")
+    dashboard_type = data.get("dashboard_type", "default")
+    now = datetime.utcnow()
+    await MongoDB.get_collection("dashboard_configs").update_one(
+        {"organization_id": org_id, "dashboard_type": dashboard_type},
+        {"$set": {
+            "organization_id": org_id,
+            "dashboard_type": dashboard_type,
+            "widgets": data.get("widgets", []),
+            "layout": data.get("layout", []),
+            "updated_at": now,
+        }},
+        upsert=True,
+    )
+    return {"success": True, "dashboard_type": dashboard_type, "updated_at": now}
 
 
 @router.post("/export")

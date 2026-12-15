@@ -200,7 +200,7 @@ export function SkeletonTable({ rows = 5, cols = 4 }: { rows?: number; cols?: nu
         <tr key={i} className="border-b border-white/5">
           {Array.from({ length: cols }).map((_, j) => (
             <td key={j} className="py-3 px-4">
-              <div className="h-4 bg-white/5 rounded animate-pulse" style={{ width: `${60 + Math.random() * 40}%` }} />
+              <div className="h-4 bg-white/5 rounded animate-pulse" style={{ width: `${60 + ((i * 7 + j * 13) % 40)}%` }} />
             </td>
           ))}
         </tr>

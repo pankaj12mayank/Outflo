@@ -327,9 +327,23 @@ async def reset_landing_content(
     return {"message": "Content reset to defaults"}
 
 
-BRANDING_DIR = Path(__file__).resolve().parents[4] / "storage" / "branding"
-BRANDING_DIR.mkdir(parents=True, exist_ok=True)
-ALLOWED_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico"}
+def _branding_dir() -> Path:
+    """Same location the /cms/landing/assets static mount serves from."""
+    import sys
+
+    env_dir = os.environ.get("OUTFLO_STORAGE_DIR")
+    if env_dir:
+        base = Path(env_dir)
+    elif getattr(sys, "frozen", False):
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "Outflo" / "storage"
+    else:
+        base = Path(__file__).resolve().parents[4] / "storage"
+    target = base / "branding"
+    target.mkdir(parents=True, exist_ok=True)
+    return target
+ALLOWED_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico"}
+# SVG is intentionally rejected: it is served from the app origin and can
+# carry scripts (stored XSS) when opened directly.
 
 
 @router3.post("/upload/branding")
@@ -345,7 +359,7 @@ async def upload_branding_asset(
 
     safe_kind = "favicon" if kind == "favicon" else "logo"
     name = f"{safe_kind}_{uuid.uuid4().hex}{ext}"
-    dest = BRANDING_DIR / name
+    dest = _branding_dir() / name
     data = await file.read()
     if len(data) > 5 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="File too large (max 5MB)")

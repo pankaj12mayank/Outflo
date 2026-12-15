@@ -1,5 +1,6 @@
 import smtplib
 import socket
+import asyncio
 import time
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
@@ -119,8 +120,9 @@ class SmtpTestingService:
             return {"success": False, "message": "Config not found", "auth_valid": False, "dns_valid": False}
 
         start_time = time.time()
-        
-        try:
+
+        def _probe() -> None:
+            # Blocking SMTP work runs in a worker thread, never on the event loop.
             if config.get("use_ssl"):
                 server = smtplib.SMTP_SSL(config["host"], config["port"], timeout=30)
             else:
@@ -138,6 +140,9 @@ class SmtpTestingService:
 
             server.sendmail(config["from_email"], test_recipient, msg.as_string())
             server.quit()
+
+        try:
+            await asyncio.to_thread(_probe)
 
             latency = int((time.time() - start_time) * 1000)
 
@@ -213,16 +218,19 @@ class EmailSendingService:
             if html:
                 msg.attach(MIMEText(html, "html"))
 
-            if config.get("use_ssl"):
-                server = smtplib.SMTP_SSL(config["host"], config["port"])
-            else:
-                server = smtplib.SMTP(config["host"], config["port"])
-                if config.get("use_tls"):
-                    server.starttls()
+            def _send_sync() -> None:
+                if config.get("use_ssl"):
+                    server = smtplib.SMTP_SSL(config["host"], config["port"])
+                else:
+                    server = smtplib.SMTP(config["host"], config["port"])
+                    if config.get("use_tls"):
+                        server.starttls()
 
-            server.login(config["username"], config["password"])
-            server.sendmail(config["from_email"], recipient, msg.as_string())
-            server.quit()
+                server.login(config["username"], config["password"])
+                server.sendmail(config["from_email"], recipient, msg.as_string())
+                server.quit()
+
+            await asyncio.to_thread(_send_sync)
 
             await MongoDB.get_collection("smtp_configs").update_one(
                 {"_id": ObjectId(smtp_config_id)},

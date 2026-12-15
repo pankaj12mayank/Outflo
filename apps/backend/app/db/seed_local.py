@@ -8,6 +8,7 @@ manual CLI initialization scripts.
 
 from datetime import datetime
 import logging
+import os
 from app.core.security import get_password_hash
 from app.core.config import settings
 from app.db.mongodb import MongoDB
@@ -53,7 +54,12 @@ async def _ensure_free_ai_provider(org_id: str | None) -> None:
 
 
 async def seed_initial_local_data() -> None:
-    if not getattr(settings, "auto_seed_demo", True):
+    if not getattr(settings, "auto_seed_demo", False):
+        return
+    # Never seed demo accounts with known passwords into a production deployment
+    # unless the operator explicitly opts in (the Windows desktop launcher does).
+    if settings.app_env == "production" and os.environ.get("AUTO_SEED_DEMO", "").lower() != "true":
+        logger.info("Demo seeding skipped in production (set AUTO_SEED_DEMO=true to opt in)")
         return
 
     users_coll = MongoDB.get_collection("users")

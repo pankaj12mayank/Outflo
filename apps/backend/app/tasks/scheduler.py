@@ -55,6 +55,13 @@ class PollingService:
             replace_existing=True,
             max_instances=1,
         )
+        self.scheduler.add_job(
+            self.retry_queued_emails,
+            trigger=IntervalTrigger(minutes=2),
+            id="retry_queued_emails",
+            replace_existing=True,
+            max_instances=1,
+        )
         self.scheduler.start()
         self._running = True
 
@@ -87,7 +94,10 @@ class PollingService:
         if not task_id:
             return
         try:
-            await task_service.mark_task_started(task_id)
+            claimed = await task_service.mark_task_started(task_id)
+            if not claimed:
+                # Another worker claimed this task first; do not double-send.
+                return
             task_type = task.get("task_name") or task.get("task_type")
             if task_type == "send_email":
                 await self._process_send_email(task)
@@ -344,6 +354,88 @@ class PollingService:
                     )
         except Exception as e:
             logger.warning(f"Error checking email statuses: {e}")
+
+    async def retry_queued_emails(self):
+        """Deliver emails that were queued while SMTP was missing/offline.
+
+        Claims each message atomically so two workers can never send it twice.
+        """
+        from pymongo import ReturnDocument
+        from app.email_engine.services.email_delivery import EmailDeliveryService
+
+        coll = MongoDB.get_collection("email_messages")
+
+        # Recover messages stuck in "sending" after a crash.
+        stale_cutoff = datetime.utcnow() - timedelta(minutes=15)
+        await coll.update_many(
+            {"status": "sending", "updated_at": {"$lt": stale_cutoff}},
+            {"$set": {"status": "queued_offline", "updated_at": datetime.utcnow()}},
+        )
+
+        for _ in range(10):
+            try:
+                doc = await coll.find_one_and_update(
+                    {
+                        "status": {"$in": ["queued_no_smtp", "queued_offline"]},
+                        "$and": [
+                            {"$or": [
+                                {"retry_count": {"$exists": False}},
+                                {"retry_count": {"$lt": 5}},
+                            ]},
+                            {"$or": [
+                                {"next_retry_at": {"$exists": False}},
+                                {"next_retry_at": {"$lte": datetime.utcnow()}},
+                            ]},
+                        ],
+                    },
+                    {"$set": {"status": "sending", "updated_at": datetime.utcnow()}},
+                    sort=[("created_at", 1)],
+                    return_document=ReturnDocument.AFTER,
+                )
+            except Exception as e:
+                logger.warning(f"Queued email retry claim failed: {e}")
+                return
+            if not doc:
+                return
+
+            try:
+                delivery = await EmailDeliveryService.send_email(
+                    to_email=doc.get("to_email"),
+                    subject=doc.get("subject") or "(no subject)",
+                    html_content=doc.get("body") or "",
+                    text_content=doc.get("body") or "",
+                    from_email=doc.get("from_email") or "noreply@outflo.com",
+                    from_name=doc.get("from_name") or "Outflo",
+                    organization_id=doc.get("organization_id"),
+                )
+            except Exception as e:
+                delivery = {"success": False, "error": str(e)}
+
+            if delivery.get("success"):
+                await coll.update_one(
+                    {"_id": doc["_id"]},
+                    {"$set": {
+                        "status": "sent",
+                        "sent_at": datetime.utcnow(),
+                        "delivery_note": "delivered_via_retry",
+                        "updated_at": datetime.utcnow(),
+                    }},
+                )
+            else:
+                err = str(delivery.get("error") or "").lower()
+                next_status = "queued_no_smtp" if "no smtp" in err else "queued_offline"
+                await coll.update_one(
+                    {"_id": doc["_id"]},
+                    {
+                        "$inc": {"retry_count": 1},
+                        "$set": {
+                            "status": next_status,
+                            "next_retry_at": datetime.utcnow() + timedelta(minutes=5),
+                            "delivery_note": (str(delivery.get("error")) or "delivery failed")[:300],
+                            "updated_at": datetime.utcnow(),
+                        },
+                    },
+                )
 
 
 polling_service = PollingService()

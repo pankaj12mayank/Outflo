@@ -90,7 +90,7 @@ export default function ProfilePage() {
           <div className="flex items-center gap-4">
             <div
               className="w-10 h-10 bg-primary rounded-xl flex items-center justify-center cursor-pointer"
-              onClick={() => router.push("/dashboard")}
+              onClick={() => router.push("/app/dashboard")}
             >
               <span className="text-lg font-bold text-white">O</span>
             </div>

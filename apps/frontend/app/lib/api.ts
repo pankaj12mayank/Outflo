@@ -44,6 +44,9 @@ api.interceptors.request.use(
 
 api.interceptors.response.use(
   (response) => {
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("outflo-server-reachable"));
+    }
     const method = (response.config?.method || "get").toLowerCase();
     const requestUrl = `${response.config?.url || ""}`;
     if (method === "get" && response.status >= 200 && response.status < 300 && isCacheableGetUrl(requestUrl)) {
@@ -55,6 +58,9 @@ api.interceptors.response.use(
     const originalRequest = error.config;
 
     if (!error.response) {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("outflo-server-unreachable"));
+      }
       const requestUrl = `${error.config?.url || ""}`;
       const method = (error.config?.method || "get").toLowerCase();
       const isReplay = Boolean(error.config?.headers?.["X-Outflo-Offline-Replay"]);
@@ -93,12 +99,8 @@ api.interceptors.response.use(
       }
 
       const skipToast = Boolean((error.config as any)?.skipGlobalErrorToast) || isPublicApiRequest(requestUrl);
-      if (isSystemOwnerApiRequest(requestUrl)) {
-        localStorage.removeItem("system_owner_token");
-        localStorage.removeItem("system_owner_refresh_token");
-        if (!skipToast && typeof window !== "undefined" && !window.location.pathname.includes("/login")) {
-          toast.error("Connection error", "Cannot connect to server. Please check your network.");
-        }
+      if (!skipToast && typeof window !== "undefined" && !window.location.pathname.includes("/login")) {
+        toast.error("Server unreachable", "Working from local cache — start server or check connection.");
       }
       return Promise.reject(error);
     }

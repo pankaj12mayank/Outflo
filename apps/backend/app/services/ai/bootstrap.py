@@ -15,6 +15,20 @@ from app.services.ai.providers import (
 
 _configured = False
 FREE_DEFAULT_MODEL = "outflo-free-v1"
+_HEALTH_CACHE: dict[str, tuple[float, bool]] = {}
+_HEALTH_CACHE_TTL_SECONDS = 60.0
+
+
+async def _cached_health(key: str, check):
+    """Avoid a network probe on every /ai/status request (5s stall when offline)."""
+    import time
+
+    cached = _HEALTH_CACHE.get(key)
+    if cached and (time.monotonic() - cached[0]) < _HEALTH_CACHE_TTL_SECONDS:
+        return cached[1]
+    healthy = await check()
+    _HEALTH_CACHE[key] = (time.monotonic(), healthy)
+    return healthy
 
 
 def _provider_from_doc(doc: dict):
@@ -176,8 +190,9 @@ async def ai_runtime_status(organization_id: Optional[str] = None) -> dict:
 
     healthy = False
     if provider:
+        health_key = str(org_provider.get("_id")) if org_provider else active_key
         try:
-            healthy = await provider.health_check()
+            healthy = await _cached_health(health_key, provider.health_check)
         except Exception:
             healthy = False
 
@@ -194,6 +209,40 @@ async def ai_runtime_status(organization_id: Optional[str] = None) -> dict:
     }
 
 
+async def _record_ai_usage(
+    organization_id: Optional[str],
+    feature: str,
+    model: str,
+    response=None,
+    error: Optional[str] = None,
+) -> None:
+    """Persist AI usage so the AI Studio usage tab and analytics stay live.
+
+    Best-effort: usage logging must never break a generation request.
+    """
+    try:
+        from datetime import datetime
+        from app.db.mongodb import MongoDB
+
+        prompt_tokens = int(getattr(response, "prompt_tokens", 0) or 0) if response else 0
+        completion_tokens = int(getattr(response, "completion_tokens", 0) or 0) if response else 0
+        total_tokens = int(getattr(response, "usage_tokens", 0) or 0) if response else 0
+        await MongoDB.get_collection("ai_usage").insert_one({
+            "organization_id": organization_id,
+            "feature": feature or "text_generation",
+            "model": model or "unknown",
+            "prompt_tokens": prompt_tokens,
+            "completion_tokens": completion_tokens,
+            "total_tokens": total_tokens or (prompt_tokens + completion_tokens),
+            "latency_ms": float(getattr(response, "latency_ms", 0) or 0) if response else 0.0,
+            "success": error is None,
+            "error": error,
+            "created_at": datetime.utcnow(),
+        })
+    except Exception:
+        pass
+
+
 async def generate_text(
     prompt: str,
     *,
@@ -202,6 +251,7 @@ async def generate_text(
     temperature: float = 0.7,
     max_tokens: int = 800,
     organization_id: Optional[str] = None,
+    feature: str = "text_generation",
 ) -> tuple[Optional[str], Optional[str]]:
     bootstrap_ai_providers()
     manager = get_provider_manager()
@@ -251,6 +301,8 @@ async def generate_text(
                 timeout=settings.ai_timeout,
             )
         )
+        await _record_ai_usage(organization_id, feature, use_model, response=response)
         return response.content, None
     except Exception as e:
+        await _record_ai_usage(organization_id, feature, use_model, error=str(e))
         return None, str(e)

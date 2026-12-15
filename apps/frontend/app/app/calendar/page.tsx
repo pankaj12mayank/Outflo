@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { motion } from "framer-motion";
 import {
   ChevronLeft,
@@ -70,11 +70,16 @@ export default function CalendarPage() {
   const cancelMeeting = useCancelMeeting();
 
   const today = new Date();
+  const [mounted, setMounted] = useState(false);
   const [currentDate, setCurrentDate] = useState(today);
   const [selectedDate, setSelectedDate] = useState(today.getDate());
   const [showNewEventModal, setShowNewEventModal] = useState(false);
   const [showEventDetails, setShowEventDetails] = useState<CalendarEvent | null>(null);
   const [newEvent, setNewEvent] = useState({ title: "", time: "", type: "meeting" });
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const allEvents = useMemo(() => {
     const rows = Array.isArray(data) ? data : [];
@@ -89,7 +94,7 @@ export default function CalendarPage() {
     [allEvents, currentDate, selectedDate]
   );
 
-  if (isLoading && allEvents.length === 0) {
+  if (!mounted || (isLoading && allEvents.length === 0)) {
     return <PageLoading label="Loading calendar..." />;
   }
 

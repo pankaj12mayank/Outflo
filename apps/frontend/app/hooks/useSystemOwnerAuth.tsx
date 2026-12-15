@@ -4,6 +4,7 @@ import { createContext, useContext, useState, useEffect, ReactNode } from "react
 import { useRouter } from "next/navigation";
 import api from "@/app/lib/api";
 import { clearOrgAuthTokens } from "@/app/lib/api-auth";
+import { clearOfflineSyncStorage } from "@/app/lib/offline-sync";
 
 interface SystemOwnerUser {
   id: string;
@@ -67,13 +68,26 @@ export function SystemOwnerAuthProvider({ children }: { children: ReactNode }) {
       const response = await api.get("/api/v1/system-owner-auth/me", {
         headers: getAuthHeaders(),
       });
-      
+      try {
+        localStorage.setItem("outflo_cached_so_v1", JSON.stringify(response.data));
+      } catch {}
       setState({
         user: response.data,
         isAuthenticated: true,
         isLoading: false,
       });
     } catch (error: any) {
+      if (!error.response) {
+        try {
+          const cached = localStorage.getItem("outflo_cached_so_v1");
+          if (cached) {
+            setState({ user: JSON.parse(cached), isAuthenticated: true, isLoading: false });
+            return;
+          }
+        } catch {}
+        setState(prev => ({ ...prev, isAuthenticated: true, isLoading: false }));
+        return;
+      }
       if (error.response?.status === 401) {
         const refreshed = await refreshTokenFn(refreshToken);
         if (refreshed) {
@@ -82,6 +96,9 @@ export function SystemOwnerAuthProvider({ children }: { children: ReactNode }) {
             const response = await api.get("/api/v1/system-owner-auth/me", {
               headers: { Authorization: `Bearer ${newToken}` },
             });
+            try {
+              localStorage.setItem("outflo_cached_so_v1", JSON.stringify(response.data));
+            } catch {}
             setState({
               user: response.data,
               isAuthenticated: true,
@@ -116,6 +133,8 @@ export function SystemOwnerAuthProvider({ children }: { children: ReactNode }) {
   const clearAuth = () => {
     localStorage.removeItem("system_owner_token");
     localStorage.removeItem("system_owner_refresh_token");
+    localStorage.removeItem("outflo_cached_so_v1");
+    clearOfflineSyncStorage();
     clearOrgAuthTokens();
     setState({ user: null, isAuthenticated: false, isLoading: false });
   };
@@ -132,6 +151,9 @@ export function SystemOwnerAuthProvider({ children }: { children: ReactNode }) {
     
     localStorage.setItem("system_owner_token", tokens.access_token);
     localStorage.setItem("system_owner_refresh_token", tokens.refresh_token);
+    try {
+      localStorage.setItem("outflo_cached_so_v1", JSON.stringify(response.data.user));
+    } catch {}
 
     setState({
       user: response.data.user,

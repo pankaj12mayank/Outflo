@@ -100,8 +100,16 @@ async def export_leads(
 
     org_id = current_user.get("organization_id")
     coll = MongoDB.get_collection("leads")
-    cursor = coll.find({"organization_id": org_id, "deleted_at": None})
+    cursor = coll.find({"organization_id": org_id, "deleted_at": None}).limit(50000)
     leads = [serialize_doc(doc) async for doc in cursor]
+
+    def _csv_safe(value):
+        """Neutralize spreadsheet formula injection (=, +, -, @ prefixes)."""
+        if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r"):
+            return "'" + value
+        return value
+
+    leads = [{k: _csv_safe(v) for k, v in lead_row.items()} for lead_row in leads]
     if format == "csv":
         output = io.StringIO()
         if leads:
@@ -181,19 +189,47 @@ async def import_leads(
     file: UploadFile = File(...),
     current_user: dict = Depends(require_permissions(["leads:create"])),
 ):
+    from app.core.config import settings
+
     org_id = current_user.get("organization_id")
-    content = (await file.read()).decode("utf-8")
+    raw = await file.read()
+    max_bytes = settings.upload_max_size_mb * 1024 * 1024
+    if len(raw) > max_bytes:
+        raise HTTPException(status_code=413, detail=f"File too large (max {settings.upload_max_size_mb} MB)")
+    try:
+        content = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise HTTPException(status_code=400, detail="CSV must be UTF-8 encoded")
+
     reader = csv.DictReader(io.StringIO(content))
     coll = MongoDB.get_collection("leads")
+    rows = [row for row in reader if (row.get("email") or "").strip()]
+    if len(rows) > 50000:
+        raise HTTPException(status_code=400, detail="CSV exceeds the 50,000 row import limit")
+
+    existing_emails = {
+        (doc.get("email") or "").lower()
+        async for doc in coll.find(
+            {"organization_id": org_id, "email": {"$in": [r["email"].strip() for r in rows]}},
+            {"email": 1},
+        )
+    }
     count = 0
-    for row in reader:
+    skipped = 0
+    for row in rows:
+        email = row["email"].strip().lower()
+        if email in existing_emails:
+            skipped += 1
+            continue
+        existing_emails.add(email)
+        row["email"] = email
         row["organization_id"] = org_id
         row["created_at"] = datetime.utcnow()
         row["updated_at"] = datetime.utcnow()
         row["deleted_at"] = None
         await coll.insert_one(row)
         count += 1
-    return {"imported": count}
+    return {"imported": count, "skipped_duplicates": skipped}
 
 
 @router.get("", response_model=List[LeadResponse])

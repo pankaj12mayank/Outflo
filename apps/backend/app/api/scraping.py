@@ -215,7 +215,11 @@ async def csv_parse(
     file: UploadFile = File(...),
     current_user: dict = Depends(_scraping_create),
 ):
+    from app.core.config import settings
+
     content = await file.read()
+    if len(content) > settings.upload_max_size_mb * 1024 * 1024:
+        raise HTTPException(status_code=413, detail=f"File too large (max {settings.upload_max_size_mb} MB)")
     import csv, io
     text = content.decode("utf-8-sig")
     reader = csv.DictReader(io.StringIO(text))
@@ -228,11 +232,15 @@ async def csv_import(
     file: UploadFile = File(...),
     current_user: dict = Depends(_scraping_create),
 ):
+    from app.core.config import settings
+
     content = await file.read()
+    if len(content) > settings.upload_max_size_mb * 1024 * 1024:
+        raise HTTPException(status_code=413, detail=f"File too large (max {settings.upload_max_size_mb} MB)")
     import csv, io
     text = content.decode("utf-8-sig")
     reader = csv.DictReader(io.StringIO(text))
-    rows = list(reader)
+    rows = [row for row in reader if any((v or "").strip() for v in row.values())]
     org_id = current_user.get("organization_id")
     leads_coll = MongoDB.get_collection("leads")
     imported = 0

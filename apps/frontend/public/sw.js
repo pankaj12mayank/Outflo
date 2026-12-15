@@ -1,4 +1,4 @@
-const CACHE_VERSION = "v2";
+const CACHE_VERSION = "v5";
 const SHELL_CACHE = `outflo-ssp-shell-${CACHE_VERSION}`;
 const ASSET_CACHE = `outflo-ssp-assets-${CACHE_VERSION}`;
 const API_CACHE = `outflo-ssp-api-${CACHE_VERSION}`;
@@ -9,16 +9,27 @@ const APP_SHELL_URLS = [
   "/login",
   "/register",
   "/app/dashboard",
+  "/app/automation",
   "/app/leads",
+  "/app/scraping",
   "/app/campaigns",
   "/app/sequences",
-  "/app/automation",
+  "/app/ai",
+  "/app/ai-providers",
+  "/app/inbox",
   "/app/calendar",
   "/app/analytics",
+  "/app/settings",
+  "/app/team",
+  "/app/billing",
   "/manifest.webmanifest",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
 ];
+
+// Only the smallest possible shell is cached during install so the first
+// paint is never blocked by warming every workspace route.
+const CORE_SHELL_URLS = ["/offline", "/landing", "/login", "/register"];
 
 async function cacheAssetsFromResponse(respClone) {
   const contentType = respClone.headers.get("content-type") || "";
@@ -57,13 +68,12 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       // Cache /offline and every JS/CSS chunk it requires first so offline fallback never fails
-      await cachePageAndChunks("/offline");
-      await Promise.allSettled(
-        APP_SHELL_URLS.filter((u) => u !== "/offline").map((u) => cachePageAndChunks(u))
-      );
+      for (const url of CORE_SHELL_URLS) {
+        await cachePageAndChunks(url);
+      }
     })()
   );
-  self.skipWaiting();
+  // Do not skipWaiting: the UI shows a "new version" prompt and reloads on demand.
 });
 
 self.addEventListener("activate", (event) => {
@@ -77,8 +87,21 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("message", (event) => {
-  if (event.data && event.data.type === "WARM_APP_ROUTES" && Array.isArray(event.data.routes)) {
-    event.waitUntil(Promise.allSettled(event.data.routes.map((r) => cachePageAndChunks(r))));
+  if (!event.data) return;
+  if (event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+    return;
+  }
+  if (event.data.type === "WARM_APP_ROUTES" && Array.isArray(event.data.routes)) {
+    event.waitUntil(
+      (async () => {
+        const routes = event.data.routes.filter((r) => !CORE_SHELL_URLS.includes(r));
+        // Warm in small batches so the app stays responsive while offline assets fill in.
+        for (let i = 0; i < routes.length; i += 4) {
+          await Promise.allSettled(routes.slice(i, i + 4).map((r) => cachePageAndChunks(r)));
+        }
+      })()
+    );
   }
 });
 
@@ -130,10 +153,8 @@ self.addEventListener("fetch", (event) => {
           }
           return resp;
         } catch {
-          return (
-            (await cache.match(req)) ||
-            new Response(null, { status: 204 })
-          );
+          const cached = await cache.match(req);
+          return cached || Response.error();
         }
       })
     );
@@ -157,12 +178,9 @@ self.addEventListener("fetch", (event) => {
           if (exact) return exact;
           const byPath = await cache.match(url.pathname);
           if (byPath) return byPath;
-          const dashboardFallback = url.pathname.startsWith("/app")
-            ? await cache.match("/app/dashboard")
-            : null;
-          if (dashboardFallback) return dashboardFallback;
+          // Never impersonate /app/dashboard for a different route; show /offline cleanly
           const offlineFallback = await cache.match("/offline");
-          return offlineFallback || new Response("Offline", { status: 503 });
+          return offlineFallback || new Response("Server Offline", { status: 503 });
         }
       })()
     );

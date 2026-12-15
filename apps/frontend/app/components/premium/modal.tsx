@@ -99,6 +99,7 @@ const Modal = ({
 
             <div className="fixed inset-0 z-[195] flex items-center justify-center p-4 pointer-events-none">
               <DialogPrimitive.Content
+                aria-describedby={undefined}
                 onEscapeKeyDown={(e) => {
                   if (!closeOnEscape) e.preventDefault();
                 }}

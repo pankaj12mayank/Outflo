@@ -1,15 +1,11 @@
 "use client";
 
-import { AlertCircle, Loader2, RefreshCw } from "lucide-react";
+import { AlertCircle, RefreshCw } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
+import { LoadingOverlay } from "@/app/components/global-loading";
 
 export function PageLoading({ label = "Loading..." }: { label?: string }) {
-  return (
-    <div className="flex flex-col items-center justify-center gap-3 py-16 text-gray-400">
-      <Loader2 className="w-8 h-8 animate-spin text-sky-400" />
-      <p className="text-sm">{label}</p>
-    </div>
-  );
+  return <LoadingOverlay label={label} />;
 }
 
 export function PageError({

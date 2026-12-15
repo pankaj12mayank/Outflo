@@ -155,9 +155,9 @@ const DEFAULT_CONTENT = {
     },
   ],
   footer: {
-    company: "Outflo • Powered by SSP",
+    company: "Outflo",
     email: "hello@outflo.com",
-    copyright: `© ${new Date().getFullYear()} Outflo — Powered by SSP. Licensed under the MIT License.`,
+    copyright: `© ${new Date().getFullYear()} Outflo. All rights reserved.`,
   },
 };
 
@@ -203,7 +203,7 @@ export default function LandingPage() {
     filename: "Outflo-Windows-x64.zip",
     size_bytes: null,
     size_mb: null,
-    version: "1.0.1",
+    version: "1.1.0",
     sha256: null,
     download_url: "/api/v1/downloads/windows-installer",
     github_release_url: "https://github.com/pankaj12mayank/Outflo/releases/latest/download/Outflo-Windows-x64.zip",
@@ -223,7 +223,19 @@ export default function LandingPage() {
         api.get("/api/v1/downloads/windows-installer/info", { skipGlobalErrorToast: true } as any),
       ]);
       if (cmsRes.status === "fulfilled" && cmsRes.value.data?.content) {
-        const merged = { ...cmsRes.value.data.content };
+        const cms = cmsRes.value.data.content as Partial<LandingContent>;
+        // Merge with defaults: a partial CMS document must never blank out
+        // sections (this is what previously broke the footer).
+        const merged: LandingContent = {
+          ...DEFAULT_CONTENT,
+          ...cms,
+          hero: { ...DEFAULT_CONTENT.hero, ...(cms.hero || {}) },
+          footer: { ...DEFAULT_CONTENT.footer, ...(cms.footer || {}) },
+          features: cms.features?.length ? cms.features : DEFAULT_CONTENT.features,
+          stats: cms.stats?.length ? cms.stats : DEFAULT_CONTENT.stats,
+          pricing: cms.pricing?.length ? cms.pricing : DEFAULT_CONTENT.pricing,
+          faqs: cms.faqs?.length ? cms.faqs : DEFAULT_CONTENT.faqs,
+        };
         const pricing =
           plansRes.status === "fulfilled" ? plansRes.value.data?.pricing : undefined;
         if (pricing?.length) {
@@ -249,7 +261,7 @@ export default function LandingPage() {
 
       {/* Top Sticky Frosted Navigation Bar */}
       <nav className="fixed top-0 left-0 right-0 z-50 h-[72px] bg-[#08080c]/88 backdrop-blur-2xl border-b border-white/[0.07]">
-        <div className="max-w-7xl mx-auto h-full px-5 sm:px-8 flex items-center justify-between gap-4">
+        <div className="w-full max-w-[1600px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-4">
           <Link href="/landing" className="flex items-center gap-3 group shrink-0">
             <img
               src="/icon.svg"
@@ -407,7 +419,7 @@ export default function LandingPage() {
       </nav>
 
       {/* Hero Section with 3D WebGL Earth Globe Backdrop */}
-      <section className="pt-36 pb-24 px-5 sm:px-8 relative overflow-hidden isolate">
+      <section className="pt-36 pb-24 px-4 sm:px-6 relative overflow-hidden isolate">
         <OrbitalGlobeCanvas opacity={0.94} variant="hero" />
         <div
           className="pointer-events-none absolute inset-0 z-0"
@@ -417,7 +429,7 @@ export default function LandingPage() {
           }}
         />
 
-        <div className="max-w-5xl mx-auto text-center relative z-20 drop-shadow-[0_2px_24px_rgba(0,0,0,0.85)]">
+        <div className="w-full max-w-6xl mx-auto text-center relative z-20 drop-shadow-[0_2px_24px_rgba(0,0,0,0.85)]">
           <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/[0.05] border border-white/15 backdrop-blur-xl mb-8">
             <span className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-emerald-400 font-semibold">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
@@ -466,7 +478,7 @@ export default function LandingPage() {
         </div>
 
         {/* Hero KPI Bento Row */}
-        <div className="max-w-5xl mx-auto mt-16 grid grid-cols-2 md:grid-cols-4 gap-4 relative z-10">
+        <div className="w-full max-w-6xl mx-auto mt-16 grid grid-cols-2 md:grid-cols-4 gap-4 relative z-10">
           {content.stats.map((stat, i) => (
             <Card3D
               key={stat.label}
@@ -489,8 +501,8 @@ export default function LandingPage() {
       </section>
 
       {/* Bento Intelligence Architecture Showcase */}
-      <section id="architecture" className="py-20 px-5 sm:px-8 relative">
-        <div className="max-w-7xl mx-auto">
+      <section id="architecture" className="py-20 px-4 sm:px-6 relative">
+        <div className="w-full max-w-[1600px] mx-auto">
           <ScrollReveal animation="slide-up" className="text-center mb-14">
             <span className="inline-block text-xs font-mono uppercase tracking-[0.2em] text-emerald-400 mb-3">
               Command Architecture
@@ -566,8 +578,8 @@ export default function LandingPage() {
       </section>
 
       {/* Features Bento Grid */}
-      <section id="features" className="py-24 px-5 sm:px-8 relative">
-        <div className="max-w-7xl mx-auto">
+      <section id="features" className="py-24 px-4 sm:px-6 relative">
+        <div className="w-full max-w-[1600px] mx-auto">
           <ScrollReveal animation="slide-up" className="text-center mb-16">
             <span className="inline-block text-xs font-mono uppercase tracking-[0.2em] text-sky-400 mb-3">
               Capabilities
@@ -580,7 +592,7 @@ export default function LandingPage() {
             </p>
           </ScrollReveal>
 
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {content.features
               .filter((f) => f.active)
               .map((feature, i) => {
@@ -612,8 +624,8 @@ export default function LandingPage() {
       </section>
 
       {/* Pricing Section */}
-      <section id="pricing" className="py-24 px-5 sm:px-8">
-        <div className="max-w-7xl mx-auto">
+      <section id="pricing" className="py-24 px-4 sm:px-6">
+        <div className="w-full max-w-[1600px] mx-auto">
           <ScrollReveal animation="slide-up" className="text-center mb-16">
             <span className="inline-block text-xs font-mono uppercase tracking-[0.2em] text-emerald-400 mb-3">
               Transparent Plans
@@ -624,7 +636,7 @@ export default function LandingPage() {
             <p className="text-slate-400 text-lg">Choose the workspace capacity that fits your growth team</p>
           </ScrollReveal>
 
-          <div className="grid md:grid-cols-3 gap-7 items-stretch">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
             {content.pricing
               .filter((p) => p.active)
               .map((plan, i) => (
@@ -679,8 +691,8 @@ export default function LandingPage() {
       </section>
 
       {/* FAQ Section */}
-      <section id="faq" className="py-24 px-5 sm:px-8">
-        <div className="max-w-4xl mx-auto">
+      <section id="faq" className="py-24 px-4 sm:px-6">
+        <div className="max-w-5xl mx-auto">
           <ScrollReveal animation="slide-up" className="text-center mb-14">
             <span className="inline-block text-xs font-mono uppercase tracking-[0.2em] text-sky-400 mb-3">
               Questions & Answers
@@ -742,8 +754,8 @@ export default function LandingPage() {
       </section>
 
       {/* Windows Desktop Installer Section */}
-      <section id="download" className="py-20 px-5 sm:px-8 scroll-mt-20">
-        <div className="max-w-5xl mx-auto">
+      <section id="download" className="py-20 px-4 sm:px-6 scroll-mt-20">
+        <div className="w-full max-w-6xl mx-auto">
           <Card3D className="p-8 sm:p-12 relative overflow-hidden" glowColor="blue" hoverEffect="lift">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
               <div className="lg:col-span-7 space-y-5">
@@ -835,8 +847,8 @@ export default function LandingPage() {
       </section>
 
       {/* Bottom CTA Card */}
-      <section className="py-20 px-5 sm:px-8">
-        <div className="max-w-5xl mx-auto">
+      <section className="py-20 px-4 sm:px-6">
+        <div className="w-full max-w-6xl mx-auto">
           <Card3D className="p-10 sm:p-16 text-center" glowColor="emerald" hoverEffect="lift">
             <h2 className="text-3xl sm:text-4xl md:text-5xl font-display font-bold tracking-tight mb-5 text-white">
               Ready to launch your <span className="text-gradient-emerald">autonomous engine</span>?
@@ -864,20 +876,22 @@ export default function LandingPage() {
       </section>
 
       {/* Obsidian Multi-Column Footer */}
-      <footer className="py-14 px-5 sm:px-8 bg-[#09090e] border-t border-white/[0.06]">
-        <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-8 items-start">
-          <div className="md:col-span-2 space-y-3">
+      <footer className="py-12 px-4 sm:px-6 bg-[#09090e] border-t border-white/[0.06]">
+        <div className="w-full max-w-[1600px] mx-auto grid grid-cols-2 gap-x-6 gap-y-9 md:grid-cols-5 items-start">
+          <div className="col-span-2 min-w-0 space-y-3">
             <div className="flex items-center gap-3">
-              <img src="/icon.svg" alt="Outflo" className="w-9 h-9 rounded-xl shadow-md" />
-              <span className="text-lg font-display font-bold text-white">{content.footer.company}</span>
+              <img src="/icon.svg" alt="Outflo" className="w-9 h-9 rounded-xl shadow-md shrink-0" />
+              <span className="text-lg font-display font-bold text-white truncate">{content.footer.company}</span>
             </div>
-            <p className="text-sm text-slate-400 max-w-md">{content.footer.copyright}</p>
+            <p className="text-sm text-slate-400 max-w-md" suppressHydrationWarning>
+              {content.footer.copyright}
+            </p>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.03] border border-white/[0.07] text-xs font-mono text-emerald-400">
               Powered by SSP • MIT License
             </div>
           </div>
 
-          <div className="space-y-2.5 text-sm">
+          <div className="min-w-0 space-y-2.5 text-sm">
             <div className="font-semibold text-white">Platform</div>
             <div className="flex flex-col gap-2 text-slate-400">
               <Link href="/login" className="hover:text-white transition-colors">Workspace Login</Link>
@@ -889,12 +903,9 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <div className="space-y-2.5 text-sm">
-            <div className="font-semibold text-white">Contact</div>
+          <div className="min-w-0 space-y-2.5 text-sm">
+            <div className="font-semibold text-white">Product</div>
             <div className="flex flex-col gap-2 text-slate-400">
-              <a href={`mailto:${content.footer.email}`} className="hover:text-white transition-colors">
-                {content.footer.email}
-              </a>
               <button
                 type="button"
                 onClick={() => scrollToSection("features")}
@@ -909,6 +920,15 @@ export default function LandingPage() {
               >
                 Pricing Plans
               </button>
+            </div>
+          </div>
+
+          <div className="min-w-0 space-y-2.5 text-sm">
+            <div className="font-semibold text-white">Contact</div>
+            <div className="flex flex-col gap-2 text-slate-400">
+              <a href={`mailto:${content.footer.email}`} className="hover:text-white transition-colors break-all">
+                {content.footer.email}
+              </a>
             </div>
           </div>
         </div>

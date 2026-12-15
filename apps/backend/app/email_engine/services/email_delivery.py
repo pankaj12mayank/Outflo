@@ -5,6 +5,7 @@ SMTP delivery engine with connection pooling and retry logic
 
 import smtplib
 import socket
+import asyncio
 import logging
 from typing import Optional, Dict, Any
 from datetime import datetime
@@ -112,95 +113,102 @@ class EmailDeliveryService:
         to_email: str,
         from_email: str
     ) -> Dict[str, Any]:
-        host = smtp_config.get("host")
-        port = smtp_config.get("port", 587)
-        username = smtp_config.get("username")
-        password = smtp_config.get("password")
-        use_tls = smtp_config.get("use_tls", True)
-        
-        try:
-            if use_tls:
-                server = smtplib.SMTP(host, port, timeout=EmailDeliveryService.SMTP_TIMEOUT)
-                server.starttls()
-            else:
-                server = smtplib.SMTP(host, port, timeout=EmailDeliveryService.SMTP_TIMEOUT)
-            
-            if username and password:
-                server.login(username, password)
-            
-            server.sendmail(from_email, to_email, message.as_string())
-            server.quit()
-            
-            message_id = f"{datetime.utcnow().timestamp()}-{hash(to_email) % 10000}@outflo.com"
-            
-            logger.info(f"Email sent successfully to {to_email}")
-            
-            return {
-                "success": True,
-                "message_id": message_id,
-                "smtp_response": "Sent successfully"
-            }
-            
-        except smtplib.SMTPAuthenticationError as e:
-            logger.error(f"SMTP auth error: {str(e)}")
-            return {
-                "success": False,
-                "error": "Authentication failed",
-                "smtp_response": str(e)
-            }
-        except smtplib.SMTPRecipientsRefused as e:
-            logger.error(f"SMTP recipient refused: {str(e)}")
-            return {
-                "success": False,
-                "error": "Recipient address rejected",
-                "smtp_response": str(e),
-                "bounced": True
-            }
-        except smtplib.SMTPSenderRefused as e:
-            logger.error(f"SMTP sender refused: {str(e)}")
-            return {
-                "success": False,
-                "error": "Sender address rejected",
-                "smtp_response": str(e)
-            }
-        except socket.timeout as e:
-            logger.error(f"SMTP timeout: {str(e)}")
-            return {
-                "success": False,
-                "error": "Connection timeout",
-                "smtp_response": str(e)
-            }
-        except Exception as e:
-            logger.error(f"SMTP error: {str(e)}")
-            return {
-                "success": False,
-                "error": str(e)
-            }
-
-    @staticmethod
-    async def test_smtp_connection(smtp_config: Dict) -> Dict[str, Any]:
-        try:
+        def _send_sync() -> Dict[str, Any]:
+            # smtplib is blocking: this runs in a worker thread, never on the event loop.
             host = smtp_config.get("host")
             port = smtp_config.get("port", 587)
             username = smtp_config.get("username")
             password = smtp_config.get("password")
             use_tls = smtp_config.get("use_tls", True)
-            
-            if use_tls:
-                server = smtplib.SMTP(host, port, timeout=10)
-                server.starttls()
-            else:
-                server = smtplib.SMTP(host, port, timeout=10)
-            
-            if username and password:
-                server.login(username, password)
-            
-            server.quit()
-            
-            return {"success": True, "message": "Connection successful"}
-            
-        except Exception as e:
-            return {"success": False, "error": str(e)}
+
+            try:
+                if use_tls:
+                    server = smtplib.SMTP(host, port, timeout=EmailDeliveryService.SMTP_TIMEOUT)
+                    server.starttls()
+                else:
+                    server = smtplib.SMTP(host, port, timeout=EmailDeliveryService.SMTP_TIMEOUT)
+
+                if username and password:
+                    server.login(username, password)
+
+                server.sendmail(from_email, to_email, message.as_string())
+                server.quit()
+
+                message_id = f"{datetime.utcnow().timestamp()}-{hash(to_email) % 10000}@outflo.com"
+
+                logger.info(f"Email sent successfully to {to_email}")
+
+                return {
+                    "success": True,
+                    "message_id": message_id,
+                    "smtp_response": "Sent successfully"
+                }
+
+            except smtplib.SMTPAuthenticationError as e:
+                logger.error(f"SMTP auth error: {str(e)}")
+                return {
+                    "success": False,
+                    "error": "Authentication failed",
+                    "smtp_response": str(e)
+                }
+            except smtplib.SMTPRecipientsRefused as e:
+                logger.error(f"SMTP recipient refused: {str(e)}")
+                return {
+                    "success": False,
+                    "error": "Recipient address rejected",
+                    "smtp_response": str(e),
+                    "bounced": True
+                }
+            except smtplib.SMTPSenderRefused as e:
+                logger.error(f"SMTP sender refused: {str(e)}")
+                return {
+                    "success": False,
+                    "error": "Sender address rejected",
+                    "smtp_response": str(e)
+                }
+            except socket.timeout as e:
+                logger.error(f"SMTP timeout: {str(e)}")
+                return {
+                    "success": False,
+                    "error": "Connection timeout",
+                    "smtp_response": str(e)
+                }
+            except Exception as e:
+                logger.error(f"SMTP error: {str(e)}")
+                return {
+                    "success": False,
+                    "error": str(e)
+                }
+
+        return await asyncio.to_thread(_send_sync)
+
+    @staticmethod
+    async def test_smtp_connection(smtp_config: Dict) -> Dict[str, Any]:
+        def _test_sync() -> Dict[str, Any]:
+            try:
+                host = smtp_config.get("host")
+                port = smtp_config.get("port", 587)
+                username = smtp_config.get("username")
+                password = smtp_config.get("password")
+                use_tls = smtp_config.get("use_tls", True)
+
+                if use_tls:
+                    server = smtplib.SMTP(host, port, timeout=10)
+                    server.starttls()
+                else:
+                    server = smtplib.SMTP(host, port, timeout=10)
+
+                if username and password:
+                    server.login(username, password)
+
+                server.quit()
+
+                return {"success": True, "message": "Connection successful"}
+
+            except Exception as e:
+                return {"success": False, "error": str(e)}
+
+        return await asyncio.to_thread(_test_sync)
 
     @staticmethod
     async def send_test_email(

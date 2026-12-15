@@ -313,7 +313,7 @@ export function Sidebar({
           </NavSection>
 
           {isSystemOwner() && (
-            <NavSection title="System Admin" defaultOpen={false} collapsed={collapsed}>
+            <NavSection title="System Admin" defaultOpen={true} collapsed={collapsed}>
               {systemOwnerNav.map((item) => {
                 const active = pathname === item.href || pathname.startsWith(item.href + "/");
                 return collapsed ? (

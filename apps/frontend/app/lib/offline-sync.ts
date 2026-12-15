@@ -6,6 +6,30 @@ const READ_CACHE_KEY = "outflo_offline_read_cache_v1";
 const MUTATION_QUEUE_KEY = "outflo_offline_mutation_queue_v1";
 const MAX_CACHE_ENTRIES = 80;
 
+/**
+ * Offline caches must never leak across users/orgs on a shared browser.
+ * Every entry is namespaced by the signed-in identity.
+ */
+function currentScope(): string {
+  if (!isBrowser()) return "anon";
+  try {
+    const raw = window.localStorage.getItem("outflo_cached_user_v1");
+    if (raw) {
+      const user = JSON.parse(raw);
+      const org = user?.organization_id || user?.organization?.id || "noorg";
+      const id = user?.id || user?._id || user?.email || "anon";
+      return `${org}__${id}`.replace(/[^a-zA-Z0-9_@.-]/g, "_");
+    }
+  } catch {
+    // fall through
+  }
+  return "anon";
+}
+
+function scopedKey(base: string): string {
+  return `${base}::${currentScope()}`;
+}
+
 export interface OfflineMutation {
   id: string;
   method: "POST" | "PUT" | "PATCH" | "DELETE";
@@ -69,7 +93,8 @@ function humanizeMutationLabel(method: string, url: string): string {
 export function saveCachedGet(url: string, params: unknown, data: unknown): void {
   if (!isBrowser() || !isCacheableGetUrl(url)) return;
   try {
-    const raw = window.localStorage.getItem(READ_CACHE_KEY);
+    const key = scopedKey(READ_CACHE_KEY);
+    const raw = window.localStorage.getItem(key);
     const store: Record<string, CachedEntry> = raw ? JSON.parse(raw) : {};
     store[buildCacheKey(url, params)] = { data, savedAt: new Date().toISOString() };
     const keys = Object.keys(store);
@@ -79,7 +104,7 @@ export function saveCachedGet(url: string, params: unknown, data: unknown): void
         .slice(0, keys.length - MAX_CACHE_ENTRIES)
         .forEach((k) => delete store[k]);
     }
-    window.localStorage.setItem(READ_CACHE_KEY, JSON.stringify(store));
+    window.localStorage.setItem(key, JSON.stringify(store));
   } catch {
     // Ignore storage quota errors
   }
@@ -88,7 +113,7 @@ export function saveCachedGet(url: string, params: unknown, data: unknown): void
 export function loadCachedGet(url: string, params: unknown): CachedEntry | null {
   if (!isBrowser() || !isCacheableGetUrl(url)) return null;
   try {
-    const raw = window.localStorage.getItem(READ_CACHE_KEY);
+    const raw = window.localStorage.getItem(scopedKey(READ_CACHE_KEY));
     if (!raw) return null;
     const store: Record<string, CachedEntry> = JSON.parse(raw);
     return store[buildCacheKey(url, params)] || null;
@@ -100,7 +125,7 @@ export function loadCachedGet(url: string, params: unknown): CachedEntry | null 
 export function getOfflineQueue(): OfflineMutation[] {
   if (!isBrowser()) return [];
   try {
-    const raw = window.localStorage.getItem(MUTATION_QUEUE_KEY);
+    const raw = window.localStorage.getItem(scopedKey(MUTATION_QUEUE_KEY));
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed : [];
   } catch {
@@ -111,7 +136,7 @@ export function getOfflineQueue(): OfflineMutation[] {
 function setOfflineQueue(items: OfflineMutation[]): void {
   if (!isBrowser()) return;
   try {
-    window.localStorage.setItem(MUTATION_QUEUE_KEY, JSON.stringify(items));
+    window.localStorage.setItem(scopedKey(MUTATION_QUEUE_KEY), JSON.stringify(items));
     emitStateChange();
   } catch {
     // Ignore storage quota errors
@@ -175,6 +200,11 @@ export async function flushOfflineQueue(
       }
       // Server returned 4xx (e.g. 409 duplicate) -> drop cleanly so queue unblocks
       if (err.response.status >= 400 && err.response.status < 500) {
+        if ([401, 403, 408, 429].includes(err.response.status)) {
+          // Session/rate-limit issues are transient: keep this and all later items.
+          remaining.push(...queue.slice(i));
+          break;
+        }
         synced += 1;
       } else {
         remaining.push(item);
@@ -188,7 +218,14 @@ export async function flushOfflineQueue(
 
 export function clearOfflineSyncStorage(): void {
   if (!isBrowser()) return;
-  window.localStorage.removeItem(READ_CACHE_KEY);
-  window.localStorage.removeItem(MUTATION_QUEUE_KEY);
+  try {
+    const prefixes = [READ_CACHE_KEY, MUTATION_QUEUE_KEY];
+    const keys = Object.keys(window.localStorage);
+    keys
+      .filter((k) => prefixes.some((prefix) => k === prefix || k.startsWith(`${prefix}::`)))
+      .forEach((k) => window.localStorage.removeItem(k));
+  } catch {
+    // Ignore storage errors
+  }
   emitStateChange();
 }

@@ -701,6 +701,28 @@ async def get_global_settings(
     ]
 
 
+@router.put("/global-settings")
+async def update_global_settings(
+    data: dict,
+    current_user: dict = Depends(get_current_user),
+):
+    """Merge-update multiple global settings in one call."""
+    require_system_owner(current_user)
+    try:
+        cms_coll = MongoDB.get_collection("cms_settings")
+        doc = await cms_coll.find_one({"type": "global_settings"})
+        settings = doc.get("settings", {}) if doc else {}
+        settings.update(data or {})
+        await cms_coll.update_one(
+            {"type": "global_settings"},
+            {"$set": {"settings": settings, "updated_at": datetime.utcnow()}},
+            upsert=True
+        )
+        return {"success": True, "settings": settings}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @router.put("/global-settings/{setting_key}")
 async def update_global_setting(
     setting_key: str,

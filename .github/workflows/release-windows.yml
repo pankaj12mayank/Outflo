@@ -48,6 +48,8 @@ jobs:
 
       - name: Build Outflo.exe & run --check self-verification
         shell: pwsh
+        env:
+          OUTFLO_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
         run: |
           powershell -ExecutionPolicy Bypass -File deploy\windows\build_exe.ps1
 

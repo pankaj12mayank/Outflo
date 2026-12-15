@@ -12,7 +12,11 @@ from app.services.smtp_service import (
 )
 from app.middleware.system_owner_auth import get_current_system_owner
 
-router = APIRouter(prefix="/smtp", tags=["SMTP"])
+router = APIRouter(
+    prefix="/smtp",
+    tags=["SMTP"],
+    dependencies=[Depends(get_current_system_owner)],
+)
 
 
 def _so_auth():

@@ -161,7 +161,7 @@ export default function LandingCmsPage() {
         </aside>
 
         {/* Main Content - Editor */}
-        <main className="flex-1 p-8 lg:p-12 overflow-y-auto">
+        <div className="flex-1 p-6 lg:p-10 overflow-y-auto">
           <div className="max-w-4xl mx-auto">
             {/* Section Header */}
             <div className="flex items-center justify-between mb-8">
@@ -388,7 +388,7 @@ export default function LandingCmsPage() {
               )}
             </div>
           </div>
-        </main>
+        </div>
       </div>
     </div>
   );

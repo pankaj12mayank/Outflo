@@ -13,6 +13,9 @@ export const metadata: Metadata = {
   description:
     "AI-powered outreach automation platform for lead discovery, enrichment, sequences, and campaign orchestration. Powered by SSP.",
   manifest: "/manifest.webmanifest",
+  other: {
+    "mobile-web-app-capable": "yes",
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",

@@ -65,6 +65,15 @@ class EnrichRequest(BaseModel):
     lead_email: str
 
 
+class OpenerRequest(BaseModel):
+    lead_name: Optional[str] = None
+    company: Optional[str] = None
+    context: Optional[str] = None
+    industry: Optional[str] = None
+    model: Optional[str] = None
+    temperature: float = 0.8
+
+
 @router.get("/status")
 async def get_ai_status(current_user: dict = Depends(ai_read_user)):
     """AI provider status (Free Keyless Built-in, OpenAI, Anthropic, or custom OpenAI-compatible)."""
@@ -128,7 +137,12 @@ async def personalize_content(
 
 Generate 1-2 natural sentences only."""
 
-    content, err = await generate_text(prompt, max_tokens=200, organization_id=current_user.get("organization_id"))
+    content, err = await generate_text(
+        prompt,
+        max_tokens=200,
+        organization_id=current_user.get("organization_id"),
+        feature="personalization",
+    )
     if content:
         return {"personalized": True, "content": content, "method": "ai"}
 
@@ -160,6 +174,7 @@ Reply with the category name only."""
         max_tokens=50,
         temperature=0.2,
         organization_id=current_user.get("organization_id"),
+        feature="reply_classification",
     )
     if not content:
         return {
@@ -214,10 +229,50 @@ async def generate_email(
     prompt = f"""Write a professional cold outreach email with subject line, body, and CTA.
 Context: {request.prompt or request.content or 'General B2B outreach'}"""
 
-    content, err = await generate_text(prompt, max_tokens=600, organization_id=current_user.get("organization_id"))
+    content, err = await generate_text(
+        prompt,
+        max_tokens=600,
+        organization_id=current_user.get("organization_id"),
+        feature="email_generation",
+    )
     if content:
         return {"generated": True, "content": content}
     raise HTTPException(status_code=503, detail=err or "AI unavailable")
+
+
+@router.post("/generate-opener")
+async def generate_opener(
+    request: OpenerRequest,
+    current_user: dict = Depends(ai_write_user),
+):
+    """Generate a short personalized opening line for the inbox composer."""
+    lead_name = (request.lead_name or "there").strip()
+    company = (request.company or "their team").strip()
+    context = (request.context or "outreach follow-up").strip()
+    prompt = f"""Write a single short, natural cold-email opening line (1-2 sentences, no greeting, no signature).
+- Recipient: {lead_name}
+- Company: {company}
+- Industry: {request.industry or 'B2B'}
+- Context: {context}
+Return only the opening line."""
+
+    content, err = await generate_text(
+        prompt,
+        model=request.model,
+        temperature=request.temperature,
+        max_tokens=200,
+        organization_id=current_user.get("organization_id"),
+        feature="opener_generation",
+    )
+    if content and content.strip():
+        opener = content.strip()
+        return {"generated": True, "opener": opener, "text": opener}
+
+    fallback = (
+        f"Hi {lead_name}, I noticed {company} is scaling its outbound motion and wanted to share "
+        f"how teams automate discovery, enrichment, and multi-step follow-ups in one workspace."
+    )
+    return {"generated": False, "opener": fallback, "text": fallback, "error": err}
 
 
 @router.get("/config")
@@ -457,22 +512,45 @@ async def get_ai_usage(
     period: str = "month",
     current_user: dict = Depends(ai_read_user),
 ):
+    await MongoDB.connect()
     org_id = current_user.get("organization_id")
     coll = MongoDB.get_collection("ai_usage")
-    pipeline = [
-        {"$match": {"organization_id": org_id}},
-        {"$group": {
-            "_id": None,
-            "total_requests": {"$sum": 1},
-            "total_tokens": {"$sum": "$tokens"},
-        }},
-    ]
-    result = []
-    async for doc in coll.aggregate(pipeline):
-        result.append(doc)
-    if result:
-        return {"total_requests": result[0]["total_requests"], "total_tokens": result[0]["total_tokens"]}
-    return {"total_requests": 0, "total_tokens": 0}
+    query: dict = {"organization_id": org_id}
+    if period in ("day", "week", "month"):
+        from datetime import timedelta
+
+        now = datetime.utcnow()
+        window = {"day": timedelta(days=1), "week": timedelta(days=7), "month": timedelta(days=30)}[period]
+        query["created_at"] = {"$gte": now - window}
+
+    records = await coll.find(query).to_list(length=20000)
+    total_requests = len(records)
+    total_tokens = sum(int(r.get("total_tokens") or r.get("tokens") or 0) for r in records)
+    latencies = [float(r.get("latency_ms") or 0) for r in records if r.get("latency_ms")]
+    successes = sum(1 for r in records if r.get("success"))
+    by_feature: dict = {}
+    by_model: dict = {}
+    for r in records:
+        feat = r.get("feature") or "unknown"
+        mdl = r.get("model") or "unknown"
+        tokens = int(r.get("total_tokens") or r.get("tokens") or 0)
+        by_feature.setdefault(feat, {"count": 0, "tokens": 0})
+        by_feature[feat]["count"] += 1
+        by_feature[feat]["tokens"] += tokens
+        by_model.setdefault(mdl, {"count": 0, "tokens": 0})
+        by_model[mdl]["count"] += 1
+        by_model[mdl]["tokens"] += tokens
+
+    return {
+        "period": period,
+        "total_requests": total_requests,
+        "total_generations": total_requests,
+        "total_tokens": total_tokens,
+        "avg_latency": round(sum(latencies) / len(latencies), 1) if latencies else 0,
+        "success_rate": round((successes / total_requests) * 100, 1) if total_requests else 0,
+        "by_feature": by_feature,
+        "by_model": by_model,
+    }
 
 
 # ── Website Analyzer ─────────────────────────────────────────────────
@@ -484,7 +562,12 @@ async def analyze_website(
 ):
     url = data.get("url", "")
     prompt = f"Analyze this website URL and describe its business: {url}"
-    content, err = await generate_text(prompt, max_tokens=300, organization_id=current_user.get("organization_id"))
+    content, err = await generate_text(
+        prompt,
+        max_tokens=300,
+        organization_id=current_user.get("organization_id"),
+        feature="website_analysis",
+    )
     if content:
         return {"analyzed": True, "summary": content, "url": url}
     return {"analyzed": True, "summary": f"Website at {url}", "url": url, "error": err}
