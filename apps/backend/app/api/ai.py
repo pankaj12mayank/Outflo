@@ -137,6 +137,9 @@ async def personalize_content(
 
 Generate 1-2 natural sentences only."""
 
+    from app.middleware.plan_limiter import enforce_limit
+
+    await enforce_limit(current_user.get("organization_id"), "ai_credits")
     content, err = await generate_text(
         prompt,
         max_tokens=200,
@@ -229,6 +232,9 @@ async def generate_email(
     prompt = f"""Write a professional cold outreach email with subject line, body, and CTA.
 Context: {request.prompt or request.content or 'General B2B outreach'}"""
 
+    from app.middleware.plan_limiter import enforce_limit
+
+    await enforce_limit(current_user.get("organization_id"), "ai_credits")
     content, err = await generate_text(
         prompt,
         max_tokens=600,
@@ -256,6 +262,9 @@ async def generate_opener(
 - Context: {context}
 Return only the opening line."""
 
+    from app.middleware.plan_limiter import enforce_limit
+
+    await enforce_limit(current_user.get("organization_id"), "ai_credits")
     content, err = await generate_text(
         prompt,
         model=request.model,

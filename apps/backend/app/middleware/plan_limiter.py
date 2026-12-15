@@ -5,6 +5,11 @@ from app.middleware.auth import get_current_user
 from app.services.plan_service import PlanService, UsageService, FeatureFlagService, SubscriptionService
 
 
+def _plan_ref(plan: dict) -> Optional[str]:
+    """Serialized docs expose `id`; raw docs expose `_id`."""
+    return plan.get("id") or plan.get("_id")
+
+
 async def get_current_user_with_plan(
     user: dict = Depends(get_current_user),
 ):
@@ -18,12 +23,12 @@ async def get_current_user_with_plan(
                 plan = await PlanService.get_plan(subscription.get("plan_id"))
                 if plan:
                     user["plan"] = plan
-                    user["plan_features"] = await PlanService.get_plan_features(plan.get("_id"))
+                    user["plan_features"] = await PlanService.get_plan_features(_plan_ref(plan))
             else:
                 default_plan = await PlanService.get_default_plan()
                 if default_plan:
                     user["plan"] = default_plan
-                    user["plan_features"] = await PlanService.get_plan_features(default_plan.get("_id"))
+                    user["plan_features"] = await PlanService.get_plan_features(_plan_ref(default_plan))
         
         return user
     except Exception as e:
@@ -111,11 +116,11 @@ async def get_organization_features(organization_id: str) -> dict:
     if subscription:
         plan = await PlanService.get_plan(subscription.get("plan_id"))
         if plan:
-            return await PlanService.get_plan_features(plan.get("_id"))
+            return await PlanService.get_plan_features(_plan_ref(plan))
     
     default_plan = await PlanService.get_default_plan()
     if default_plan:
-        return await PlanService.get_plan_features(default_plan.get("_id"))
+        return await PlanService.get_plan_features(_plan_ref(default_plan))
     
     return {}
 
@@ -184,3 +189,22 @@ class UsageLimiter:
         
         await UsageService.record_usage(organization_id, resource, count)
         return True
+
+
+async def enforce_limit(organization_id: Optional[str], resource: str, count: int = 1) -> None:
+    """Raise HTTP 429 when the organization's plan limit is exhausted.
+
+    No-op when plan enforcement is disabled (local desktop) or the org has no
+    plan configuration, so a fresh workspace is never locked out.
+    """
+    from app.core.config import settings
+
+    if not organization_id or not getattr(settings, "enforce_plan_limits", False):
+        return
+
+    allowed = await UsageLimiter.check_and_record(organization_id, resource, count)
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Plan limit reached for '{resource}'. Upgrade your plan to continue.",
+        )

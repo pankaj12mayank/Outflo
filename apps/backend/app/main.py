@@ -55,6 +55,12 @@ async def lifespan(app: FastAPI):
                 app_logger.info("Billing email templates ready")
             except Exception as be:
                 app_logger.warning(f"Billing templates seed skipped: {be}")
+            try:
+                from .services.plan_service import PlanService
+                plans = await PlanService.ensure_default_plans()
+                app_logger.info(f"Plan catalog ready ({len(plans)} plans)")
+            except Exception as pe:
+                app_logger.warning(f"Plan catalog seed skipped: {pe}")
         except Exception as e:
             app_logger.warning(f"System owner bootstrap skipped: {e}")
 

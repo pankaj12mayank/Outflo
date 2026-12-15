@@ -45,7 +45,10 @@ async def create_campaign(
     current_user: dict = Depends(require_permissions(["campaigns:create"])),
 ):
     from app.services.campaign_service import CampaignService
+    from app.middleware.plan_limiter import enforce_limit
+
     org_id = current_user.get("organization_id")
+    await enforce_limit(org_id, "campaigns")
     campaign_service = CampaignService(org_id)
     campaign = await campaign_service.create_campaign(campaign_in)
     return campaign

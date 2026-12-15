@@ -92,13 +92,13 @@ const DEFAULT_CONTENT = {
   pricing: [
     {
       name: "Starter",
-      price: "49",
+      price: "29",
       features: ["5,000 emails/month", "1,000 lead enrichments", "5 active campaigns", "Offline Desktop Mode"],
       active: true,
     },
     {
       name: "Professional",
-      price: "149",
+      price: "79",
       features: [
         "25,000 emails/month",
         "10,000 enrichments",
@@ -111,7 +111,7 @@ const DEFAULT_CONTENT = {
     },
     {
       name: "Enterprise",
-      price: "499",
+      price: "199",
       features: [
         "Unlimited emails",
         "Unlimited enrichments",
@@ -203,7 +203,7 @@ export default function LandingPage() {
     filename: "Outflo-Windows-x64.zip",
     size_bytes: null,
     size_mb: null,
-    version: "1.1.0",
+    version: "1.1.1",
     sha256: null,
     download_url: "/api/v1/downloads/windows-installer",
     github_release_url: "https://github.com/pankaj12mayank/Outflo/releases/latest/download/Outflo-Windows-x64.zip",

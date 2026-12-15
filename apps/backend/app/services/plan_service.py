@@ -104,6 +104,60 @@ class PlanService:
         return result
 
     @staticmethod
+    async def ensure_default_plans() -> List[Dict]:
+        """Seed/repair the built-in plan catalog so landing page and limits agree.
+
+        Existing rows created without pricing/features/landing flags are repaired
+        in place; operator-edited plans are left untouched.
+        """
+        templates = await PlanBuilderService.get_default_plan_templates()
+        coll = MongoDB.get_collection("plans")
+        result: List[Dict] = []
+        now = datetime.utcnow()
+        legacy_names = {"Pro": "Professional"}
+        for index, template in enumerate(templates):
+            name = template["name"]
+            existing = await coll.find_one({"name": name})
+            if not existing and name in legacy_names:
+                existing = await coll.find_one({"name": legacy_names[name]})
+            patch = {
+                "description": template.get("description", ""),
+                "price_monthly": template.get("price_monthly", 0),
+                "price_yearly": template.get("price_yearly", 0),
+                "features": template.get("features", []),
+                "limits": template.get("limits", []),
+                "status": PlanStatus.ACTIVE.value,
+                "show_on_landing": True,
+                "is_default": name == "Free",
+                "is_popular": bool(template.get("is_popular")),
+                "sort_order": index + 1,
+                "template_key": name.lower(),
+                "updated_at": now,
+            }
+            if existing:
+                needs_repair = (
+                    existing.get("price_monthly") is None
+                    or not existing.get("features")
+                    or existing.get("show_on_landing") is None
+                    or not existing.get("status")
+                )
+                if needs_repair:
+                    await coll.update_one({"_id": existing["_id"]}, {"$set": patch})
+                    existing.update(patch)
+                result.append(serialize_doc(existing))
+            else:
+                doc = {**patch, "name": name, "created_at": now}
+                inserted = await coll.insert_one(doc)
+                doc["_id"] = inserted.inserted_id
+                result.append(serialize_doc(doc))
+
+        await coll.update_many(
+            {"name": {"$ne": "Free"}, "is_default": True},
+            {"$set": {"is_default": False}},
+        )
+        return result
+
+    @staticmethod
     async def create_plan(plan_data: Dict) -> Dict:
         name = (plan_data.get("name") or "").strip()
         if name:
@@ -362,7 +416,7 @@ class UsageService:
         
         if limit_doc:
             new_usage = limit_doc.get("current_usage", 0) + count
-            MongoDB.get_collection("organization_limits").update_one(
+            await MongoDB.get_collection("organization_limits").update_one(
                 {"_id": limit_doc["_id"]},
                 {"$set": {"current_usage": new_usage, "updated_at": now}}
             )
@@ -376,7 +430,7 @@ class UsageService:
                         limit_value = limit.get("limit", 100)
                         break
             
-            MongoDB.get_collection("organization_limits").insert_one({
+            await MongoDB.get_collection("organization_limits").insert_one({
                 "organization_id": organization_id,
                 "resource": resource,
                 "current_usage": count,

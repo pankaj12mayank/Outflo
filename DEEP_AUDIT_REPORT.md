@@ -194,6 +194,11 @@ Additional defects found and fixed while preparing the release:
 14. **Missing database indexes** added for `ai_usage`, `meetings`, `smtp_configs`, `ai_providers`, `ai_prompts`, `dashboard_configs`, `magic_links`, `email_verifications`, `team_invitations`, and notifications by organization.
 15. **Duplicate `/api/v1/health` route** removed (duplicate OpenAPI operation id).
 16. **Windows desktop self-update** added (GitHub release check once per 24 h, SHA-256 verified download, staged PowerShell swap-and-restart, `--version` / `--check-update` / `--update` / `--no-update-check`).
+17. **Plan limits were never enforceable** (root cause): `serialize_doc()` exposes `id`, but the limiter read `plan["_id"]` → zero plan features were ever resolved; the usage counter also called `update_one`/`insert_one` **without `await`**, so limits stayed empty. Both fixed, plus:
+    - `PlanService.ensure_default_plans()` repairs/seeds the catalog at startup (the local DB had 3 plans with no price, no features and no landing flag).
+    - `enforce_limit()` wired into leads (create/import), campaigns, sequences, team members and AI generation; `/usage/limits/me` exposes current/limit/remaining to the UI.
+    - `ENFORCE_PLAN_LIMITS=true` for the cloud deployment (`render.yaml`); the Windows desktop stays unlimited.
+    - Verified: the 2nd team member on the Free plan returns **429**, and `/usage/limits/me` reports `{current: 1, limit: 1, remaining: 0}`.
 
 Final gate after this pass: frontend build ✅ 54 routes, TypeScript ✅ 0 errors, frontend tests ✅ 49/49, backend tests ✅ 160 passed / 81 skipped, `validate_platform.py` ✅ 0 errors.
 

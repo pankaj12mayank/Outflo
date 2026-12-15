@@ -22,7 +22,7 @@ class Settings(BaseSettings):
 
     app_env: str = "development"
     app_name: str = "Outflo"
-    app_version: str = "1.1.0"
+    app_version: str = "1.1.1"
     debug: bool = True
     log_level: str = "INFO"
 
@@ -93,6 +93,8 @@ class Settings(BaseSettings):
 
     enable_startup_cache: bool = True
     cache_ttl_seconds: int = 300
+    # Local desktop keeps everything unlimited; cloud/SaaS turns this on.
+    enforce_plan_limits: bool = False
 
     system_owner_email: str = "admin@outflo.com"
     system_owner_password: str = ""

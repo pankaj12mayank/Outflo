@@ -81,6 +81,9 @@ async def create_sequence(
 ):
     await MongoDB.connect()
     org_id = current_user.get("organization_id")
+    from app.middleware.plan_limiter import enforce_limit
+
+    await enforce_limit(org_id, "sequences")
     coll = MongoDB.get_collection("campaign_sequences")
     now = datetime.utcnow()
     doc = {
@@ -159,6 +162,9 @@ async def duplicate_sequence(
 ):
     await MongoDB.connect()
     org_id = current_user.get("organization_id")
+    from app.middleware.plan_limiter import enforce_limit
+
+    await enforce_limit(org_id, "sequences")
     coll = MongoDB.get_collection("campaign_sequences")
     oid = parse_object_id(sequence_id, "Sequence")
     original = await coll.find_one({"_id": oid, "organization_id": org_id})

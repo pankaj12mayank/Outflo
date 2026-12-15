@@ -207,6 +207,8 @@ async def import_leads(
     if len(rows) > 50000:
         raise HTTPException(status_code=400, detail="CSV exceeds the 50,000 row import limit")
 
+    from app.middleware.plan_limiter import enforce_limit
+
     existing_emails = {
         (doc.get("email") or "").lower()
         async for doc in coll.find(
@@ -214,8 +216,8 @@ async def import_leads(
             {"email": 1},
         )
     }
-    count = 0
     skipped = 0
+    new_rows = []
     for row in rows:
         email = row["email"].strip().lower()
         if email in existing_emails:
@@ -227,9 +229,13 @@ async def import_leads(
         row["created_at"] = datetime.utcnow()
         row["updated_at"] = datetime.utcnow()
         row["deleted_at"] = None
+        new_rows.append(row)
+
+    # Check the whole batch before inserting so a limit never leaves a partial import.
+    await enforce_limit(org_id, "leads_limit", len(new_rows))
+    for row in new_rows:
         await coll.insert_one(row)
-        count += 1
-    return {"imported": count, "skipped_duplicates": skipped}
+    return {"imported": len(new_rows), "skipped_duplicates": skipped}
 
 
 @router.get("", response_model=List[LeadResponse])
@@ -254,6 +260,9 @@ async def create_lead(
             detail="A valid lead email is required",
         )
     org_id = current_user.get("organization_id")
+    from app.middleware.plan_limiter import enforce_limit
+
+    await enforce_limit(org_id, "leads_limit")
     existing = await MongoDB.get_collection("leads").find_one(
         {"organization_id": org_id, "email": email, "deleted_at": None}
     )
