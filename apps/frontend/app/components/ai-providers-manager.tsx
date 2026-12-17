@@ -23,20 +23,28 @@ import {
   Sparkles,
   Star,
   Trash2,
-  X,
   Zap,
 } from "lucide-react";
 import { cn } from "@/app/lib/utils";
 import { toast } from "@/app/components/toast";
-import { Button } from "@/app/components/ui/button";
-import { Input } from "@/app/components/ui/input";
-import { Label } from "@/app/components/ui/label";
 import { Select } from "@/app/components/ui/select";
 import { ConfirmModal } from "@/app/components/premium/modal";
 import { AIStatusRibbon } from "@/app/components/global";
 import { motion } from "framer-motion";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/app/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/components/ui/table";
+import {
+  SoBadge,
+  SoButton,
+  SoCard,
+  SoCheckRow,
+  SoEmptyState,
+  SoField,
+  SoInput,
+  SoModal,
+  SoSectionHeader,
+  SoSpinner,
+  soTableHeadClass,
+  soTableRowClass,
+} from "@/app/system-owner/components/so-ui";
 
 const PROVIDER_TYPES = [
   { value: "free", label: "Outflo Free AI (Keyless)", defaultBaseUrl: "https://text.pollinations.ai" },
@@ -121,6 +129,16 @@ function normalizeModels(raw: unknown): ProviderModel[] {
 
 function providerTypeLabel(type: string): string {
   return PROVIDER_TYPES.find((p) => p.value === type)?.label || type;
+}
+
+function providerTypeShortLabel(type: string): string {
+  const short: Record<string, string> = {
+    free: "Free AI",
+    openai: "OpenAI",
+    anthropic: "Anthropic",
+    custom: "Custom",
+  };
+  return short[type] || type;
 }
 
 function defaultBaseUrl(type: string): string {
@@ -559,501 +577,522 @@ export function AIProvidersManager({ scope = "organization" }: { scope?: Scope }
         confirmText="Delete Provider"
         variant="danger"
       />
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-white">
-            {isPlatform ? "AI Providers" : "AI Provider Configuration"}
-          </h1>
-          <p className="mt-1 text-sm text-gray-400">
-            {isPlatform
-              ? "Manage platform-wide and organization-specific AI providers. Organization providers take priority over platform-wide ones."
-              : "Manage the AI providers available to your organization, including API keys, models, and connection status."}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {isPlatform && (
-            <div className="w-52">
-              <Select
-                options={filterOptions}
-                value={orgFilter}
-                onChange={(event) => setOrgFilter(event.target.value)}
-                aria-label="Filter providers by organization"
-              />
-            </div>
-          )}
-          {!hasActiveFreeProvider && (
-            <Button
-              variant="outline"
-              onClick={handleEnableFreeProvider}
-              disabled={busy === "enable-free"}
-              className="border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
-            >
-              {busy === "enable-free" ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Sparkles className="mr-2 h-4 w-4" />
-              )}
-              Enable Free Keyless AI
-            </Button>
-          )}
-          <Button onClick={openCreate}>
-            <Plus className="mr-2 h-4 w-4" />
-            Add Provider
-          </Button>
-        </div>
-      </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <Cpu className="h-5 w-5 text-sky-400" />
-            Configured providers
-          </CardTitle>
-          <CardDescription>
-            {providers.length === 0
-              ? "No providers configured yet. Add your first AI provider to get started."
-              : `${visibleProviders.length} of ${providers.length} provider${providers.length === 1 ? "" : "s"} shown.`}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Provider</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>API key</TableHead>
-                  <TableHead>Models</TableHead>
-                  <TableHead>Status</TableHead>
-                  {isPlatform && <TableHead>Organization</TableHead>}
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading ? (
-                  <TableRow>
-                    <TableCell colSpan={isPlatform ? 7 : 6} className="h-32 text-center text-gray-400">
-                      <Loader2 className="mx-auto h-5 w-5 animate-spin" />
-                    </TableCell>
-                  </TableRow>
-                ) : visibleProviders.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={isPlatform ? 7 : 6} className="h-32 text-center text-gray-400">
-                      {providers.length === 0
-                        ? "No providers configured. Add your first AI provider."
-                        : "No providers match the selected organization."}
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  visibleProviders.map((provider) => {
-                    const selectedModel = provider.selected_model;
-                    const otherModels = provider.models.filter((model) => model.name !== selectedModel);
-                    return (
-                      <TableRow key={provider.id}>
-                        <TableCell>
-                          <div className="flex items-start gap-2">
-                            <Server className="mt-0.5 h-4 w-4 shrink-0 text-gray-500" />
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5 font-medium text-white">
-                                <span className="truncate">{provider.name}</span>
-                                {provider.is_default && provider.is_active && (
-                                  <Star className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-400" />
-                                )}
-                              </div>
-                              <div className="max-w-[240px] truncate text-xs text-gray-500">
-                                {provider.base_url || "Default endpoint"}
-                              </div>
-                            </div>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <span className="rounded-full border border-white/10 px-2 py-0.5 text-xs text-gray-300">
-                            {providerTypeLabel(provider.provider_type)}
-                          </span>
-                        </TableCell>
-                        <TableCell>
-                          {provider.provider_type === "free" ? (
-                            <span className="inline-flex items-center gap-1.5 text-xs text-emerald-300 font-medium">
-                              <Sparkles className="h-3.5 w-3.5" />
-                              Keyless (Built-in Free)
-                            </span>
-                          ) : provider.api_key_configured ? (
-                            <span className="flex items-center gap-1.5 text-xs text-emerald-400">
-                              <KeyRound className="h-3.5 w-3.5" />
-                              <span className="font-mono text-gray-400">{provider.api_key_hint || "Configured"}</span>
-                            </span>
-                          ) : (
-                            <span className="flex items-center gap-1.5 text-xs text-gray-500">
-                              <AlertCircle className="h-3.5 w-3.5" />
-                              Not set
-                            </span>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          {provider.models.length > 0 ? (
-                            <div className="flex max-w-[220px] flex-wrap gap-1">
-                              {selectedModel && (
-                                <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-xs text-sky-300">
-                                  {selectedModel}
-                                </span>
-                              )}
-                              {otherModels.slice(0, 2).map((model) => (
-                                <span
-                                  key={model.name}
-                                  className="rounded-full bg-white/5 px-2 py-0.5 text-xs text-gray-400"
-                                >
-                                  {model.name}
-                                </span>
-                              ))}
-                              {otherModels.length > 2 && (
-                                <span className="text-xs text-gray-500">+{otherModels.length - 2}</span>
-                              )}
-                            </div>
-                          ) : (
-                            <span className="text-xs italic text-gray-500">No models</span>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <span
-                            className={cn(
-                              "rounded-full px-2 py-0.5 text-xs font-medium",
-                              provider.is_active
-                                ? "bg-emerald-500/15 text-emerald-400"
-                                : "bg-red-500/15 text-red-400"
-                            )}
-                          >
-                            {provider.is_active ? "Active" : "Inactive"}
-                          </span>
-                        </TableCell>
-                        {isPlatform && (
-                          <TableCell>
-                            <span className="flex items-center gap-1.5 text-xs text-gray-400">
-                              {provider.organization_id ? (
-                                <Building2 className="h-3.5 w-3.5" />
-                              ) : (
-                                <Globe2 className="h-3.5 w-3.5 text-sky-300" />
-                              )}
-                              {orgName(provider.organization_id)}
-                            </span>
-                          </TableCell>
-                        )}
-                        <TableCell>
-                          <div className="flex items-center justify-end gap-1">
-                            <Button
-                              variant="outline"
-                              size="icon-sm"
-                              title="Test connection"
-                              onClick={() => handleTestSaved(provider)}
-                              disabled={busy === `${provider.id}:test`}
-                            >
-                              {busy === `${provider.id}:test` ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <Zap className="h-3.5 w-3.5" />
-                              )}
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="icon-sm"
-                              title="Fetch models"
-                              onClick={() => handleRefreshSavedModels(provider)}
-                              disabled={busy === `${provider.id}:models`}
-                            >
-                              {busy === `${provider.id}:models` ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <RefreshCw className="h-3.5 w-3.5" />
-                              )}
-                            </Button>
-                            {!provider.is_default && provider.is_active && (
-                              <Button
-                                variant="outline"
-                                size="icon-sm"
-                                title="Set as default"
-                                onClick={() => handleSetDefault(provider)}
-                                disabled={busy === `${provider.id}:default`}
-                              >
-                                {busy === `${provider.id}:default` ? (
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                ) : (
-                                  <Star className="h-3.5 w-3.5" />
-                                )}
-                              </Button>
-                            )}
-                            <Button
-                              variant="outline"
-                              size="icon-sm"
-                              title="Edit provider"
-                              onClick={() => openEdit(provider)}
-                            >
-                              <Edit3 className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button
-                              variant={provider.is_active ? "destructive" : "outline"}
-                              size="icon-sm"
-                              title={provider.is_active ? "Deactivate provider" : "Activate provider"}
-                              onClick={() => handleToggleActive(provider)}
-                              disabled={busy === `${provider.id}:active`}
-                            >
-                              {busy === `${provider.id}:active` ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <Power className="h-3.5 w-3.5" />
-                              )}
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              title="Delete provider"
-                              className="text-red-400 hover:bg-red-500/10 hover:text-red-300"
-                              onClick={() => handleDelete(provider)}
-                              disabled={busy === `${provider.id}:delete`}
-                            >
-                              {busy === `${provider.id}:delete` ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <Trash2 className="h-3.5 w-3.5" />
-                              )}
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
-
-      {dialogOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm sm:items-center"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) closeDialog();
-          }}
-        >
-          <div className="relative my-8 w-full max-w-xl rounded-2xl border border-white/10 bg-[#111113] p-6 shadow-2xl">
-            <div className="mb-5 flex items-start justify-between gap-4">
-              <div>
-                <h2 className="text-lg font-semibold text-white">
-                  {editingId ? "Edit AI provider" : "Add AI provider"}
-                </h2>
-                <p className="mt-1 text-xs text-gray-500">
-                  Custom providers use the OpenAI-compatible <code>/models</code> and{" "}
-                  <code>/chat/completions</code> endpoints.
-                </p>
-              </div>
-              <Button variant="ghost" size="icon-sm" onClick={closeDialog} aria-label="Close">
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-
-            <form onSubmit={handleSave} className="space-y-4">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="ai-provider-name">Provider name</Label>
-                  <Input
-                    id="ai-provider-name"
-                    value={form.name}
-                    onChange={(event) => updateForm({ name: event.target.value })}
-                    placeholder="e.g. My OpenAI"
-                    autoFocus
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="ai-provider-type">Provider type</Label>
-                  <Select
-                    id="ai-provider-type"
-                    options={PROVIDER_TYPES.map((type) => ({ value: type.value, label: type.label }))}
-                    value={form.provider_type}
-                    onChange={(event) => handleProviderTypeChange(event.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="ai-provider-base-url">Base URL</Label>
-                <Input
-                  id="ai-provider-base-url"
-                  value={form.base_url}
-                  onChange={(event) => updateForm({ base_url: event.target.value })}
-                  placeholder={defaultBaseUrl(form.provider_type) || "https://api.example.com/v1"}
+      {isPlatform ? (
+        <SoCard className="p-4">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="w-full sm:w-60">
+                <Select
+                  options={filterOptions}
+                  value={orgFilter}
+                  onValueChange={setOrgFilter}
+                  aria-label="Filter providers by organization"
                 />
-                <p className="text-xs text-gray-500">
-                  Leave blank to use the default endpoint for this provider type.
-                </p>
               </div>
-
-              {form.provider_type === "free" ? (
-                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-200 flex items-center gap-2.5">
-                  <Sparkles className="h-4 w-4 text-emerald-400 shrink-0" />
-                  <span>
-                    <strong>Zero API Key Required:</strong> Outflo Free AI runs locally offline (<code className="text-emerald-300">outflo-free-v1</code> / <code className="text-emerald-300">outflo-free-pro</code>) and supports optional keyless cloud inference via <code className="text-emerald-300">pollinations-openai-free</code>.
-                  </span>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <Label htmlFor="ai-provider-api-key">API key</Label>
-                  <div className="relative">
-                    <Input
-                      id="ai-provider-api-key"
-                      type={showKey ? "text" : "password"}
-                      value={form.api_key}
-                      onChange={(event) => updateForm({ api_key: event.target.value })}
-                      placeholder={editingId ? "Leave blank to keep the saved key" : "sk-..."}
-                      className="pr-11"
-                      autoComplete="new-password"
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      className="absolute right-1.5 top-1/2 -translate-y-1/2"
-                      onClick={() => setShowKey((current) => !current)}
-                      aria-label={showKey ? "Hide API key" : "Show API key"}
-                    >
-                      {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </Button>
-                  </div>
-                  <p className="text-xs text-gray-500">
-                    {editingId
-                      ? "The stored key is never sent to the browser. Leave the field blank to keep it."
-                      : "Stored securely and never returned in full after saving."}
-                  </p>
-                </div>
-              )}
-
-              {isPlatform && !editingId && (
-                <div className="space-y-2">
-                  <Label htmlFor="ai-provider-organization">Organization</Label>
-                  <Select
-                    id="ai-provider-organization"
-                    options={organizationOptions}
-                    value={form.organization_id}
-                    onChange={(event) => updateForm({ organization_id: event.target.value })}
-                  />
-                  <p className="text-xs text-gray-500">
-                    Platform-wide providers are available to every organization as a fallback.
-                  </p>
-                </div>
-              )}
-
-              <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-medium text-white">Models</p>
-                    <p className="text-xs text-gray-500">
-                      Fetch the model list from the provider, then pick the default model.
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleFetchModels}
-                    disabled={fetchingModels}
-                  >
-                    {fetchingModels ? (
-                      <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <RefreshCw className="mr-2 h-3.5 w-3.5" />
-                    )}
-                    Fetch models
-                  </Button>
-                </div>
-                <div className="mt-3 space-y-2">
-                  <Select
-                    options={
-                      modelOptions.length
-                        ? modelOptions
-                        : [{ value: "", label: "No models fetched yet" }]
-                    }
-                    value={form.selected_model}
-                    onChange={(event) => updateForm({ selected_model: event.target.value })}
-                    disabled={modelOptions.length === 0}
-                    aria-label="Default model"
-                  />
-                  {form.models.length > 0 && (
-                    <p className="text-xs text-gray-500">
-                      {form.models.length} model(s) found. The selected model is used for AI generation.
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-6">
-                <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-300">
-                  <input
-                    type="checkbox"
-                    checked={form.is_active}
-                    onChange={(event) =>
-                      updateForm({
-                        is_active: event.target.checked,
-                        is_default: event.target.checked ? form.is_default : false,
-                      })
-                    }
-                    className="h-4 w-4 rounded border-white/20 bg-transparent accent-sky-500"
-                  />
-                  Active
-                </label>
-                <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-300">
-                  <input
-                    type="checkbox"
-                    checked={form.is_default}
-                    onChange={(event) =>
-                      updateForm({
-                        is_default: event.target.checked,
-                        is_active: event.target.checked ? true : form.is_active,
-                      })
-                    }
-                    className="h-4 w-4 rounded border-white/20 bg-transparent accent-sky-500"
-                  />
-                  Set as default
-                </label>
-              </div>
-
-              {formError && (
-                <div className="flex items-start gap-2 rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-300">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>{formError}</span>
-                </div>
-              )}
-
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleTestDraft}
-                  disabled={testingDraft}
+              <span className="text-xs text-slate-500">
+                <span className="font-mono text-slate-300">{visibleProviders.length}</span> of{" "}
+                <span className="font-mono text-slate-300">{providers.length}</span> providers shown
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {!hasActiveFreeProvider && (
+                <SoButton
+                  variant="secondary"
+                  onClick={handleEnableFreeProvider}
+                  disabled={busy === "enable-free"}
                 >
-                  {testingDraft ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  {busy === "enable-free" ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
-                    <Zap className="mr-2 h-4 w-4" />
+                    <Sparkles className="h-4 w-4 text-emerald-300" />
                   )}
-                  Test connection
-                </Button>
-                <div className="flex items-center gap-2">
-                  <Button type="button" variant="ghost" onClick={closeDialog} disabled={saving}>
-                    Cancel
-                  </Button>
-                  <Button type="submit" disabled={saving}>
-                    {saving ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : (
-                      <CheckCircle2 className="mr-2 h-4 w-4" />
-                    )}
-                    {editingId ? "Save changes" : "Create provider"}
-                  </Button>
-                </div>
-              </div>
-            </form>
+                  Enable Free Keyless AI
+                </SoButton>
+              )}
+              <SoButton variant="primary" onClick={openCreate}>
+                <Plus className="h-4 w-4" />
+                Add provider
+              </SoButton>
+            </div>
+          </div>
+        </SoCard>
+      ) : (
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="font-display text-2xl font-bold tracking-tight text-white">
+              AI Provider Configuration
+            </h1>
+            <p className="mt-1 text-sm text-slate-400">
+              Manage the AI providers available to your organization, including API keys, models, and connection
+              status.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {!hasActiveFreeProvider && (
+              <SoButton
+                variant="secondary"
+                onClick={handleEnableFreeProvider}
+                disabled={busy === "enable-free"}
+              >
+                {busy === "enable-free" ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Sparkles className="h-4 w-4 text-emerald-300" />
+                )}
+                Enable Free Keyless AI
+              </SoButton>
+            )}
+            <SoButton variant="primary" onClick={openCreate}>
+              <Plus className="h-4 w-4" />
+              Add provider
+            </SoButton>
           </div>
         </div>
       )}
+
+      {loading ? (
+        <SoCard>
+          <SoSpinner label="Loading AI providers" />
+        </SoCard>
+      ) : visibleProviders.length === 0 ? (
+        <SoEmptyState
+          icon={Cpu}
+          title={providers.length === 0 ? "No AI providers configured" : "No matching providers"}
+          description={
+            providers.length === 0
+              ? "Add your first AI provider — or enable the built-in keyless Outflo Free AI — to start generating with AI."
+              : "No providers match the selected organization filter. Try All organizations."
+          }
+          action={
+            <SoButton variant="primary" onClick={openCreate}>
+              <Plus className="h-4 w-4" />
+              Add provider
+            </SoButton>
+          }
+        />
+      ) : (
+        <SoCard padded={false} className="overflow-hidden">
+          <div className="border-b border-white/[0.07] px-5 py-4">
+            <SoSectionHeader
+              className="mb-0"
+              title="Configured providers"
+              description="Organization providers take priority over platform-wide fallbacks."
+              icon={Cpu}
+              actions={
+                <SoBadge tone="slate">
+                  {visibleProviders.length} of {providers.length} shown
+                </SoBadge>
+              }
+            />
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[1040px] text-sm">
+              <thead className={soTableHeadClass}>
+                <tr>
+                  <th className="px-4 py-3 font-semibold">Provider</th>
+                  <th className="px-4 py-3 font-semibold">Type</th>
+                  <th className="px-4 py-3 font-semibold">API key</th>
+                  <th className="px-4 py-3 font-semibold">Models</th>
+                  <th className="px-4 py-3 font-semibold">Status</th>
+                  {isPlatform && <th className="px-4 py-3 font-semibold">Organization</th>}
+                  <th className="px-4 py-3 text-right font-semibold">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleProviders.map((provider) => {
+                  const selectedModel = provider.selected_model;
+                  const otherModels = provider.models.filter((model) => model.name !== selectedModel);
+                  const typeTone =
+                    provider.provider_type === "free"
+                      ? "emerald"
+                      : provider.provider_type === "openai"
+                      ? "sky"
+                      : provider.provider_type === "anthropic"
+                      ? "amber"
+                      : "slate";
+                  return (
+                    <tr key={provider.id} className={cn(soTableRowClass, "last:border-0")}>
+                      <td className="px-4 py-3">
+                        <div className="flex items-start gap-2.5">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-slate-300">
+                            <Server className="h-4 w-4" />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 font-medium text-white">
+                              <span className="max-w-[170px] truncate" title={provider.name}>
+                                {provider.name}
+                              </span>
+                              {provider.is_default && provider.is_active && (
+                                <Star className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-400" />
+                              )}
+                            </div>
+                            <div className="max-w-[180px] truncate font-mono text-[11px] text-slate-500">
+                              {provider.base_url || "Default endpoint"}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <SoBadge tone={typeTone}>
+                          <span title={providerTypeLabel(provider.provider_type)}>
+                            {providerTypeShortLabel(provider.provider_type)}
+                          </span>
+                        </SoBadge>
+                      </td>
+                      <td className="px-4 py-3">
+                        {provider.provider_type === "free" ? (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-300">
+                            <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                            Keyless (Built-in Free)
+                          </span>
+                        ) : provider.api_key_configured ? (
+                          <span className="flex items-center gap-1.5 text-xs text-emerald-300">
+                            <KeyRound className="h-3.5 w-3.5 shrink-0" />
+                            <span className="font-mono text-slate-400">
+                              {provider.api_key_hint || "Configured"}
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="flex items-center gap-1.5 text-xs text-slate-500">
+                            <AlertCircle className="h-3.5 w-3.5" />
+                            Not set
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        {provider.models.length > 0 ? (
+                          <div className="flex max-w-[150px] flex-wrap gap-1.5">
+                            {selectedModel && <SoBadge tone="sky">{selectedModel}</SoBadge>}
+                            {otherModels.slice(0, 1).map((model) => (
+                              <SoBadge key={model.name} tone="slate">
+                                {model.name}
+                              </SoBadge>
+                            ))}
+                            {otherModels.length > 1 && (
+                              <span className="self-center font-mono text-[11px] text-slate-500">
+                                +{otherModels.length - 1}
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-xs italic text-slate-500">No models</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <SoBadge tone={provider.is_active ? "emerald" : "rose"} dot>
+                          {provider.is_active ? "Active" : "Inactive"}
+                        </SoBadge>
+                      </td>
+                      {isPlatform && (
+                        <td className="px-4 py-3">
+                          <span className="flex items-center gap-1.5 text-xs text-slate-300">
+                            {provider.organization_id ? (
+                              <Building2 className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                            ) : (
+                              <Globe2 className="h-3.5 w-3.5 shrink-0 text-sky-300" />
+                            )}
+                            <span className="max-w-[110px] truncate" title={orgName(provider.organization_id)}>
+                              {orgName(provider.organization_id)}
+                            </span>
+                          </span>
+                        </td>
+                      )}
+                      <td className="px-4 py-3">
+                        <div className="flex items-center justify-end gap-1">
+                          <SoButton
+                            variant="secondary"
+                            size="icon"
+                            className="h-8 w-8"
+                            title="Test connection"
+                            onClick={() => handleTestSaved(provider)}
+                            disabled={busy === `${provider.id}:test`}
+                          >
+                            {busy === `${provider.id}:test` ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Zap className="h-3.5 w-3.5" />
+                            )}
+                          </SoButton>
+                          <SoButton
+                            variant="secondary"
+                            size="icon"
+                            className="h-8 w-8"
+                            title="Fetch models"
+                            onClick={() => handleRefreshSavedModels(provider)}
+                            disabled={busy === `${provider.id}:models`}
+                          >
+                            {busy === `${provider.id}:models` ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <RefreshCw className="h-3.5 w-3.5" />
+                            )}
+                          </SoButton>
+                          {!provider.is_default && provider.is_active && (
+                            <SoButton
+                              variant="secondary"
+                              size="icon"
+                              className="h-8 w-8"
+                              title="Set as default"
+                              onClick={() => handleSetDefault(provider)}
+                              disabled={busy === `${provider.id}:default`}
+                            >
+                              {busy === `${provider.id}:default` ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Star className="h-3.5 w-3.5" />
+                              )}
+                            </SoButton>
+                          )}
+                          <SoButton
+                            variant="secondary"
+                            size="icon"
+                            className="h-8 w-8"
+                            title="Edit provider"
+                            onClick={() => openEdit(provider)}
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                          </SoButton>
+                          <SoButton
+                            variant={provider.is_active ? "danger" : "secondary"}
+                            size="icon"
+                            className="h-8 w-8"
+                            title={provider.is_active ? "Deactivate provider" : "Activate provider"}
+                            onClick={() => handleToggleActive(provider)}
+                            disabled={busy === `${provider.id}:active`}
+                          >
+                            {busy === `${provider.id}:active` ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Power className="h-3.5 w-3.5" />
+                            )}
+                          </SoButton>
+                          <SoButton
+                            variant="dangerGhost"
+                            size="icon"
+                            className="h-8 w-8"
+                            title="Delete provider"
+                            onClick={() => handleDelete(provider)}
+                            disabled={busy === `${provider.id}:delete`}
+                          >
+                            {busy === `${provider.id}:delete` ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-3.5 w-3.5" />
+                            )}
+                          </SoButton>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </SoCard>
+      )}
+
+      <SoModal
+        open={dialogOpen}
+        onClose={closeDialog}
+        title={editingId ? "Edit AI provider" : "Add AI provider"}
+        description="Custom providers use the OpenAI-compatible /models and /chat/completions endpoints."
+        size="xl"
+        footer={
+          <>
+            <SoButton
+              type="button"
+              variant="secondary"
+              onClick={handleTestDraft}
+              disabled={testingDraft}
+              className="mr-auto"
+            >
+              {testingDraft ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Zap className="h-4 w-4" />
+              )}
+              Test connection
+            </SoButton>
+            <SoButton type="button" variant="secondary" onClick={closeDialog} disabled={saving}>
+              Cancel
+            </SoButton>
+            <SoButton type="submit" form="ai-provider-form" variant="primary" loading={saving}>
+              {!saving && <CheckCircle2 className="h-4 w-4" />}
+              {editingId ? "Save changes" : "Create provider"}
+            </SoButton>
+          </>
+        }
+      >
+        <form id="ai-provider-form" onSubmit={handleSave} className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <SoField label="Provider name" required>
+              <SoInput
+                id="ai-provider-name"
+                value={form.name}
+                onChange={(event) => updateForm({ name: event.target.value })}
+                placeholder="e.g. My OpenAI"
+                autoFocus
+                required
+              />
+            </SoField>
+            <SoField label="Provider type">
+              <Select
+                id="ai-provider-type"
+                options={PROVIDER_TYPES.map((type) => ({ value: type.value, label: type.label }))}
+                value={form.provider_type}
+                onChange={(event) => handleProviderTypeChange(event.target.value)}
+              />
+            </SoField>
+          </div>
+
+          <SoField
+            label="Base URL"
+            hint="Leave blank to use the default endpoint for this provider type."
+          >
+            <SoInput
+              id="ai-provider-base-url"
+              value={form.base_url}
+              onChange={(event) => updateForm({ base_url: event.target.value })}
+              placeholder={defaultBaseUrl(form.provider_type) || "https://api.example.com/v1"}
+            />
+          </SoField>
+
+          {form.provider_type === "free" ? (
+            <div className="flex items-center gap-2.5 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-200">
+              <Sparkles className="h-4 w-4 shrink-0 text-emerald-300" />
+              <span>
+                <strong>Zero API key required:</strong> Outflo Free AI runs locally offline (
+                <code className="font-mono text-emerald-300">outflo-free-v1</code> /{" "}
+                <code className="font-mono text-emerald-300">outflo-free-pro</code>) and supports optional keyless
+                cloud inference via{" "}
+                <code className="font-mono text-emerald-300">pollinations-openai-free</code>.
+              </span>
+            </div>
+          ) : (
+            <div>
+              <SoField
+                label="API key"
+                hint={
+                  editingId
+                    ? "The stored key is never sent to the browser. Leave the field blank to keep it."
+                    : "Stored securely and never returned in full after saving."
+                }
+              >
+                <div className="relative">
+                  <SoInput
+                    id="ai-provider-api-key"
+                    type={showKey ? "text" : "password"}
+                    value={form.api_key}
+                    onChange={(event) => updateForm({ api_key: event.target.value })}
+                    placeholder={editingId ? "Leave blank to keep the saved key" : "sk-..."}
+                    className="pr-11"
+                    autoComplete="new-password"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowKey((current) => !current)}
+                    aria-label={showKey ? "Hide API key" : "Show API key"}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 transition-colors hover:text-white"
+                  >
+                    {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </SoField>
+            </div>
+          )}
+
+          {isPlatform && !editingId && (
+            <SoField
+              label="Organization"
+              hint="Platform-wide providers are available to every organization as a fallback."
+            >
+              <Select
+                id="ai-provider-organization"
+                options={organizationOptions}
+                value={form.organization_id}
+                onChange={(event) => updateForm({ organization_id: event.target.value })}
+              />
+            </SoField>
+          )}
+
+          <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium text-white">Models</p>
+                <p className="text-xs text-slate-500">
+                  Fetch the model list from the provider, then pick the default model.
+                </p>
+              </div>
+              <SoButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={handleFetchModels}
+                loading={fetchingModels}
+                disabled={fetchingModels}
+              >
+                {!fetchingModels && <RefreshCw className="h-3.5 w-3.5" />}
+                Fetch models
+              </SoButton>
+            </div>
+            <div className="mt-3">
+              <SoField
+                label="Default model"
+                hint={
+                  form.models.length > 0
+                    ? `${form.models.length} model(s) found. The selected model is used for AI generation.`
+                    : "No models fetched yet."
+                }
+              >
+                <Select
+                  options={
+                    modelOptions.length
+                      ? modelOptions
+                      : [{ value: "", label: "No models fetched yet" }]
+                  }
+                  value={form.selected_model}
+                  onChange={(event) => updateForm({ selected_model: event.target.value })}
+                  disabled={modelOptions.length === 0}
+                  aria-label="Default model"
+                />
+              </SoField>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <SoCheckRow
+              checked={form.is_active}
+              onChange={(checked) =>
+                updateForm({
+                  is_active: checked,
+                  is_default: checked ? form.is_default : false,
+                })
+              }
+              title="Active"
+              description="Provider can be used for AI requests"
+            />
+            <SoCheckRow
+              checked={form.is_default}
+              onChange={(checked) =>
+                updateForm({
+                  is_default: checked,
+                  is_active: checked ? true : form.is_active,
+                })
+              }
+              title="Set as default"
+              description="Use when no model is explicitly selected"
+            />
+          </div>
+
+          {formError && (
+            <div className="flex items-start gap-2 rounded-xl border border-rose-400/25 bg-rose-500/10 px-3.5 py-3 text-sm text-rose-200">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{formError}</span>
+            </div>
+          )}
+        </form>
+      </SoModal>
     </motion.div>
   );
 }

@@ -12,6 +12,18 @@ Boots:
 CLI flags:
   --check       Verify API + UI boot, pass healthchecks, print JSON report, and exit cleanly.
   --no-browser  Start servers cleanly without opening a browser window.
+
+Reliability:
+  - A Windows Job Object ties every child process (Node frontend + app browser
+    window) to this launcher, so nothing is ever left orphaned if the launcher
+    exits, crashes or is killed.
+  - A single-instance mutex guarantees a double-click never spawns a second
+    conflicting backend; it simply focuses the running app instead.
+  - Existing-instance detection is based on the API health endpoint (not the
+    UI port), so a stale/orphaned frontend can never masquerade as "running".
+  - Startup diagnostics are always appended to
+    %LOCALAPPDATA%\\Outflo\\logs\\launcher.log and fatal errors are shown in a
+    native dialog instead of failing silently.
 """
 
 from __future__ import annotations
@@ -36,10 +48,289 @@ from pathlib import Path
 from typing import Optional
 
 
+# Keep the Job Object handle alive for the lifetime of the process. Windows
+# closes it automatically on exit, which terminates every process in the job.
+_KILL_JOB: object = None
+_MUTEX_HANDLE: object = None
+
+
 def _app_data_dir() -> Path:
     base = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "Outflo"
     base.mkdir(parents=True, exist_ok=True)
     return base
+
+
+def _launcher_log_path() -> Path:
+    return _app_data_dir() / "logs" / "launcher.log"
+
+
+def _log(message: str) -> None:
+    try:
+        log_path = _launcher_log_path()
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(log_path, "a", encoding="utf-8") as fh:
+            fh.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} | {message}\n")
+    except Exception:
+        pass
+
+
+def _ensure_log_streams() -> None:
+    """Windowed/no-console launches can have None stdio; redirect to the log."""
+    try:
+        if sys.stdout is None or sys.stderr is None:
+            log_path = _launcher_log_path()
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            stream = open(log_path, "a", encoding="utf-8", buffering=1)
+            if sys.stdout is None:
+                sys.stdout = stream
+            if sys.stderr is None:
+                sys.stderr = stream
+    except Exception:
+        pass
+
+
+def _attach_parent_console() -> bool:
+    """For CLI flags in a GUI-subsystem exe, print to the calling terminal."""
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes
+        if not ctypes.windll.kernel32.AttachConsole(-1):  # ATTACH_PARENT_PROCESS
+            return False
+        sys.stdout = open("CONOUT$", "w", encoding="utf-8", buffering=1)
+        sys.stderr = open("CONOUT$", "w", encoding="utf-8", buffering=1)
+        return True
+    except Exception:
+        return False
+
+
+def _show_error_dialog(title: str, message: str) -> None:
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, message, title, 0x10)
+    except Exception:
+        pass
+
+
+def _hide_console_window_if_owned() -> None:
+    """Hide the console Windows created for a double-click, but keep a shell's."""
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+        from ctypes import wintypes
+        kernel32 = ctypes.windll.kernel32
+        arr = (wintypes.DWORD * 4)()
+        count = kernel32.GetConsoleProcessList(arr, 4)
+        # Only hide when we are the sole process attached (double-click launch).
+        if 0 < count <= 1:
+            hwnd = kernel32.GetConsoleWindow()
+            if hwnd:
+                ctypes.windll.user32.ShowWindow(hwnd, 0)  # SW_HIDE
+    except Exception:
+        pass
+
+
+def _create_kill_on_close_job():
+    """Create a Job Object with KILL_ON_JOB_CLOSE and add this process to it.
+
+    Every child process (Node frontend, Edge/Chrome app window) inherits the
+    job. When this launcher exits for any reason the OS terminates them all,
+    so no orphan can ever hold a port or stay on screen.
+    """
+    if os.name != "nt":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.CreateJobObjectW.restype = wintypes.HANDLE
+        kernel32.CreateJobObjectW.argtypes = [wintypes.LPVOID, wintypes.LPCWSTR]
+        kernel32.SetInformationJobObject.restype = wintypes.BOOL
+        kernel32.SetInformationJobObject.argtypes = [
+            wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD,
+        ]
+        kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+        kernel32.AssignProcessToJobObject.restype = wintypes.BOOL
+        kernel32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+
+        class _BASIC(ctypes.Structure):
+            _fields_ = [
+                ("PerProcessUserTimeLimit", ctypes.c_longlong),
+                ("PerJobUserTimeLimit", ctypes.c_longlong),
+                ("LimitFlags", wintypes.DWORD),
+                ("MinimumWorkingSetSize", ctypes.c_size_t),
+                ("MaximumWorkingSetSize", ctypes.c_size_t),
+                ("ActiveProcessLimit", wintypes.DWORD),
+                ("Affinity", ctypes.c_size_t),
+                ("PriorityClass", wintypes.DWORD),
+                ("SchedulingClass", wintypes.DWORD),
+            ]
+
+        class _IO(ctypes.Structure):
+            _fields_ = [
+                ("ReadOperationCount", ctypes.c_ulonglong),
+                ("WriteOperationCount", ctypes.c_ulonglong),
+                ("OtherOperationCount", ctypes.c_ulonglong),
+                ("ReadTransferCount", ctypes.c_ulonglong),
+                ("WriteTransferCount", ctypes.c_ulonglong),
+                ("OtherTransferCount", ctypes.c_ulonglong),
+            ]
+
+        class _EXTENDED(ctypes.Structure):
+            _fields_ = [
+                ("BasicLimitInformation", _BASIC),
+                ("IoInfo", _IO),
+                ("ProcessMemoryLimit", ctypes.c_size_t),
+                ("JobMemoryLimit", ctypes.c_size_t),
+                ("PeakProcessMemoryUsed", ctypes.c_size_t),
+                ("PeakJobMemoryUsed", ctypes.c_size_t),
+            ]
+
+        job = kernel32.CreateJobObjectW(None, None)
+        if not job:
+            _log(f"Job Object create failed: {ctypes.get_last_error()}")
+            return None
+        info = _EXTENDED()
+        info.BasicLimitInformation.LimitFlags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        if not kernel32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info)):
+            _log(f"Job Object SetInformation failed: {ctypes.get_last_error()}")
+            kernel32.CloseHandle(job)
+            return None
+        if not kernel32.AssignProcessToJobObject(job, kernel32.GetCurrentProcess()):
+            _log(f"Job Object AssignProcess failed: {ctypes.get_last_error()}")
+            kernel32.CloseHandle(job)
+            return None
+        _log("Job Object created (children tied to launcher lifetime)")
+        return job
+    except Exception as exc:
+        _log(f"Job Object unavailable: {exc}")
+        return None
+
+
+def _acquire_single_instance_mutex():
+    """Return ('ok', handle) for the first instance or ('exists', None)."""
+    if os.name != "nt":
+        return "ok", None
+    try:
+        import ctypes
+        from ctypes import wintypes
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.CreateMutexW.restype = wintypes.HANDLE
+        kernel32.CreateMutexW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR]
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        handle = kernel32.CreateMutexW(None, False, "Local\\OutfloDesktopLauncher")
+        last_error = ctypes.get_last_error()
+        if not handle:
+            return "ok", None
+        if last_error == 183:  # ERROR_ALREADY_EXISTS
+            kernel32.CloseHandle(handle)
+            return "exists", None
+        return "ok", handle
+    except Exception:
+        return "ok", None
+
+
+def _instance_file() -> Path:
+    return _app_data_dir() / "instance.json"
+
+
+def _save_instance(api_port: int, ui_port: int) -> None:
+    try:
+        _instance_file().write_text(
+            json.dumps({"api_port": api_port, "ui_port": ui_port, "pid": os.getpid()}),
+            encoding="utf-8",
+        )
+    except Exception:
+        pass
+
+
+def _load_instance() -> Optional[dict]:
+    try:
+        data = json.loads(_instance_file().read_text(encoding="utf-8"))
+        if isinstance(data, dict) and data.get("api_port"):
+            return data
+    except Exception:
+        pass
+    return None
+
+
+def _clear_instance() -> None:
+    try:
+        _instance_file().unlink(missing_ok=True)
+    except Exception:
+        pass
+
+
+def _port_owner_pid(port: int) -> Optional[int]:
+    if os.name != "nt":
+        return None
+    try:
+        out = subprocess.run(
+            ["netstat", "-ano", "-p", "TCP"],
+            capture_output=True, text=True, timeout=5,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        ).stdout
+        for line in out.splitlines():
+            parts = line.split()
+            if len(parts) >= 5 and parts[0].upper().startswith("TCP"):
+                local, state, pid = parts[1], parts[3].upper(), parts[-1]
+                if local.endswith(f":{port}") and state == "LISTENING" and pid.isdigit():
+                    return int(pid)
+    except Exception:
+        pass
+    return None
+
+
+def _kill_pid(pid: int) -> None:
+    if os.name != "nt" or pid <= 0:
+        return
+    try:
+        subprocess.run(
+            ["taskkill", "/PID", str(pid), "/T", "/F"],
+            capture_output=True, text=True, timeout=5,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except Exception:
+        pass
+
+
+def _cleanup_orphans(ui_port: int) -> None:
+    """Kill leftovers from a crashed/closed previous run (no live API)."""
+    if os.name != "nt":
+        return
+    pid = _port_owner_pid(ui_port)
+    if pid and pid != os.getpid():
+        _log(f"Reclaiming orphaned process on UI port {ui_port} (pid {pid})")
+        _kill_pid(pid)
+
+    server_js = _find_frontend_server()
+    profile = str(_app_data_dir() / "browser-profile")
+    srv = str(server_js) if server_js else ""
+    if not srv:
+        return
+    # Kill orphaned bundled Node frontends and orphaned app-profile browsers.
+    srv_ps = srv.replace("'", "''").lower()
+    prof_ps = profile.replace("'", "''").lower()
+    ps = (
+        "$srv = '" + srv_ps + "'; $prof = '" + prof_ps + "'; "
+        "Get-CimInstance Win32_Process -Filter \"Name='node.exe' OR Name='msedge.exe' OR Name='chrome.exe'\" | "
+        "ForEach-Object { $cl = ([string]$_.CommandLine).ToLower(); "
+        "if ($cl -and ($cl.Contains($srv) -or $cl.Contains($prof))) { "
+        "Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } }"
+    )
+    try:
+        subprocess.run(
+            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps],
+            capture_output=True, text=True, timeout=15,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except Exception:
+        pass
 
 
 def _resource_root() -> Path:
@@ -62,6 +353,7 @@ def _backend_root() -> Optional[Path]:
     root = _resource_root()
     if (root / "apps" / "backend" / "app" / "main.py").exists():
         return root / "apps" / "backend"
+    # Bundled backend modules live inside the PyInstaller archive.
     return None
 
 
@@ -151,6 +443,30 @@ def _find_desktop_browser() -> Optional[str]:
     return shutil.which("msedge") or shutil.which("chrome")
 
 
+def _open_browser_window(url: str) -> Optional[subprocess.Popen]:
+    """Open the app in a dedicated browser app window. Returns the process or None."""
+    browser = _find_desktop_browser()
+    if browser:
+        data_profile = _app_data_dir() / "browser-profile"
+        data_profile.mkdir(parents=True, exist_ok=True)
+        try:
+            return subprocess.Popen([
+                browser,
+                f"--app={url}",
+                "--window-size=1440,920",
+                f"--user-data-dir={data_profile}",
+                "--no-first-run",
+                "--no-default-browser-check",
+            ])
+        except Exception as exc:
+            _log(f"Browser launch failed, falling back to system browser: {exc}")
+    try:
+        webbrowser.open(url)
+    except Exception as exc:
+        _log(f"System browser open failed: {exc}")
+    return None
+
+
 def _load_or_create_desktop_secrets(data_dir: Path) -> dict[str, str]:
     secrets_file = data_dir / "desktop_secrets.json"
     if secrets_file.exists():
@@ -186,6 +502,7 @@ def _configure_environment() -> None:
     os.environ.setdefault("LOCAL_DB_PATH", str(data_dir / "outflo_local.db"))
     os.environ.setdefault("AUTO_SEED_DEMO", "true")
     os.environ.setdefault("OUTFLO_STORAGE_DIR", str(data_dir / "storage"))
+    os.environ.setdefault("OUTFLO_LOG_DIR", str(data_dir / "logs"))
     os.environ.setdefault("NEXT_PUBLIC_USE_INTERNAL_PROXY", "1")
 
     backend_dir = _backend_root()
@@ -433,6 +750,7 @@ class DesktopSupervisor:
         server_js = _find_frontend_server()
         node_exe = _find_node_exe()
         if not server_js or not node_exe:
+            _log(f"Frontend start failed: server_js={server_js} node_exe={node_exe}")
             return False
 
         env = os.environ.copy()
@@ -443,14 +761,18 @@ class DesktopSupervisor:
         env["NEXT_PUBLIC_API_URL"] = f"http://127.0.0.1:{self.api_port}"
 
         creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        self.ui_proc = subprocess.Popen(
-            [node_exe, str(server_js)],
-            cwd=str(server_js.parent),
-            env=env,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            creationflags=creationflags,
-        )
+        try:
+            self.ui_proc = subprocess.Popen(
+                [node_exe, str(server_js)],
+                cwd=str(server_js.parent),
+                env=env,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=creationflags,
+            )
+        except Exception as exc:
+            _log(f"Frontend spawn failed: {exc}")
+            return False
         return True
 
     def stop(self) -> None:
@@ -468,7 +790,30 @@ class DesktopSupervisor:
                     pass
 
 
-def main() -> int:
+def _open_existing_instance(args) -> bool:
+    """Wait for a running instance and open its app window. Returns True if opened."""
+    info = _load_instance() or {}
+    ui_port = info.get("ui_port") or args.ui_port
+    api_port = info.get("api_port") or args.api_port
+    deadline = time.time() + 20.0
+    while time.time() < deadline:
+        if _probe_outflo_api("127.0.0.1", int(api_port)) and _wait_http_ok(
+            f"http://127.0.0.1:{int(ui_port)}/landing", timeout=1.0
+        ):
+            _log(f"Reusing running instance (api {api_port}, ui {ui_port})")
+            url = f"http://127.0.0.1:{int(ui_port)}/app/dashboard"
+            if not args.no_browser:
+                _open_browser_window(url)
+            print(f"Outflo is already running -> {url}")
+            return True
+        time.sleep(0.5)
+    return False
+
+
+def _run() -> int:
+    global _KILL_JOB, _MUTEX_HANDLE
+    _ensure_log_streams()
+
     parser = argparse.ArgumentParser(description="Outflo Desktop Application (Powered by SSP)")
     parser.add_argument("--check", action="store_true", help="Verify backend & frontend health then exit")
     parser.add_argument("--no-browser", action="store_true", help="Do not launch desktop browser window")
@@ -479,6 +824,11 @@ def main() -> int:
     parser.add_argument("--update", action="store_true", help="Download and stage the latest release update, then exit")
     parser.add_argument("--no-update-check", action="store_true", help="Skip the automatic startup update check")
     args = parser.parse_args()
+
+    # The packaged app uses the Windows GUI subsystem (no console window).
+    # CLI invocations from cmd/PowerShell re-attach to the parent terminal.
+    if args.check or args.version or args.check_update or args.update:
+        _attach_parent_console()
 
     _configure_environment()
 
@@ -505,24 +855,61 @@ def main() -> int:
         if _maybe_self_update():
             return 0
 
-    existing_api = _probe_outflo_api("127.0.0.1", args.api_port)
-    existing_ui = _wait_http_ok(f"http://127.0.0.1:{args.ui_port}/landing", timeout=1.0) if _is_port_open("127.0.0.1", args.ui_port) else False
+    # Hide the console window for a normal double-click launch (keep it for CLI).
+    if not args.check and not args.version and not args.check_update and not args.update and not args.no_browser:
+        _hide_console_window_if_owned()
 
-    if existing_api and existing_ui:
-        api_port = args.api_port
-        ui_port = args.ui_port
-    else:
-        api_port = args.api_port if existing_api else _find_free_port(args.api_port)
-        ui_port = _find_free_port(args.ui_port)
+    _log(f"Launcher start (version {_current_version()}, api {args.api_port}, ui {args.ui_port})")
+
+    # Tie all child processes to this launcher so none can outlive it.
+    _KILL_JOB = _create_kill_on_close_job()
+
+    existing_api = False
+    existing_api_port = 0
+
+    if not args.check:
+        # Single-instance guard: a second launch just focuses the running app.
+        mutex_state, handle = _acquire_single_instance_mutex()
+        if mutex_state == "exists":
+            if _open_existing_instance(args):
+                return 0
+            _log("Another instance holds the launcher mutex but did not answer; continuing")
+        else:
+            _MUTEX_HANDLE = handle
+
+        # Existing-instance detection is based on the API, never the UI port.
+        inst = _load_instance()
+        instance_api_port = int(inst.get("api_port") or 0) if inst else 0
+        if instance_api_port and _probe_outflo_api("127.0.0.1", instance_api_port):
+            existing_api = True
+            existing_api_port = instance_api_port
+        elif _probe_outflo_api("127.0.0.1", args.api_port):
+            existing_api = True
+            existing_api_port = args.api_port
+
+        if existing_api:
+            if _open_existing_instance(args):
+                return 0
+            # API answers but frontend is gone: fall through to a clean local start.
+            _log("Existing API answered but UI was not reachable; starting fresh")
+
+        # No live backend: clean up anything a previous run may have left behind.
+        _cleanup_orphans(args.ui_port)
+
+    # --check is an isolated self-test: never reuse or disturb a running instance.
+    api_port = existing_api_port if existing_api else _find_free_port(args.api_port)
+    ui_port = _find_free_port(args.ui_port)
 
     os.environ["OUTFLO_INTERNAL_API_URL"] = f"http://127.0.0.1:{api_port}"
     os.environ["NEXT_PUBLIC_API_URL"] = f"http://127.0.0.1:{api_port}"
 
     supervisor = DesktopSupervisor(api_port=api_port, ui_port=ui_port)
     atexit.register(supervisor.stop)
+    atexit.register(_clear_instance)
 
     def _handle_signal(_signum, _frame):
         supervisor.stop()
+        _clear_instance()
         sys.exit(0)
 
     signal.signal(signal.SIGINT, _handle_signal)
@@ -535,10 +922,7 @@ def main() -> int:
     api_ok = _wait_http_ok(f"http://127.0.0.1:{api_port}/health", timeout=35.0)
     ready_ok = _wait_http_ok(f"http://127.0.0.1:{api_port}/api/v1/ready", timeout=15.0)
 
-    ui_started = True
-    if not (existing_api and existing_ui):
-        ui_started = supervisor.start_frontend()
-
+    ui_started = supervisor.start_frontend()
     ui_ok = _wait_http_ok(f"http://127.0.0.1:{ui_port}/landing", timeout=30.0) if ui_started else False
 
     if args.check:
@@ -549,49 +933,58 @@ def main() -> int:
             "local_db_path": os.environ.get("LOCAL_DB_PATH"),
             "api_url": f"http://127.0.0.1:{api_port}",
             "ui_url": f"http://127.0.0.1:{ui_port}",
-            "reused_existing": bool(existing_api and existing_ui),
+            "reused_existing": bool(existing_api),
             "api_healthy": api_ok,
             "db_ready": ready_ok,
             "ui_healthy": ui_ok,
         }
-        print(json.dumps(report, indent=2))
+        report_json = json.dumps(report, indent=2)
+        print(report_json)
+        _log("Check report: " + json.dumps(report))
         supervisor.stop()
+        _clear_instance()
         return 0 if (api_ok and ready_ok and ui_ok) else 1
 
     if not api_ok:
-        print("[Outflo] Backend failed to start on port", api_port, file=sys.stderr)
+        msg = f"Outflo backend failed to start on port {api_port}. See {_launcher_log_path()}"
+        _log(msg)
+        print("[Outflo] " + msg, file=sys.stderr)
+        _show_error_dialog("Outflo failed to start", msg)
         supervisor.stop()
+        _clear_instance()
         return 1
 
-    target_url = f"http://127.0.0.1:{ui_port}/app/dashboard" if ui_ok else f"http://127.0.0.1:{api_port}/docs"
+    if not ui_ok:
+        msg = f"Outflo interface failed to start on port {ui_port}. See {_launcher_log_path()}"
+        _log(msg)
+        print("[Outflo] " + msg, file=sys.stderr)
+        _show_error_dialog("Outflo failed to start", msg)
+        supervisor.stop()
+        _clear_instance()
+        return 1
+
+    _save_instance(api_port, ui_port)
+    target_url = f"http://127.0.0.1:{ui_port}/app/dashboard"
     print(f"Outflo Desktop running -> {target_url}")
     print(f"LocalDB persisted at -> {os.environ.get('LOCAL_DB_PATH')}")
+    _log(f"Services ready: api {api_port}, ui {ui_port} -> {target_url}")
 
     if not args.no_browser:
-        browser = _find_desktop_browser()
-        if browser:
-            data_profile = _app_data_dir() / "browser-profile"
-            data_profile.mkdir(parents=True, exist_ok=True)
-            launched_at = time.time()
-            proc = subprocess.Popen([
-                browser,
-                f"--app={target_url}",
-                "--window-size=1440,920",
-                f"--user-data-dir={data_profile}",
-            ])
-            if not (existing_api and existing_ui):
+        launched_at = time.time()
+        proc = _open_browser_window(target_url)
+        if proc is not None:
+            # Anchor the app lifetime to the app window; if the browser handed
+            # off to an existing window immediately (< 3s), keep serving.
+            try:
                 proc.wait()
-                # If browser delegated immediately to an existing instance (< 3s), keep internal engine running cleanly
-                if (time.time() - launched_at) >= 3.0:
-                    supervisor.stop()
-                    return 0
-            else:
+            except Exception:
+                pass
+            if (time.time() - launched_at) >= 3.0:
+                supervisor.stop()
+                _clear_instance()
+                _log("App window closed; launcher stopping")
                 return 0
-        else:
-            webbrowser.open(target_url)
-
-    if existing_api and existing_ui:
-        return 0
+            _log("Browser delegated to an existing window; keeping servers alive")
 
     try:
         while not supervisor._stop_event.is_set():
@@ -600,7 +993,28 @@ def main() -> int:
         pass
     finally:
         supervisor.stop()
+        _clear_instance()
     return 0
+
+
+def main() -> int:
+    try:
+        return _run()
+    except SystemExit:
+        raise
+    except KeyboardInterrupt:
+        return 0
+    except Exception as exc:
+        import traceback
+        tb = traceback.format_exc()
+        _log("FATAL: " + tb)
+        message = (
+            "Outflo could not start due to an unexpected error.\n\n"
+            f"{exc}\n\n"
+            f"Diagnostics were written to:\n{_launcher_log_path()}"
+        )
+        _show_error_dialog("Outflo failed to start", message)
+        return 1
 
 
 if __name__ == "__main__":

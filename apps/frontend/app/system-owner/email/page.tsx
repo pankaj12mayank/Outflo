@@ -1,492 +1,269 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import api from "@/app/lib/api";
-import { toast } from "@/app/components/toast";
-import { SoPageLayout } from "@/app/system-owner/components/SoPageLayout";
-import { getAuthHeaders } from "@/app/lib/auth";
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { Plus, RefreshCw, FileText, Zap, Check, X, Link as LinkIcon, AlertTriangle } from "lucide-react";
-import { Select } from "@/app/components/ui/select";
-import { ConfirmModal } from "@/app/components/premium/modal";
+import api from "@/app/lib/api";
+import { SoPageLayout } from "@/app/system-owner/components/SoPageLayout";
+import {
+  SoBadge,
+  SoButton,
+  SoCard,
+  SoStatCard,
+  soButtonClass,
+} from "@/app/system-owner/components/so-ui";
+import { getAuthHeaders } from "@/app/lib/auth";
+import {
+  RefreshCw,
+  Mail,
+  FileCode,
+  Radio,
+  ListOrdered,
+  BarChart3,
+  AlertTriangle,
+  Send,
+  Eye,
+  XCircle,
+  CheckCircle2,
+  ArrowRight,
+  Zap,
+} from "lucide-react";
 
-const EVENT_TYPES = [
-  { value: "welcome", label: "Welcome" },
-  { value: "email_verification", label: "Email Verification" },
-  { value: "password_reset", label: "Password Reset" },
-  { value: "payment_success", label: "Payment Success" },
-  { value: "payment_failed", label: "Payment Failed" },
-  { value: "trial_started", label: "Trial Started" },
-  { value: "trial_ending", label: "Trial Ending" },
-  { value: "subscription_cancelled", label: "Subscription Cancelled" },
-];
+type HubStats = {
+  templates: number;
+  activeTemplates: number;
+  triggers: number;
+  activeTriggers: number;
+  pending: number;
+  failed: number;
+  bounces: number;
+  sent: number;
+  openRate: number;
+  deliveryRate: number;
+};
 
-export default function EmailAutomationPage() {
+const EMPTY_STATS: HubStats = {
+  templates: 0,
+  activeTemplates: 0,
+  triggers: 0,
+  activeTriggers: 0,
+  pending: 0,
+  failed: 0,
+  bounces: 0,
+  sent: 0,
+  openRate: 0,
+  deliveryRate: 0,
+};
+
+export default function EmailOverviewPage() {
   const [loading, setLoading] = useState(true);
-  const [activeSection, setActiveSection] = useState<"templates" | "triggers">("templates");
-  const [templates, setTemplates] = useState<any[]>([]);
-  const [triggers, setTriggers] = useState<any[]>([]);
-  const [deleteTarget, setDeleteTarget] = useState<{ kind: "template" | "trigger"; id: string } | null>(null);
-  
-  // Template state
-  const [showCreateTemplate, setShowCreateTemplate] = useState(false);
-  const [newTemplate, setNewTemplate] = useState({
-    name: "",
-    subject: "",
-    body: "",
-    category: "General"
-  });
-  const [savingTemplate, setSavingTemplate] = useState(false);
+  const [stats, setStats] = useState<HubStats>(EMPTY_STATS);
+  const [error, setError] = useState<string | null>(null);
 
-  // Trigger state
-  const [showCreateTrigger, setShowCreateTrigger] = useState(false);
-  const [newTrigger, setNewTrigger] = useState({
-    name: "",
-    event_type: "welcome",
-    template_id: "",
-    delay_seconds: 0
-  });
-  const [savingTrigger, setSavingTrigger] = useState(false);
-
-  const loadData = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
-      const [tRes, trigRes] = await Promise.allSettled([
-        api.get("/api/v1/email-engine/templates", { headers: getAuthHeaders() }),
-        api.get("/api/v1/email-engine/triggers", { headers: getAuthHeaders() }),
-      ]);
-      
-      if (tRes.status === "fulfilled") {
-        setTemplates(tRes.value.data?.templates || []);
+      const headers = getAuthHeaders();
+      const [templatesRes, triggersRes, pendingRes, failedRes, bouncesRes, analyticsRes] =
+        await Promise.allSettled([
+          api.get("/api/v1/email-engine/templates", { headers, params: { page_size: 100 } }),
+          api.get("/api/v1/email-engine/triggers", { headers, params: { page_size: 100 } }),
+          api.get("/api/v1/email-engine/queue/pending", { headers }),
+          api.get("/api/v1/email-engine/queue/failed", { headers }),
+          api.get("/api/v1/polls/bounces/stats", { headers, params: { limit: 1 } }),
+          api.get("/api/v1/email-engine/analytics", { headers, params: { days: 30 } }),
+        ]);
+
+      const templates = templatesRes.status === "fulfilled" ? templatesRes.value.data?.templates || [] : [];
+      const triggers = triggersRes.status === "fulfilled" ? triggersRes.value.data?.triggers || [] : [];
+      const pending = pendingRes.status === "fulfilled" ? pendingRes.value.data?.emails || [] : [];
+      const failed = failedRes.status === "fulfilled" ? failedRes.value.data?.emails || [] : [];
+      const bounceStats = bouncesRes.status === "fulfilled" ? bouncesRes.value.data : null;
+      const analytics = analyticsRes.status === "fulfilled" ? analyticsRes.value.data : null;
+
+      if (
+        templatesRes.status === "rejected" &&
+        triggersRes.status === "rejected" &&
+        analyticsRes.status === "rejected"
+      ) {
+        setError("Could not load email engine data. Try refreshing or sign in again.");
       }
-      if (trigRes.status === "fulfilled") {
-        setTriggers(trigRes.value.data?.triggers || []);
-      }
-    } catch (err) {
-      console.error("Failed to load:", err);
+
+      setStats({
+        templates: templates.length,
+        activeTemplates: templates.filter((t: { status?: string }) => t.status === "active").length,
+        triggers: triggers.length,
+        activeTriggers: triggers.filter((t: { status?: string }) => t.status === "active").length,
+        pending: pending.length,
+        failed: failed.length,
+        bounces: bounceStats?.total ?? 0,
+        sent: analytics?.total_sent ?? 0,
+        openRate: analytics?.open_rate ?? 0,
+        deliveryRate: analytics?.delivery_rate ?? 0,
+      });
+    } catch {
+      setError("Could not load email engine data.");
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    loadData();
   }, []);
 
-  // Template functions
-  const createTemplate = async () => {
-    if (!newTemplate.name || !newTemplate.subject) {
-      toast.error("Name and subject are required");
-      return;
-    }
-    setSavingTemplate(true);
-    try {
-      await api.post("/api/v1/email-engine/templates", newTemplate, { headers: getAuthHeaders() });
-      toast.success("Template created");
-      setShowCreateTemplate(false);
-      setNewTemplate({ name: "", subject: "", body: "", category: "General" });
-      loadData();
-    } catch (err: any) {
-      toast.error("Failed to create template", err.response?.data?.detail || "");
-    } finally {
-      setSavingTemplate(false);
-    }
-  };
+  useEffect(() => {
+    load();
+  }, [load]);
 
-  const deleteTemplate = (id: string) => {
-    setDeleteTarget({ kind: "template", id });
-  };
-
-  // Trigger functions
-  const createTrigger = async () => {
-    if (!newTrigger.name || !newTrigger.event_type) {
-      toast.error("Name and event type are required");
-      return;
-    }
-    setSavingTrigger(true);
-    try {
-      await api.post("/api/v1/email-engine/triggers", newTrigger, { headers: getAuthHeaders() });
-      toast.success("Trigger created");
-      setShowCreateTrigger(false);
-      setNewTrigger({ name: "", event_type: "welcome", template_id: "", delay_seconds: 0 });
-      loadData();
-    } catch (err: any) {
-      toast.error("Failed to create trigger", err.response?.data?.detail || "");
-    } finally {
-      setSavingTrigger(false);
-    }
-  };
-
-  const deleteTrigger = (id: string) => {
-    setDeleteTarget({ kind: "trigger", id });
-  };
-
-  const executeDeleteTarget = async () => {
-    if (!deleteTarget) return;
-    const { kind, id } = deleteTarget;
-    setDeleteTarget(null);
-    try {
-      const endpoint =
-        kind === "template"
-          ? `/api/v1/email-engine/templates/${id}`
-          : `/api/v1/email-engine/triggers/${id}`;
-      await api.delete(endpoint, { headers: getAuthHeaders() });
-      toast.success(kind === "template" ? "Template deleted" : "Trigger deleted");
-      loadData();
-    } catch {
-      toast.error(`Failed to delete ${kind}`);
-    }
-  };
-
-  if (loading) {
-    return (
-      <SoPageLayout
-        title="Email Automation"
-        description="Manage email templates and triggers"
-        actions={<RefreshCw className="w-5 h-5 animate-spin text-gray-400" />}
-      >
-        <div className="flex items-center justify-center h-64">
-          <RefreshCw className="w-8 h-8 animate-spin text-sky-500" />
-        </div>
-      </SoPageLayout>
-    );
-  }
+  const modules = [
+    {
+      href: "/system-owner/smtp",
+      label: "SMTP & Sender",
+      description: "Delivery server, credentials and test email",
+      icon: Mail,
+      tone: "border-sky-400/20 bg-sky-500/10 text-sky-300",
+      meta: "Connection settings",
+    },
+    {
+      href: "/system-owner/email/templates",
+      label: "Email Templates",
+      description: "Reusable HTML email layouts with variables",
+      icon: FileCode,
+      tone: "border-violet-400/20 bg-violet-500/10 text-violet-300",
+      meta: `${stats.templates} template${stats.templates === 1 ? "" : "s"}`,
+    },
+    {
+      href: "/system-owner/email/triggers",
+      label: "Email Triggers",
+      description: "Event rules that decide when emails are sent",
+      icon: Radio,
+      tone: "border-emerald-400/20 bg-emerald-500/10 text-emerald-300",
+      meta: `${stats.triggers} trigger${stats.triggers === 1 ? "" : "s"}`,
+    },
+    {
+      href: "/system-owner/email/queue",
+      label: "Delivery Queue",
+      description: "Pending and failed messages waiting for retry",
+      icon: ListOrdered,
+      tone: "border-amber-400/20 bg-amber-500/10 text-amber-300",
+      meta: `${stats.pending} pending · ${stats.failed} failed`,
+    },
+    {
+      href: "/system-owner/email/analytics",
+      label: "Email Analytics",
+      description: "Delivery, open, click and bounce performance",
+      icon: BarChart3,
+      tone: "border-sky-400/20 bg-sky-500/10 text-sky-300",
+      meta: "Last 30 days",
+    },
+    {
+      href: "/system-owner/email/bounces",
+      label: "Bounces",
+      description: "Hard and soft bounce records from providers",
+      icon: AlertTriangle,
+      tone: "border-rose-400/20 bg-rose-500/10 text-rose-300",
+      meta: `${stats.bounces} bounce${stats.bounces === 1 ? "" : "s"}`,
+    },
+  ];
 
   return (
     <SoPageLayout
-      title="Email Automation"
-      description="Manage email templates, triggers, and delivery health"
+      title="Email Overview"
+      icon={Zap}
+      description="One place to manage sending infrastructure, templates, automation triggers and delivery health."
       actions={
-        <div className="flex flex-wrap gap-2">
-          <Link
-            href="/system-owner/email/bounces"
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs rounded-lg border border-white/10 text-gray-400 hover:text-white"
-          >
-            <AlertTriangle className="w-3.5 h-3.5" />
-            Bounces
-          </Link>
-          <button
-            onClick={loadData}
-            className="p-2 rounded-lg border border-white/10 text-gray-400 hover:text-white"
-          >
-            <RefreshCw className="w-4 h-4" />
-          </button>
-          {activeSection === "templates" && (
-            <button
-              onClick={() => setShowCreateTemplate(true)}
-              className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#2563eb] to-[#059669] hover:from-[#1d4ed8] hover:to-[#047857] rounded-lg"
-            >
-              <Plus className="w-4 h-4" />
-              New Template
-            </button>
-          )}
-          {activeSection === "triggers" && (
-            <button
-              onClick={() => setShowCreateTrigger(true)}
-              className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#2563eb] to-[#059669] hover:from-[#1d4ed8] hover:to-[#047857] rounded-lg"
-            >
-              <Plus className="w-4 h-4" />
-              New Trigger
-            </button>
-          )}
-        </div>
+        <SoButton variant="secondary" onClick={load} disabled={loading}>
+          <RefreshCw className={loading ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
+          Refresh
+        </SoButton>
       }
     >
-      {/* Tab Navigation */}
-      <div className="flex gap-4 mb-6">
-        <button
-          onClick={() => setActiveSection("templates")}
-          className={`px-4 py-2 rounded-lg font-medium flex items-center gap-2 ${
-            activeSection === "templates"
-              ? "bg-sky-600 text-white"
-              : "bg-white/5 text-gray-400 hover:text-white"
-          }`}
-        >
-          <FileText className="w-4 h-4" />
-          Templates
-          <span className="ml-1 px-2 py-0.5 rounded-full bg-white/10 text-xs">
-            {templates.length}
-          </span>
-        </button>
-        <button
-          onClick={() => setActiveSection("triggers")}
-          className={`px-4 py-2 rounded-lg font-medium flex items-center gap-2 ${
-            activeSection === "triggers"
-              ? "bg-sky-600 text-white"
-              : "bg-white/5 text-gray-400 hover:text-white"
-          }`}
-        >
-          <Zap className="w-4 h-4" />
-          Triggers
-          <span className="ml-1 px-2 py-0.5 rounded-full bg-white/10 text-xs">
-            {triggers.length}
-          </span>
-        </button>
+      {error && (
+        <div className="rounded-2xl border border-amber-400/25 bg-amber-500/[0.08] px-4 py-3.5 text-sm text-amber-200">
+          {error}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <SoStatCard
+          label="Sent (30 days)"
+          value={stats.sent}
+          hint={`Delivery rate ${stats.deliveryRate}%`}
+          icon={Send}
+          tone="sky"
+        />
+        <SoStatCard
+          label="Open rate (30 days)"
+          value={`${stats.openRate}%`}
+          hint="Opened vs delivered"
+          icon={Eye}
+          tone="violet"
+        />
+        <SoStatCard
+          label="Queue pending"
+          value={stats.pending}
+          hint="Waiting to be processed"
+          icon={ListOrdered}
+          tone={stats.pending > 0 ? "amber" : "emerald"}
+        />
+        <SoStatCard
+          label="Queue failed"
+          value={stats.failed}
+          hint={stats.failed > 0 ? "Retry from delivery queue" : "No failed emails"}
+          icon={XCircle}
+          tone={stats.failed > 0 ? "rose" : "emerald"}
+        />
       </div>
 
-      {/* Templates Section */}
-      {activeSection === "templates" && (
-        <>
-          {/* Create Template Form */}
-          {showCreateTemplate && (
-            <div className="mb-6 p-6 rounded-2xl border border-white/10 bg-white/5">
-              <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-                <Plus className="w-5 h-5" />
-                Create Template
-              </h3>
-              <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-300 mb-2">Name *</label>
-                    <input
-                      type="text"
-                      value={newTemplate.name}
-                      onChange={(e) => setNewTemplate({ ...newTemplate, name: e.target.value })}
-                      placeholder="Welcome Email"
-                      className="w-full px-4 py-3 rounded-xl bg-[#050508] border border-white/10 text-white placeholder-gray-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-300 mb-2">Category</label>
-                    <Select
-                      value={newTemplate.category}
-                      onValueChange={(val) => setNewTemplate({ ...newTemplate, category: val })}
-                      options={[
-                        { value: "General", label: "General" },
-                        { value: "Welcome", label: "Welcome" },
-                        { value: "Billing", label: "Billing" },
-                        { value: "Notification", label: "Notification" },
-                      ]}
-                    />
-                  </div>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {modules.map((mod) => {
+          const Icon = mod.icon;
+          return (
+            <Link key={mod.href} href={mod.href} className="group block">
+              <SoCard className="h-full transition-all duration-150 group-hover:border-white/15 group-hover:bg-white/[0.045]">
+                <div className="flex items-start justify-between gap-3">
+                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${mod.tone}`}>
+                    <Icon className="h-4 w-4" />
+                  </span>
+                  <ArrowRight className="h-4 w-4 text-slate-600 transition-transform group-hover:translate-x-0.5 group-hover:text-sky-300" />
                 </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">Subject *</label>
-                  <input
-                    type="text"
-                    value={newTemplate.subject}
-                    onChange={(e) => setNewTemplate({ ...newTemplate, subject: e.target.value })}
-                    placeholder="Welcome to Outflo!"
-                    className="w-full px-4 py-3 rounded-xl bg-[#050508] border border-white/10 text-white placeholder-gray-500"
-                  />
+                <h2 className="mt-4 font-display text-base font-semibold tracking-tight text-white">
+                  {mod.label}
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-slate-500">{mod.description}</p>
+                <div className="mt-4">
+                  <SoBadge tone="slate">{mod.meta}</SoBadge>
                 </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">Body</label>
-                  <textarea
-                    value={newTemplate.body}
-                    onChange={(e) => setNewTemplate({ ...newTemplate, body: e.target.value })}
-                    placeholder="Hi {{user_name}}, welcome to {{platform_name}}..."
-                    rows={6}
-                    className="w-full px-4 py-3 rounded-xl bg-[#050508] border border-white/10 text-white placeholder-gray-500"
-                  />
-                </div>
-                <div className="flex gap-3">
-                  <button
-                    onClick={createTemplate}
-                    disabled={savingTemplate}
-                    className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-[#2563eb] to-[#059669] hover:from-[#1d4ed8] hover:to-[#047857] disabled:opacity-50 rounded-xl"
-                  >
-                    {savingTemplate ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-                    {savingTemplate ? "Creating..." : "Create Template"}
-                  </button>
-                  <button
-                    onClick={() => setShowCreateTemplate(false)}
-                    className="px-6 py-3 bg-white/5 hover:bg-white/10 rounded-xl"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
+              </SoCard>
+            </Link>
+          );
+        })}
+      </div>
 
-          {/* Templates List */}
-          {templates.length === 0 ? (
-            <div className="rounded-xl border border-white/10 bg-white/5 p-12 text-center">
-              <FileText className="w-12 h-12 mx-auto mb-4 text-gray-500" />
-              <h3 className="text-lg font-semibold text-white mb-2">No Templates</h3>
-              <p className="text-gray-400 mb-4">Create email templates for automated campaigns</p>
-              <button
-                onClick={() => setShowCreateTemplate(true)}
-                className="px-4 py-2 bg-gradient-to-r from-[#2563eb] to-[#059669] hover:from-[#1d4ed8] hover:to-[#047857] rounded-lg"
-              >
-                Create Template
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {templates.map((t) => (
-                <div
-                  key={t.id || t._id}
-                  className="p-4 rounded-xl border border-white/10 bg-white/5 flex items-center justify-between"
-                >
-                  <div className="flex-1">
-                    <div className="font-medium text-white">{t.name}</div>
-                    <div className="text-sm text-gray-400 mt-1">{t.subject}</div>
-                    <div className="flex items-center gap-3 mt-2">
-                      <span className="text-xs text-gray-500">{t.category}</span>
-                      <span className={`px-2 py-0.5 rounded text-xs ${
-                        t.status === "active" ? "bg-green-500/10 text-green-400" : "bg-gray-500/10 text-gray-400"
-                      }`}>
-                        {t.status || "draft"}
-                      </span>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => deleteTemplate(t.id || t._id)}
-                    className="p-2 hover:bg-red-500/10 rounded-lg"
-                  >
-                    <X className="w-4 h-4 text-red-400" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </>
-      )}
-
-      {/* Triggers Section */}
-      {activeSection === "triggers" && (
-        <>
-          {/* Create Trigger Form */}
-          {showCreateTrigger && (
-            <div className="mb-6 p-6 rounded-2xl border border-white/10 bg-white/5">
-              <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-                <Zap className="w-5 h-5" />
-                Create Trigger
-              </h3>
-              <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-300 mb-2">Name *</label>
-                    <input
-                      type="text"
-                      value={newTrigger.name}
-                      onChange={(e) => setNewTrigger({ ...newTrigger, name: e.target.value })}
-                      placeholder="Welcome Email Trigger"
-                      className="w-full px-4 py-3 rounded-xl bg-[#050508] border border-white/10 text-white placeholder-gray-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-300 mb-2">Event Type *</label>
-                    <Select
-                      value={newTrigger.event_type}
-                      onValueChange={(val) => setNewTrigger({ ...newTrigger, event_type: val })}
-                      options={EVENT_TYPES.map((et) => ({ value: et.value, label: et.label }))}
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">Template (Optional)</label>
-                  <Select
-                    value={newTrigger.template_id}
-                    onValueChange={(val) => setNewTrigger({ ...newTrigger, template_id: val })}
-                    placeholder="Select template (optional)"
-                    options={[
-                      { value: "", label: "Select template (optional)" },
-                      ...templates.map((t) => ({ value: String(t.id || t._id), label: t.name })),
-                    ]}
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">Delay (seconds)</label>
-                  <input
-                    type="number"
-                    value={newTrigger.delay_seconds}
-                    onChange={(e) => setNewTrigger({ ...newTrigger, delay_seconds: parseInt(e.target.value) || 0 })}
-                    placeholder="0 for immediate"
-                    className="w-full px-4 py-3 rounded-xl bg-[#050508] border border-white/10 text-white"
-                  />
-                </div>
-                <div className="flex gap-3">
-                  <button
-                    onClick={createTrigger}
-                    disabled={savingTrigger}
-                    className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-[#2563eb] to-[#059669] hover:from-[#1d4ed8] hover:to-[#047857] disabled:opacity-50 rounded-xl"
-                  >
-                    {savingTrigger ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-                    {savingTrigger ? "Creating..." : "Create Trigger"}
-                  </button>
-                  <button
-                    onClick={() => setShowCreateTrigger(false)}
-                    className="px-6 py-3 bg-white/5 hover:bg-white/10 rounded-xl"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Triggers List */}
-          {triggers.length === 0 ? (
-            <div className="rounded-xl border border-white/10 bg-white/5 p-12 text-center">
-              <Zap className="w-12 h-12 mx-auto mb-4 text-gray-500" />
-              <h3 className="text-lg font-semibold text-white mb-2">No Triggers</h3>
-              <p className="text-gray-400 mb-4">Create triggers to automate email sending based on events</p>
-              <button
-                onClick={() => setShowCreateTrigger(true)}
-                className="px-4 py-2 bg-gradient-to-r from-[#2563eb] to-[#059669] hover:from-[#1d4ed8] hover:to-[#047857] rounded-lg"
-              >
-                Create Trigger
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {triggers.map((t) => {
-                const linkedTemplate = templates.find(
-                  (tmpl) => (tmpl.id || tmpl._id) === t.template_id
-                );
-                return (
-                  <div
-                    key={t.id || t._id}
-                    className="p-4 rounded-xl border border-white/10 bg-white/5 flex items-center justify-between"
-                  >
-                    <div className="flex-1">
-                      <div className="font-medium text-white">{t.name}</div>
-                      <div className="flex items-center gap-3 mt-2">
-                        <span className="text-sm text-gray-400">Event: {t.event_type}</span>
-                        {linkedTemplate && (
-                          <span className="flex items-center gap-1 text-xs text-sky-400">
-                            <LinkIcon className="w-3 h-3" />
-                            {linkedTemplate.name}
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-3 mt-2">
-                        <span className={`px-2 py-0.5 rounded text-xs ${
-                          t.status === "active" ? "bg-green-500/10 text-green-400" : "bg-gray-500/10 text-gray-400"
-                        }`}>
-                          {t.status || "inactive"}
-                        </span>
-                        {t.delay_seconds > 0 && (
-                          <span className="text-xs text-gray-500">{t.delay_seconds}s delay</span>
-                        )}
-                      </div>
-                    </div>
-                    <button
-                      onClick={() => deleteTrigger(t.id || t._id)}
-                      className="p-2 hover:bg-red-500/10 rounded-lg"
-                    >
-                      <X className="w-4 h-4 text-red-400" />
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </>
-      )}
-
-      <ConfirmModal
-        isOpen={Boolean(deleteTarget)}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={executeDeleteTarget}
-        title={deleteTarget?.kind === "template" ? "Delete Email Template?" : "Delete Email Trigger?"}
-        description="This action permanently deletes the selected item from the email engine."
-        confirmText="Delete"
-        variant="danger"
-      />
+      <SoCard className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-400/20 bg-emerald-500/10 text-emerald-300">
+            <CheckCircle2 className="h-4 w-4" />
+          </span>
+          <div>
+            <h2 className="font-display text-sm font-semibold text-white">Recommended setup order</h2>
+            <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+              Connect SMTP first, then create templates and link them to triggers so every event sends reliably.
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/system-owner/smtp" className={soButtonClass("primary", "sm")}>
+            <Mail className="h-3.5 w-3.5" />
+            Configure SMTP
+          </Link>
+          <Link href="/system-owner/email/templates" className={soButtonClass("secondary", "sm")}>
+            <FileCode className="h-3.5 w-3.5" />
+            Templates
+          </Link>
+          <Link href="/system-owner/email/triggers" className={soButtonClass("secondary", "sm")}>
+            <Radio className="h-3.5 w-3.5" />
+            Triggers
+          </Link>
+        </div>
+      </SoCard>
     </SoPageLayout>
   );
 }

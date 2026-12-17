@@ -9,6 +9,25 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# Native tools (npm, PyInstaller, Outflo.exe) write progress logs to stderr.
+# Windows PowerShell 5.1 turns redirected stderr into a terminating error when
+# ErrorActionPreference is "Stop", so run them with a local "Continue" and
+# validate their exit code explicitly instead.
+function Invoke-Native {
+  param(
+    [scriptblock]$Command,
+    [string]$FailureMessage
+  )
+  $PreviousPreference = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  try {
+    & $Command 2>&1 | ForEach-Object { Write-Host "$_" }
+  } finally {
+    $ErrorActionPreference = $PreviousPreference
+  }
+  if ($LASTEXITCODE -ne 0) { throw $FailureMessage }
+}
+
 $Root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $FrontendDir = Join-Path $Root "apps\frontend"
 $BackendDir = Join-Path $Root "apps\backend"
@@ -25,8 +44,7 @@ if (-not $SkipFrontendBuild) {
   try {
     $env:NEXT_PUBLIC_USE_INTERNAL_PROXY = "1"
     $env:NEXT_PUBLIC_API_URL = ""
-    npm run build
-    if ($LASTEXITCODE -ne 0) { throw "Frontend build failed" }
+    Invoke-Native { npm run build } "Frontend build failed"
   } finally {
     Remove-Item Env:NEXT_PUBLIC_USE_INTERNAL_PROXY -ErrorAction SilentlyContinue
     Remove-Item Env:NEXT_PUBLIC_API_URL -ErrorAction SilentlyContinue
@@ -98,39 +116,41 @@ $IconIco = Join-Path $FrontendDir "public\icons\outflo.ico"
 
 Push-Location $Root
 try {
-  python -m PyInstaller `
-    --noconfirm `
-    --clean `
-    --onedir `
-    --name "Outflo" `
-    --icon "$IconIco" `
-    --paths $BackendDir `
-    --add-data "$FrontendStage;frontend" `
-    --add-data "$RuntimeNodeDir;runtime\node" `
-    --hidden-import "app.main" `
-    --hidden-import "app.db.local_store" `
-    --hidden-import "app.db.seed_local" `
-    --hidden-import "app.services.automation_service" `
-    --hidden-import "app.tasks.scheduler" `
-    --hidden-import "aiosmtplib" `
-    --hidden-import "apscheduler" `
-    --hidden-import "email.mime.text" `
-    --hidden-import "email.mime.multipart" `
-    --hidden-import "email_validator" `
-    --hidden-import "bcrypt" `
-    --hidden-import "pydantic_settings" `
-    --hidden-import "uvicorn.logging" `
-    --hidden-import "uvicorn.loops.auto" `
-    --hidden-import "uvicorn.protocols.http.auto" `
-    --hidden-import "uvicorn.lifespan.on" `
-    --collect-submodules "app" `
-    --collect-data "reportlab" `
-    --collect-data "playwright_stealth" `
-    --distpath $DistDir `
-    --workpath (Join-Path $Root "build\pyinstaller-work") `
-    --specpath $PSScriptRoot `
-    $LauncherPy
-  if ($LASTEXITCODE -ne 0) { throw "PyInstaller build failed" }
+  Invoke-Native {
+    python -m PyInstaller `
+      --noconfirm `
+      --clean `
+      --onedir `
+      --noconsole `
+      --name "Outflo" `
+      --icon "$IconIco" `
+      --paths $BackendDir `
+      --add-data "$FrontendStage;frontend" `
+      --add-data "$RuntimeNodeDir;runtime\node" `
+      --hidden-import "app.main" `
+      --hidden-import "app.db.local_store" `
+      --hidden-import "app.db.seed_local" `
+      --hidden-import "app.services.automation_service" `
+      --hidden-import "app.tasks.scheduler" `
+      --hidden-import "aiosmtplib" `
+      --hidden-import "apscheduler" `
+      --hidden-import "email.mime.text" `
+      --hidden-import "email.mime.multipart" `
+      --hidden-import "email_validator" `
+      --hidden-import "bcrypt" `
+      --hidden-import "pydantic_settings" `
+      --hidden-import "uvicorn.logging" `
+      --hidden-import "uvicorn.loops.auto" `
+      --hidden-import "uvicorn.protocols.http.auto" `
+      --hidden-import "uvicorn.lifespan.on" `
+      --collect-submodules "app" `
+      --collect-data "reportlab" `
+      --collect-data "playwright_stealth" `
+      --distpath $DistDir `
+      --workpath (Join-Path $Root "build\pyinstaller-work") `
+      --specpath $PSScriptRoot `
+      $LauncherPy
+  } "PyInstaller build failed"
 } finally {
   Pop-Location
 }
@@ -141,13 +161,27 @@ if (-not (Test-Path $ExePath)) {
 }
 
 Write-Host "==> [5/5] Self-testing built executable: $ExePath --check"
-& $ExePath --check
-if ($LASTEXITCODE -ne 0) { throw "Outflo.exe --check self-verification failed!" }
+Invoke-Native { & $ExePath --check } "Outflo.exe --check self-verification failed!"
 
 $ZipPath = Join-Path $DistDir "Outflo-Windows-x64.zip"
 $ShaPath = "$ZipPath.sha256"
-if (Test-Path $ZipPath) { Remove-Item $ZipPath -Force }
-Compress-Archive -Path "$DistDir\Outflo\*" -DestinationPath $ZipPath -Force
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$ZipOk = $false
+for ($Attempt = 1; $Attempt -le 3 -and -not $ZipOk; $Attempt++) {
+  Start-Sleep -Seconds 2
+  if (Test-Path $ZipPath) { Remove-Item $ZipPath -Force -ErrorAction SilentlyContinue }
+  try {
+    Compress-Archive -Path "$DistDir\Outflo\*" -DestinationPath $ZipPath -Force -ErrorAction Stop
+    $VerifyZip = [System.IO.Compression.ZipFile]::OpenRead($ZipPath)
+    $HasBaseLib = @($VerifyZip.Entries | Where-Object { $_.FullName -like "*_internal\base_library.zip" }).Count -gt 0
+    $VerifyZip.Dispose()
+    if ($HasBaseLib) { $ZipOk = $true }
+    else { Write-Host "  ZIP retry $Attempt - missing _internal\base_library.zip" }
+  } catch {
+    Write-Host "  ZIP retry $Attempt failed: $($_.Exception.Message)"
+  }
+}
+if (-not $ZipOk) { throw "Failed to build a complete + integrity-checked zip at $ZipPath" }
 $Hash = (Get-FileHash -Path $ZipPath -Algorithm SHA256).Hash.ToLowerInvariant()
 Set-Content -Path $ShaPath -Value "$Hash  Outflo-Windows-x64.zip" -Encoding Ascii
 

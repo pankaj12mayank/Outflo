@@ -2,12 +2,33 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import Link from "next/link";
 import api from "@/app/lib/api";
 import { toast } from "@/app/components/toast";
 import { SoPageLayout } from "@/app/system-owner/components/SoPageLayout";
-import { ArrowLeft } from "lucide-react";
+import {
+  SoBadge,
+  SoButton,
+  SoCard,
+  SoEmptyState,
+  SoSpinner,
+  SoStatCard,
+  soButtonClass,
+  soTableHeadClass,
+  soTableRowClass,
+  statusTone,
+} from "@/app/system-owner/components/so-ui";
+import { cn } from "@/app/lib/utils";
 import { getAuthHeaders } from "@/app/lib/auth";
+import {
+  Building2,
+  CalendarClock,
+  CreditCard,
+  Layers,
+  ShieldCheck,
+  UserCheck,
+  UserX,
+  Users,
+} from "lucide-react";
 
 type Member = {
   user_id: string;
@@ -32,13 +53,13 @@ type OrgDetail = {
   };
 };
 
-
 export default function OrganizationDetailPage() {
   const params = useParams();
   const router = useRouter();
   const id = params.id as string;
   const [org, setOrg] = useState<OrgDetail | null>(null);
   const [loading, setLoading] = useState(true);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -58,6 +79,7 @@ export default function OrganizationDetailPage() {
   }, [id]);
 
   const toggleMember = async (userId: string, isActive: boolean) => {
+    setUpdatingId(userId);
     try {
       await api.patch(
         `/api/v1/organizations/${id}/members/${userId}/status`,
@@ -65,90 +87,183 @@ export default function OrganizationDetailPage() {
         { headers: getAuthHeaders() }
       );
       toast.success(isActive ? "User activated" : "User deactivated", "Access updated");
-      load();
+      await load();
     } catch {
       toast.error("Could not update user");
+    } finally {
+      setUpdatingId(null);
     }
   };
 
   if (loading || !org) {
-    return <SoPageLayout title="Organization"><p className="text-gray-500">Loading…</p></SoPageLayout>;
+    return (
+      <SoPageLayout
+        title="Organization"
+        icon={Building2}
+        backHref="/system-owner/organizations"
+        backLabel="All organizations"
+      >
+        <SoSpinner label="Loading organization" />
+      </SoPageLayout>
+    );
   }
 
   const sub = org.subscription;
+  const members = org.members || [];
+  const activeMembers = members.filter((m) => m.is_active !== false).length;
 
   return (
     <SoPageLayout
       title={org.name}
-      description="Plan, expiry, and team members"
+      icon={Building2}
+      backHref="/system-owner/organizations"
+      backLabel="All organizations"
+      description={
+        org.slug
+          ? `Workspace @${org.slug} · plan, subscription and team access`
+          : "Workspace subscription and team access"
+      }
       actions={
-        <Link href="/system-owner/organizations" className="text-sm text-gray-400 hover:text-white flex items-center gap-1">
-          <ArrowLeft className="w-4 h-4" /> Back
-        </Link>
+        <SoButton variant="secondary" onClick={load}>
+          Refresh
+        </SoButton>
       }
     >
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 mb-8">
-        <Card label="Plan" value={sub?.plan_name || "Free"} />
-        <Card
-          label="Expires"
-          value={
-            sub?.current_period_end
-              ? new Date(sub.current_period_end).toLocaleString()
-              : "No subscription"
-          }
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <SoStatCard
+          label="Current plan"
+          value={sub?.plan_name || "Free"}
+          hint={sub?.billing_cycle ? `${sub.billing_cycle} billing` : "No billing cycle"}
+          icon={Layers}
+          tone="sky"
         />
-        <Card label="Team limit" value={String(sub?.team_limit ?? "—")} />
-        <Card label="Status" value={sub?.status || (org.is_active ? "active" : "inactive")} />
-        <Card label="Billing" value={sub?.billing_cycle || "—"} />
-        <Card label="Members" value={String(org.members?.length ?? 0)} />
+        <SoStatCard
+          label="Subscription status"
+          value={
+            <SoBadge tone={statusTone(sub?.status || (org.is_active ? "active" : "inactive"))} dot>
+              {sub?.status || (org.is_active ? "active" : "inactive")}
+            </SoBadge>
+          }
+          hint={org.is_active === false ? "Organization suspended" : "Organization enabled"}
+          icon={CreditCard}
+          tone="emerald"
+        />
+        <SoStatCard
+          label="Renews / expires"
+          value={
+            <span className="text-base font-semibold">
+              {sub?.current_period_end
+                ? new Date(sub.current_period_end).toLocaleDateString(undefined, {
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric",
+                  })
+                : "—"}
+            </span>
+          }
+          hint={sub?.current_period_end ? new Date(sub.current_period_end).toLocaleTimeString() : "No active subscription"}
+          icon={CalendarClock}
+          tone="violet"
+        />
+        <SoStatCard
+          label="Team"
+          value={`${members.length}${sub?.team_limit ? ` / ${sub.team_limit}` : ""}`}
+          hint={`${activeMembers} active member${activeMembers === 1 ? "" : "s"}`}
+          icon={Users}
+          tone="amber"
+        />
       </div>
 
-      <h2 className="text-lg font-semibold text-white mb-3">Team</h2>
-      <div className="rounded-xl border border-white/10 overflow-x-auto">
-        <table className="w-full text-sm min-w-[480px]">
-          <thead className="bg-white/5 text-gray-400 text-left">
-            <tr>
-              <th className="px-4 py-3">Name</th>
-              <th className="px-4 py-3">Email</th>
-              <th className="px-4 py-3">Role</th>
-              <th className="px-4 py-3">Access</th>
-              <th className="px-4 py-3" />
-            </tr>
-          </thead>
-          <tbody>
-            {(org.members || []).map((m) => (
-              <tr key={m.user_id} className="border-t border-white/5">
-                <td className="px-4 py-3 text-white">{m.full_name || "—"}</td>
-                <td className="px-4 py-3 text-gray-400">{m.email}</td>
-                <td className="px-4 py-3 capitalize">{m.role || "member"}</td>
-                <td className="px-4 py-3">
-                  <span className={m.is_active !== false ? "text-green-400" : "text-red-400"}>
-                    {m.is_active !== false ? "Active" : "Blocked"}
-                  </span>
-                </td>
-                <td className="px-4 py-3">
-                  <button
-                    type="button"
-                    onClick={() => toggleMember(m.user_id, m.is_active === false)}
-                    className="text-xs text-sky-400 hover:underline"
-                  >
-                    {m.is_active !== false ? "Deactivate" : "Activate"}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <SoCard padded={false} className="overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] px-5 py-4">
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-sky-400/20 bg-sky-500/10 text-sky-300">
+              <ShieldCheck className="h-4 w-4" />
+            </span>
+            <div>
+              <h2 className="font-display text-base font-semibold text-white">Team members</h2>
+              <p className="text-xs text-slate-500">Control who can access this workspace</p>
+            </div>
+          </div>
+          <SoBadge tone="slate">{members.length} total</SoBadge>
+        </div>
+
+        {members.length === 0 ? (
+          <div className="p-5">
+            <SoEmptyState
+              icon={Users}
+              title="No team members"
+              description="Members will appear here when users are added to this organization."
+            />
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-sm">
+              <thead className={soTableHeadClass}>
+                <tr>
+                  <th className="px-5 py-3 font-semibold">Member</th>
+                  <th className="px-5 py-3 font-semibold">Role</th>
+                  <th className="px-5 py-3 font-semibold">Access</th>
+                  <th className="px-5 py-3 text-right font-semibold">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {members.map((m) => {
+                  const active = m.is_active !== false;
+                  return (
+                    <tr key={m.user_id} className={cn(soTableRowClass, "last:border-0")}>
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-3">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-xs font-bold text-white">
+                            {(m.full_name || m.email).charAt(0).toUpperCase()}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="truncate font-medium text-white">{m.full_name || "—"}</div>
+                            <div className="truncate text-xs text-slate-500">{m.email}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-5 py-4">
+                        <SoBadge tone={m.role === "organization_admin" ? "violet" : "slate"}>
+                          {(m.role || "member").replace(/_/g, " ")}
+                        </SoBadge>
+                      </td>
+                      <td className="px-5 py-4">
+                        <SoBadge tone={active ? "emerald" : "rose"} dot>
+                          {active ? "Active" : "Blocked"}
+                        </SoBadge>
+                      </td>
+                      <td className="px-5 py-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() => toggleMember(m.user_id, !active)}
+                          disabled={updatingId === m.user_id}
+                          className={cn(
+                            soButtonClass(active ? "dangerGhost" : "secondary", "sm"),
+                            "ml-auto"
+                          )}
+                        >
+                          {active ? (
+                            <>
+                              <UserX className="h-3.5 w-3.5" />
+                              Deactivate
+                            </>
+                          ) : (
+                            <>
+                              <UserCheck className="h-3.5 w-3.5" />
+                              Activate
+                            </>
+                          )}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </SoCard>
     </SoPageLayout>
-  );
-}
-
-function Card({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-xl border border-white/10 bg-white/5 p-4">
-      <p className="text-xs text-gray-500 uppercase tracking-wide">{label}</p>
-      <p className="text-white font-semibold mt-1 truncate">{value}</p>
-    </div>
   );
 }

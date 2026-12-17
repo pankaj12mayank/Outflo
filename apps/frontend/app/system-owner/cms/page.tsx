@@ -4,8 +4,35 @@ import { useState, useEffect } from "react";
 import api from "@/app/lib/api";
 import { toast } from "@/app/components/toast";
 import { getAuthHeaders } from "@/app/lib/auth";
-import { Save, ExternalLink, Eye, Globe, Upload, X, Check, ChevronRight, AlertCircle, Monitor, Tablet, Smartphone, CheckCircle } from "lucide-react";
+import { SoPageLayout } from "@/app/system-owner/components/SoPageLayout";
+import {
+  SoButton,
+  SoCard,
+  SoEmptyState,
+  SoErrorBanner,
+  SoField,
+  SoInput,
+  SoSectionHeader,
+  SoSpinner,
+  SoSwitch,
+  soButtonClass,
+} from "@/app/system-owner/components/so-ui";
+import {
+  Save,
+  Eye,
+  Globe,
+  Upload,
+  ChevronRight,
+  Monitor,
+  Tablet,
+  Smartphone,
+  BarChart3,
+  MessageCircle,
+  PanelBottom,
+  Palette,
+} from "lucide-react";
 import Link from "next/link";
+import { cn } from "@/app/lib/utils";
 
 interface LandingContent {
   branding?: { site_name: string; logo_url: string; favicon_url: string; tagline: string };
@@ -17,12 +44,12 @@ interface LandingContent {
 }
 
 const SECTIONS = [
-  { id: "branding", label: "Branding", icon: Globe },
+  { id: "branding", label: "Branding", icon: Palette },
   { id: "hero", label: "Hero", icon: Monitor },
   { id: "features", label: "Features", icon: Tablet },
-  { id: "stats", label: "Stats", icon: Smartphone },
-  { id: "faqs", label: "FAQs", icon: Globe },
-  { id: "footer", label: "Footer", icon: Globe },
+  { id: "stats", label: "Stats", icon: BarChart3 },
+  { id: "faqs", label: "FAQs", icon: MessageCircle },
+  { id: "footer", label: "Footer", icon: PanelBottom },
 ];
 
 export default function LandingCmsPage() {
@@ -37,16 +64,27 @@ export default function LandingCmsPage() {
       .get("/api/v1/cms/landing/content", { headers: getAuthHeaders() })
       .then((r) => {
         const c = r.data?.content || {};
-        if (!c.branding) {
-          c.branding = { site_name: "Outflo", logo_url: "", favicon_url: "", tagline: "" };
-        }
+        if (!c.branding) c.branding = { site_name: "Outflo", logo_url: "", favicon_url: "", tagline: "" };
         if (!c.hero) {
-          c.hero = { badge: "AI-Powered Outreach Platform", title: "Scale Your Outreach", subtitle: "Stop wasting time", cta: "Start Free Trial", ctaSecondary: "Watch Demo", trustText: "No credit card required" };
+          c.hero = {
+            badge: "AI-Powered Outreach Platform",
+            title: "Scale Your Outreach",
+            subtitle: "Stop wasting time",
+            cta: "Start Free Trial",
+            ctaSecondary: "Watch Demo",
+            trustText: "No credit card required",
+          };
         }
         if (!c.features) c.features = [];
         if (!c.stats) c.stats = [];
         if (!c.faqs) c.faqs = [];
-        if (!c.footer) c.footer = { company: "Outflo Inc.", email: "hello@outflo.com", copyright: `© ${new Date().getFullYear()} Outflo. All rights reserved.` };
+        if (!c.footer) {
+          c.footer = {
+            company: "Outflo Inc.",
+            email: "hello@outflo.com",
+            copyright: `© ${new Date().getFullYear()} Outflo. All rights reserved.`,
+          };
+        }
         setContent(c);
         setLoading(false);
       })
@@ -66,331 +104,372 @@ export default function LandingCmsPage() {
         toast.error("Invalid section");
         return;
       }
-      await api.put(
-        `/api/v1/cms/landing/content?section=${tab}`,
-        sectionData,
-        { headers: getAuthHeaders() }
-      );
+      await api.put(`/api/v1/cms/landing/content?section=${tab}`, sectionData, {
+        headers: getAuthHeaders(),
+      });
       toast.success("Saved", `${tab} section updated successfully`);
-    } catch (err: any) {
-      toast.error("Save failed", err.response?.data?.detail || "Could not save section");
+    } catch (err: unknown) {
+      const errObj = err as { response?: { data?: { detail?: string } } };
+      toast.error("Save failed", errObj.response?.data?.detail || "Could not save section");
     } finally {
       setSaving(false);
     }
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-[#050508]">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-10 h-10 border-4 border-sky-500 border-t-transparent rounded-full animate-spin" />
-          <p className="text-gray-400">Loading landing editor...</p>
-        </div>
-      </div>
-    );
-  }
+  const header = (
+    <SoPageLayout
+      title="Landing Page"
+      icon={Globe}
+      description="Manage the public landing page — branding, hero copy, features, stats, FAQs and footer."
+    >
+      <SoSpinner label="Loading landing content" />
+    </SoPageLayout>
+  );
+
+  if (loading) return header;
 
   if (loadingError && !content) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#050508]">
-        <div className="text-center">
-          <AlertCircle className="w-12 h-12 mx-auto mb-4 text-red-400" />
-          <p className="text-red-400 mb-4">{loadingError}</p>
-          <button
-            onClick={() => window.location.reload()}
-            className="px-4 py-2 bg-sky-600 rounded-lg text-white"
-          >
-            Retry
-          </button>
-        </div>
-      </div>
+      <SoPageLayout
+        title="Landing Page"
+        icon={Globe}
+        description="Manage the public landing page content."
+      >
+        <SoErrorBanner message={loadingError} onRetry={() => window.location.reload()} />
+      </SoPageLayout>
     );
   }
 
   if (!content) return null;
 
-  return (
-    <div className="min-h-screen bg-[#050508]">
-      {/* Header */}
-      <header className="sticky top-0 z-50 bg-[#0c0c14] border-b border-white/10 px-8 py-5">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-white flex items-center gap-3">
-              <Globe className="w-6 h-6 text-sky-400" />
-              Landing Page Editor
-            </h1>
-            <p className="text-gray-400 text-sm mt-1">Manage your public landing page content</p>
-          </div>
-          <div className="flex items-center gap-4">
-            <Link
-              href="/landing"
-              target="_blank"
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-600 to-sky-500 hover:from-sky-500 hover:to-sky-400 text-white font-semibold shadow-lg shadow-sky-500/25 transition-all hover:scale-[1.02]"
-            >
-              <Eye className="w-4 h-4" />
-              Preview Live
-            </Link>
-          </div>
-        </div>
-      </header>
+  const currentSection = SECTIONS.find((s) => s.id === tab);
 
-      <div className="flex flex-col lg:flex-row min-h-[calc(100vh-80px)]">
-        {/* Sidebar - Section Navigation */}
-        <aside className="w-full lg:w-72 bg-[#0c0c14] border-b lg:border-b-0 lg:border-r border-white/10 p-6">
-          <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-4">Sections</h2>
-          <nav className="space-y-2">
+  return (
+    <SoPageLayout
+      title="Landing Page"
+      icon={Globe}
+      description="Manage the public landing page — branding, hero copy, features, stats, FAQs and footer."
+      actions={
+        <>
+          <Link href="/landing" target="_blank" className={soButtonClass("secondary", "md")}>
+            <Eye className="h-4 w-4" />
+            Preview live page
+          </Link>
+          <SoButton variant="primary" onClick={saveSection} loading={saving}>
+            {!saving && <Save className="h-4 w-4" />}
+            {saving ? "Saving..." : "Save changes"}
+          </SoButton>
+        </>
+      }
+    >
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
+        <SoCard className="h-fit p-3">
+          <h2 className="mb-2 px-2 pt-1 text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-500">
+            Sections
+          </h2>
+          <nav className="space-y-1">
             {SECTIONS.map((section) => {
               const Icon = section.icon;
+              const active = tab === section.id;
               return (
                 <button
                   key={section.id}
+                  type="button"
                   onClick={() => setTab(section.id)}
-                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all ${
-                    tab === section.id
-                      ? "bg-sky-500/15 text-sky-300 border border-sky-500/30"
-                      : "text-gray-400 hover:text-white hover:bg-white/5 border border-transparent"
-                  }`}
+                  className={cn(
+                    "flex w-full items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-[13px] font-medium transition-all duration-200",
+                    active
+                      ? "border-sky-400/25 bg-gradient-to-r from-[#2563eb]/25 to-[#059669]/15 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+                      : "border-transparent text-slate-400 hover:translate-x-0.5 hover:bg-white/[0.04] hover:text-white"
+                  )}
                 >
-                  <Icon className="w-5 h-5" />
-                  <span className="font-medium">{section.label}</span>
-                  {tab === section.id && <ChevronRight className="w-4 h-4 ml-auto" />}
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span>{section.label}</span>
+                  {active && <ChevronRight className="ml-auto h-3.5 w-3.5 text-sky-300" />}
                 </button>
               );
             })}
           </nav>
-        </aside>
+        </SoCard>
 
-        {/* Main Content - Editor */}
-        <div className="flex-1 p-6 lg:p-10 overflow-y-auto">
-          <div className="max-w-4xl mx-auto">
-            {/* Section Header */}
-            <div className="flex items-center justify-between mb-8">
-              <div>
-                <h2 className="text-2xl font-bold text-white capitalize">{tab} Section</h2>
-                <p className="text-gray-400 text-sm mt-1">Edit content for the {tab} section</p>
-              </div>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={saveSection}
-                className="flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-[#2563eb] to-[#059669] hover:from-[#1d4ed8] hover:to-[#047857] disabled:opacity-50 text-white font-semibold transition-all hover:shadow-lg hover:shadow-sky-500/25"
-              >
-                {saving ? (
-                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                ) : (
-                  <Check className="w-5 h-5" />
-                )}
-                {saving ? "Saving..." : "Save Changes"}
-              </button>
+        <div className="min-w-0 max-w-4xl">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-xl font-bold capitalize tracking-tight text-white">
+                {currentSection?.label || tab} section
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Edit the content shown in this section on the public landing page.
+              </p>
             </div>
+          </div>
 
-            {/* Editor Cards */}
-            <div className="space-y-6">
-              {/* Branding Section */}
-              {tab === "branding" && content.branding && (
-                <div className="space-y-6">
-                  <div className="p-8 rounded-2xl border border-white/10 bg-white/5">
-                    <h3 className="text-lg font-semibold text-white mb-6 flex items-center gap-2">
-                      <Globe className="w-5 h-5 text-sky-400" />
-                      Brand Identity
-                    </h3>
-                    <div className="space-y-5">
-                      <Field label="Site Name" value={content.branding.site_name} onChange={(v) => setContent({ ...content, branding: { ...content.branding!, site_name: v } })} />
-                      <Field label="Tagline" value={content.branding.tagline} onChange={(v) => setContent({ ...content, branding: { ...content.branding!, tagline: v } })} />
-                    </div>
+          <div className="space-y-5">
+            {tab === "branding" && content.branding && (
+              <>
+                <SoCard>
+                  <SoSectionHeader title="Brand identity" description="Site name and tagline" icon={Palette} />
+                  <div className="space-y-4">
+                    <Field
+                      label="Site name"
+                      value={content.branding.site_name}
+                      onChange={(v) =>
+                        setContent({ ...content, branding: { ...content.branding!, site_name: v } })
+                      }
+                    />
+                    <Field
+                      label="Tagline"
+                      value={content.branding.tagline}
+                      onChange={(v) =>
+                        setContent({ ...content, branding: { ...content.branding!, tagline: v } })
+                      }
+                    />
                   </div>
-
-                  <div className="p-8 rounded-2xl border border-white/10 bg-white/5">
-                    <h3 className="text-lg font-semibold text-white mb-6 flex items-center gap-2">
-                      <Upload className="w-5 h-5 text-sky-400" />
-                      Brand Assets
-                    </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      <BrandingUpload kind="logo" label="Logo" url={content.branding.logo_url} onUploaded={(url) => setContent({ ...content, branding: { ...content.branding!, logo_url: url } })} />
-                      <BrandingUpload kind="favicon" label="Favicon" url={content.branding.favicon_url} onUploaded={(url) => setContent({ ...content, branding: { ...content.branding!, favicon_url: url } })} />
-                    </div>
+                </SoCard>
+                <SoCard>
+                  <SoSectionHeader title="Brand assets" description="Logo and favicon images" icon={Upload} />
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <BrandingUpload
+                      kind="logo"
+                      label="Logo"
+                      url={content.branding.logo_url}
+                      onUploaded={(url) =>
+                        setContent({ ...content, branding: { ...content.branding!, logo_url: url } })
+                      }
+                    />
+                    <BrandingUpload
+                      kind="favicon"
+                      label="Favicon"
+                      url={content.branding.favicon_url}
+                      onUploaded={(url) =>
+                        setContent({ ...content, branding: { ...content.branding!, favicon_url: url } })
+                      }
+                    />
                   </div>
-                </div>
-              )}
+                </SoCard>
+              </>
+            )}
 
-              {/* Hero Section */}
-              {tab === "hero" && (
-                <div className="p-8 rounded-2xl border border-white/10 bg-white/5">
-                  <h3 className="text-lg font-semibold text-white mb-6 flex items-center gap-2">
-                    <Monitor className="w-5 h-5 text-sky-400" />
-                    Hero Content
-                  </h3>
-                  <div className="space-y-5">
-                    {[
-                      { key: "badge", label: "Badge Text", placeholder: "AI-Powered Outreach Platform" },
-                      { key: "title", label: "Headline", placeholder: "Scale Your Outreach" },
-                      { key: "subtitle", label: "Subtitle", placeholder: "Stop wasting time on manual outreach..." },
-                      { key: "cta", label: "Primary CTA", placeholder: "Start Free Trial" },
-                      { key: "ctaSecondary", label: "Secondary CTA", placeholder: "Watch Demo" },
-                      { key: "trustText", label: "Trust Text", placeholder: "No credit card required" },
-                    ].map((field) => (
-                      <Field
-                        key={field.key}
-                        label={field.label}
-                        value={content.hero?.[field.key] ?? ""}
-                        onChange={(v) =>
-                          setContent({
-                            ...content,
-                            hero: { ...(content.hero ?? {}), [field.key]: v },
-                          })
-                        }
-                        placeholder={field.placeholder}
-                      />
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Features Section */}
-              {tab === "features" && (
+            {tab === "hero" && (
+              <SoCard>
+                <SoSectionHeader title="Hero content" description="Headline and calls to action" icon={Monitor} />
                 <div className="space-y-4">
-                  <div className="p-6 rounded-2xl border border-white/10 bg-white/5">
-                    <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-                      <Tablet className="w-5 h-5 text-sky-400" />
-                      Feature Cards ({content.features?.length || 0})
-                    </h3>
-                  </div>
-                  {content.features?.map((f, i) => (
-                    <div key={i} className="p-6 rounded-2xl border border-white/10 bg-white/5 hover:border-sky-500/20 transition-all">
-                      <div className="flex items-center justify-between mb-4">
-                        <span className="text-sm font-semibold text-sky-400">Feature {i + 1}</span>
-                        <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={f.active}
-                            onChange={(e) => {
-                              const features = [...(content.features ?? [])];
-                              features[i] = { ...f, active: e.target.checked };
-                              setContent({ ...content, features });
-                            }}
-                            className="w-4 h-4 rounded border-white/20 bg-white/5 text-sky-500"
-                          />
-                          Active
-                        </label>
+                  {[
+                    { key: "badge", label: "Badge text", placeholder: "AI-Powered Outreach Platform" },
+                    { key: "title", label: "Headline", placeholder: "Scale Your Outreach" },
+                    { key: "subtitle", label: "Subtitle", placeholder: "Stop wasting time on manual outreach..." },
+                    { key: "cta", label: "Primary CTA", placeholder: "Start Free Trial" },
+                    { key: "ctaSecondary", label: "Secondary CTA", placeholder: "Watch Demo" },
+                    { key: "trustText", label: "Trust text", placeholder: "No credit card required" },
+                  ].map((field) => (
+                    <Field
+                      key={field.key}
+                      label={field.label}
+                      value={content.hero?.[field.key] ?? ""}
+                      onChange={(v) =>
+                        setContent({ ...content, hero: { ...(content.hero ?? {}), [field.key]: v } })
+                      }
+                      placeholder={field.placeholder}
+                    />
+                  ))}
+                </div>
+              </SoCard>
+            )}
+
+            {tab === "features" && (
+              <div className="space-y-4">
+                <div className="text-xs text-slate-500">
+                  <span className="font-mono text-slate-300">{content.features?.length || 0}</span> feature cards
+                  configured.
+                </div>
+                {content.features?.length === 0 && (
+                  <SoEmptyState
+                    icon={Tablet}
+                    title="No features yet"
+                    description="Feature cards saved in the landing content will appear here."
+                  />
+                )}
+                {content.features?.map((f, i) => (
+                  <SoCard key={i}>
+                    <div className="mb-4 flex items-center justify-between gap-3">
+                      <span className="text-xs font-mono font-semibold uppercase tracking-wider text-sky-300">
+                        Feature {i + 1}
+                      </span>
+                      <div className="flex items-center gap-2.5">
+                        <span className="text-xs text-slate-400">Active</span>
+                        <SoSwitch
+                          checked={f.active}
+                          label={`Feature ${i + 1} active`}
+                          onChange={(checked) => {
+                            const features = [...(content.features ?? [])];
+                            features[i] = { ...f, active: checked };
+                            setContent({ ...content, features });
+                          }}
+                        />
                       </div>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <Field label="Icon Name" value={f.icon} onChange={(v) => {
+                    </div>
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                      <Field
+                        label="Icon name"
+                        value={f.icon}
+                        placeholder="Bot, Target, TrendingUp..."
+                        onChange={(v) => {
                           const features = [...(content.features ?? [])];
                           features[i] = { ...f, icon: v };
                           setContent({ ...content, features });
-                        }} placeholder="Bot, Target, TrendingUp..." />
-                        <Field label="Title" value={f.title} onChange={(v) => {
+                        }}
+                      />
+                      <Field
+                        label="Title"
+                        value={f.title}
+                        onChange={(v) => {
                           const features = [...(content.features ?? [])];
                           features[i] = { ...f, title: v };
                           setContent({ ...content, features });
-                        }} />
-                      </div>
-                      <div className="mt-4">
-                        <Field label="Description" value={f.description} onChange={(v) => {
+                        }}
+                      />
+                    </div>
+                    <div className="mt-4">
+                      <Field
+                        label="Description"
+                        value={f.description}
+                        onChange={(v) => {
                           const features = [...(content.features ?? [])];
                           features[i] = { ...f, description: v };
                           setContent({ ...content, features });
-                        }} />
-                      </div>
+                        }}
+                      />
                     </div>
-                  ))}
-                </div>
-              )}
+                  </SoCard>
+                ))}
+              </div>
+            )}
 
-              {/* Stats Section */}
-              {tab === "stats" && (
-                <div className="p-8 rounded-2xl border border-white/10 bg-white/5">
-                  <h3 className="text-lg font-semibold text-white mb-6 flex items-center gap-2">
-                    <Smartphone className="w-5 h-5 text-sky-400" />
-                    Statistics Display
-                  </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {tab === "stats" && (
+              <SoCard>
+                <SoSectionHeader title="Statistics display" description="Numbers highlighted on the landing page" icon={BarChart3} />
+                {content.stats?.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-white/[0.08] px-4 py-10 text-center text-sm text-slate-500">
+                    No stats configured.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     {content.stats?.map((s, i) => (
-                      <div key={i} className="p-5 rounded-xl bg-white/5 border border-white/5">
-                        <div className="flex items-center gap-3 mb-3">
-                          <span className="text-xs font-semibold text-sky-400">Stat {i + 1}</span>
+                      <div key={i} className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-4">
+                        <div className="mb-3 text-xs font-mono font-semibold uppercase tracking-wider text-sky-300">
+                          Stat {i + 1}
                         </div>
                         <div className="grid grid-cols-2 gap-4">
-                          <Field label="Value" value={s.value} onChange={(v) => {
-                            const stats = [...(content.stats ?? [])];
-                            stats[i] = { ...s, value: v };
-                            setContent({ ...content, stats });
-                          }} placeholder="10M+" />
-                          <Field label="Label" value={s.label} onChange={(v) => {
-                            const stats = [...(content.stats ?? [])];
-                            stats[i] = { ...s, label: v };
-                            setContent({ ...content, stats });
-                          }} placeholder="Emails Sent" />
+                          <Field
+                            label="Value"
+                            value={s.value}
+                            placeholder="10M+"
+                            onChange={(v) => {
+                              const stats = [...(content.stats ?? [])];
+                              stats[i] = { ...s, value: v };
+                              setContent({ ...content, stats });
+                            }}
+                          />
+                          <Field
+                            label="Label"
+                            value={s.label}
+                            placeholder="Emails Sent"
+                            onChange={(v) => {
+                              const stats = [...(content.stats ?? [])];
+                              stats[i] = { ...s, label: v };
+                              setContent({ ...content, stats });
+                            }}
+                          />
                         </div>
                       </div>
                     ))}
                   </div>
-                </div>
-              )}
+                )}
+              </SoCard>
+            )}
 
-              {/* FAQs Section */}
-              {tab === "faqs" && (
-                <div className="space-y-4">
-                  <div className="p-6 rounded-2xl border border-white/10 bg-white/5">
-                    <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-                      <Globe className="w-5 h-5 text-sky-400" />
-                      Frequently Asked Questions ({content.faqs?.length || 0})
-                    </h3>
-                  </div>
-                  {content.faqs?.map((f, i) => (
-                    <div key={i} className="p-6 rounded-2xl border border-white/10 bg-white/5 hover:border-sky-500/20 transition-all">
-                      <div className="flex items-center justify-between mb-4">
-                        <span className="text-sm font-semibold text-sky-400">FAQ {i + 1}</span>
-                        <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={f.active}
-                            onChange={(e) => {
-                              const faqs = [...(content.faqs ?? [])];
-                              faqs[i] = { ...f, active: e.target.checked };
-                              setContent({ ...content, faqs });
-                            }}
-                            className="w-4 h-4 rounded border-white/20 bg-white/5 text-sky-500"
-                          />
-                          Active
-                        </label>
+            {tab === "faqs" && (
+              <div className="space-y-4">
+                <div className="text-xs text-slate-500">
+                  <span className="font-mono text-slate-300">{content.faqs?.length || 0}</span> FAQ entries configured.
+                </div>
+                {content.faqs?.length === 0 && (
+                  <SoEmptyState
+                    icon={MessageCircle}
+                    title="No FAQs yet"
+                    description="FAQ entries saved in the landing content will appear here."
+                  />
+                )}
+                {content.faqs?.map((f, i) => (
+                  <SoCard key={i}>
+                    <div className="mb-4 flex items-center justify-between gap-3">
+                      <span className="text-xs font-mono font-semibold uppercase tracking-wider text-sky-300">
+                        FAQ {i + 1}
+                      </span>
+                      <div className="flex items-center gap-2.5">
+                        <span className="text-xs text-slate-400">Active</span>
+                        <SoSwitch
+                          checked={f.active}
+                          label={`FAQ ${i + 1} active`}
+                          onChange={(checked) => {
+                            const faqs = [...(content.faqs ?? [])];
+                            faqs[i] = { ...f, active: checked };
+                            setContent({ ...content, faqs });
+                          }}
+                        />
                       </div>
-                      <div className="space-y-4">
-                        <Field label="Question" value={f.question} onChange={(v) => {
+                    </div>
+                    <div className="space-y-4">
+                      <Field
+                        label="Question"
+                        value={f.question}
+                        onChange={(v) => {
                           const faqs = [...(content.faqs ?? [])];
                           faqs[i] = { ...f, question: v };
                           setContent({ ...content, faqs });
-                        }} />
-                        <Field label="Answer" value={f.answer} onChange={(v) => {
+                        }}
+                      />
+                      <Field
+                        label="Answer"
+                        value={f.answer}
+                        onChange={(v) => {
                           const faqs = [...(content.faqs ?? [])];
                           faqs[i] = { ...f, answer: v };
                           setContent({ ...content, faqs });
-                        }} />
-                      </div>
+                        }}
+                      />
                     </div>
-                  ))}
-                </div>
-              )}
+                  </SoCard>
+                ))}
+              </div>
+            )}
 
-              {/* Footer Section */}
-              {tab === "footer" && (
-                <div className="p-8 rounded-2xl border border-white/10 bg-white/5">
-                  <h3 className="text-lg font-semibold text-white mb-6 flex items-center gap-2">
-                    <Globe className="w-5 h-5 text-sky-400" />
-                    Footer Information
-                  </h3>
-                  <div className="space-y-5">
-                    <Field label="Company Name" value={content.footer?.company || ""} onChange={(v) => setContent({ ...content, footer: { ...content.footer, company: v } })} />
-                    <Field label="Contact Email" value={content.footer?.email || ""} onChange={(v) => setContent({ ...content, footer: { ...content.footer, email: v } })} />
-                    <Field label="Copyright Text" value={content.footer?.copyright || ""} onChange={(v) => setContent({ ...content, footer: { ...content.footer, copyright: v } })} />
-                  </div>
+            {tab === "footer" && (
+              <SoCard>
+                <SoSectionHeader title="Footer information" description="Company details shown in the footer" icon={PanelBottom} />
+                <div className="space-y-4">
+                  <Field
+                    label="Company name"
+                    value={content.footer?.company || ""}
+                    onChange={(v) => setContent({ ...content, footer: { ...content.footer, company: v } })}
+                  />
+                  <Field
+                    label="Contact email"
+                    value={content.footer?.email || ""}
+                    onChange={(v) => setContent({ ...content, footer: { ...content.footer, email: v } })}
+                  />
+                  <Field
+                    label="Copyright text"
+                    value={content.footer?.copyright || ""}
+                    onChange={(v) => setContent({ ...content, footer: { ...content.footer, copyright: v } })}
+                  />
                 </div>
-              )}
-            </div>
+              </SoCard>
+            )}
           </div>
         </div>
       </div>
-    </div>
+    </SoPageLayout>
   );
 }
 
@@ -406,15 +485,9 @@ function Field({
   placeholder?: string;
 }) {
   return (
-    <div>
-      <label className="block text-sm font-medium text-gray-300 mb-2">{label}</label>
-      <input
-        className="w-full rounded-xl bg-[#050508] border border-white/10 px-4 py-3 text-white placeholder-gray-500 focus:border-sky-500/50 focus:outline-none focus:ring-2 focus:ring-sky-500/20 transition-all"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-      />
-    </div>
+    <SoField label={label}>
+      <SoInput value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
+    </SoField>
   );
 }
 
@@ -438,22 +511,15 @@ function BrandingUpload({
   onUploaded: (url: string) => void;
 }) {
   const [uploading, setUploading] = useState(false);
-  
+
   const upload = async (file: File) => {
     setUploading(true);
     const fd = new FormData();
     fd.append("file", file);
     try {
-      const res = await api.post(
-        `/api/v1/cms/landing/upload/branding?kind=${kind}`,
-        fd,
-        {
-          headers: {
-            ...getAuthHeaders(),
-            "Content-Type": "multipart/form-data",
-          },
-        }
-      );
+      const res = await api.post(`/api/v1/cms/landing/upload/branding?kind=${kind}`, fd, {
+        headers: { ...getAuthHeaders(), "Content-Type": "multipart/form-data" },
+      });
       onUploaded(res.data.url);
       toast.success("Uploaded", `${label} synced to landing`);
     } catch {
@@ -464,8 +530,8 @@ function BrandingUpload({
   };
 
   return (
-    <div className="p-5 rounded-xl bg-white/5 border border-white/10">
-      <label className="block text-sm font-medium text-gray-300 mb-3">{label}</label>
+    <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-4">
+      <label className="mb-3 block text-[13px] font-medium text-slate-300">{label}</label>
       <div className="flex items-start gap-4">
         <label className="flex-1 cursor-pointer">
           <input
@@ -477,30 +543,31 @@ function BrandingUpload({
               if (f) upload(f);
             }}
           />
-          <div className={`p-4 rounded-xl border-2 border-dashed transition-all ${
-            uploading ? "border-sky-500/50 bg-sky-500/5" : "border-white/10 hover:border-sky-500/30 hover:bg-white/5"
-          }`}>
+          <div
+            className={cn(
+              "rounded-xl border-2 border-dashed p-4 transition-all",
+              uploading
+                ? "border-sky-400/50 bg-sky-500/5"
+                : "border-white/10 hover:border-sky-400/30 hover:bg-white/[0.03]"
+            )}
+          >
             <div className="flex flex-col items-center gap-2">
               {uploading ? (
-                <div className="w-8 h-8 border-2 border-sky-500 border-t-transparent rounded-full animate-spin" />
+                <div className="h-7 w-7 animate-spin rounded-full border-2 border-sky-400 border-t-transparent" />
               ) : (
-                <Upload className="w-8 h-8 text-gray-400" />
+                <Upload className="h-6 w-6 text-slate-500" />
               )}
-              <span className="text-sm text-gray-400">
+              <span className="text-xs text-slate-400">
                 {uploading ? "Uploading..." : "Click to upload"}
               </span>
             </div>
           </div>
         </label>
         {url && (
-          <div className="w-24 h-24 rounded-xl border border-white/10 bg-black/40 p-2">
-            <p className="text-[10px] text-gray-500 mb-1">Preview</p>
+          <div className="h-24 w-24 rounded-xl border border-white/10 bg-black/40 p-2">
+            <p className="mb-1 text-[10px] font-mono uppercase tracking-wider text-slate-500">Preview</p>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={assetUrl(url)}
-              alt={label}
-              className="w-full h-full object-contain"
-            />
+            <img src={assetUrl(url)} alt={label} className="h-full w-full object-contain" />
           </div>
         )}
       </div>

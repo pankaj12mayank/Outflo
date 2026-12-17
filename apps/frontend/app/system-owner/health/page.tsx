@@ -6,18 +6,28 @@ import {
   Activity,
   Database,
   Mail,
+  Cpu,
   Loader2,
   RefreshCw,
   CheckCircle2,
   XCircle,
   Trash2,
-  AlertTriangle,
+  ShieldAlert,
 } from "lucide-react";
 import api from "@/app/lib/api";
 import { useSystemOwnerAuth } from "@/app/hooks/useSystemOwnerAuth";
 import { SoPageLayout } from "@/app/system-owner/components/SoPageLayout";
-import { Card3D } from "@/app/components/global";
-import { Button, ConfirmModal } from "@/app/components/premium";
+import {
+  SoBadge,
+  SoButton,
+  SoCard,
+  SoErrorBanner,
+  SoSectionHeader,
+  SoSpinner,
+  SoStatCard,
+} from "@/app/system-owner/components/so-ui";
+import { cn } from "@/app/lib/utils";
+import { ConfirmModal } from "@/app/components/premium/modal";
 
 type PlatformStatus = {
   api: { status: string; version: string; env: string };
@@ -31,6 +41,7 @@ export default function SystemHealthPage() {
   const { isAuthenticated, isLoading: authLoading } = useSystemOwnerAuth();
   const [status, setStatus] = useState<PlatformStatus | null>(null);
   const [health, setHealth] = useState<Record<string, unknown> | null>(null);
+  const [checking, setChecking] = useState(false);
   const [loading, setLoading] = useState(true);
   const [purging, setPurging] = useState(false);
   const [purgeResult, setPurgeResult] = useState<Record<string, number> | null>(null);
@@ -61,16 +72,15 @@ export default function SystemHealthPage() {
 
   const runHealthCheck = async () => {
     setError(null);
+    setChecking(true);
     try {
       const res = await api.post("/api/v1/system-owner/platform/health-check");
       setHealth(res.data);
     } catch {
       setError("Health check failed");
+    } finally {
+      setChecking(false);
     }
-  };
-
-  const purgeDemoData = () => {
-    setConfirmPurgeOpen(true);
   };
 
   const executePurgeDemoData = async () => {
@@ -89,90 +99,153 @@ export default function SystemHealthPage() {
     }
   };
 
-  const mongoOk = status?.mongodb?.healthy === true;
+  const apiOk = status?.api?.status === "ok";
+  const dbOk = status?.mongodb?.healthy === true;
+  const smtpOk = Boolean(status?.smtp?.has_default);
+  const aiOk = Boolean(status?.ai?.healthy);
+  const healthyCount = [apiOk, dbOk, smtpOk, aiOk].filter(Boolean).length;
 
   return (
     <SoPageLayout
       title="System Health"
-      description="API, database, AI, and SMTP status — run checks and reset CRM demo metrics"
+      icon={Activity}
+      description="Live status of the API, database, SMTP and AI services. Run deep checks and clear CRM demo data safely."
       actions={
-        <button
-          type="button"
-          onClick={load}
-          className="p-2 rounded-lg border border-white/10 text-gray-400 hover:text-white"
-        >
-          <RefreshCw className="w-4 h-4" />
-        </button>
+        <SoButton variant="secondary" onClick={load} disabled={loading}>
+          <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
+          Refresh
+        </SoButton>
       }
     >
-      {error && (
-        <div className="mb-6 p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
-          {error}
-        </div>
-      )}
+      {error && <SoErrorBanner message={error} onRetry={load} />}
 
-      {loading ? (
-        <div className="flex justify-center py-20">
-          <Loader2 className="w-8 h-8 animate-spin text-sky-500" />
-        </div>
+      {loading && !status ? (
+        <SoSpinner label="Checking services" />
       ) : (
-        <div className="space-y-6">
-          <Card3D className="p-6 space-y-4" glowColor="blue" hoverEffect="lift">
-            <h2 className="text-lg font-display font-semibold flex items-center gap-2 text-white">
-              <Activity className="w-5 h-5 text-sky-400" />
-              Health checker
-            </h2>
-            <StatusRow ok={status?.api?.status === "ok"} label="API" detail={`${status?.api?.version} (${status?.api?.env})`} />
-            <StatusRow ok={mongoOk} label="MongoDB" detail={status?.mongodb?.status || status?.mongodb?.error || "unknown"} />
-            <StatusRow
-              ok={status?.smtp?.has_default}
+        <>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <SoStatCard
+              label="Services healthy"
+              value={`${healthyCount} / 4`}
+              hint={healthyCount === 4 ? "All systems operational" : "Some services need attention"}
+              icon={Activity}
+              tone={healthyCount === 4 ? "emerald" : healthyCount >= 2 ? "amber" : "rose"}
+            />
+            <SoStatCard
+              label="API"
+              value={status?.api?.version || "—"}
+              hint={status?.api?.env ? `${status.api.env} environment` : "API status"}
+              icon={Activity}
+              tone={apiOk ? "emerald" : "rose"}
+            />
+            <SoStatCard
               label="SMTP"
-              detail={status?.smtp?.configured ? `${status.smtp.config_count} config(s)` : "Not configured"}
+              value={status?.smtp?.configured ? `${status.smtp.config_count} config${status.smtp.config_count === 1 ? "" : "s"}` : "Not set"}
+              hint={status?.smtp?.has_default ? "Default sender ready" : "No default sender"}
+              icon={Mail}
+              tone={smtpOk ? "emerald" : "amber"}
             />
-            <StatusRow
-              ok={status?.ai?.healthy}
-              label={status?.ai?.provider || "AI"}
-              detail={`${status?.ai?.model || "—"} ${status?.ai?.healthy ? "online" : "offline"}`}
+            <SoStatCard
+              label="AI routing"
+              value={status?.ai?.provider || "—"}
+              hint={status?.ai?.model || "No model configured"}
+              icon={Cpu}
+              tone={aiOk ? "emerald" : "rose"}
             />
-            <Button size="sm" onClick={runHealthCheck} leftIcon={<Activity className="w-4 h-4" />}>
-              Run full health check
-            </Button>
-            {health && (
-              <pre className="text-xs bg-black/40 p-4 rounded-xl overflow-auto max-h-56 text-gray-300">
-                {JSON.stringify(health, null, 2)}
-              </pre>
-            )}
-          </Card3D>
+          </div>
 
-          <Card3D className="p-6 space-y-4 border-amber-500/20" glowColor="amber" hoverEffect="lift">
-            <h2 className="text-lg font-display font-semibold flex items-center gap-2 text-amber-200">
-              <Trash2 className="w-5 h-5" />
-              Reset dashboard CRM data
-            </h2>
-            <p className="text-sm text-gray-400">
-              Clears leads, campaigns, emails, scraping jobs, and activity logs so the system-owner dashboard shows only new real-time usage. Does not delete organizations or user accounts.
-            </p>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={purgeDemoData}
-              disabled={purging}
-              leftIcon={purging ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
-            >
-              {purging ? "Purging…" : "Purge CRM demo data"}
-            </Button>
-            {purgeResult && (
-              <pre className="text-xs bg-black/40 p-3 rounded-lg text-gray-300">
-                {JSON.stringify(purgeResult, null, 2)}
-              </pre>
-            )}
-          </Card3D>
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+            <SoCard>
+              <SoSectionHeader
+                title="Service status"
+                description="Current health of each core dependency"
+                icon={ShieldAlert}
+                actions={
+                  <SoButton variant="secondary" size="sm" onClick={runHealthCheck} loading={checking}>
+                    {!checking && <Activity className="h-3.5 w-3.5" />}
+                    Run full health check
+                  </SoButton>
+                }
+              />
+              <div className="divide-y divide-white/[0.05] rounded-xl border border-white/[0.07]">
+                <StatusRow
+                  ok={apiOk}
+                  icon={Activity}
+                  label="API"
+                  detail={`Version ${status?.api?.version || "—"} · ${status?.api?.env || "—"}`}
+                />
+                <StatusRow
+                  ok={dbOk}
+                  icon={Database}
+                  label="Database"
+                  detail={status?.mongodb?.status || status?.mongodb?.error || "Unknown"}
+                />
+                <StatusRow
+                  ok={smtpOk}
+                  icon={Mail}
+                  label="SMTP"
+                  detail={status?.smtp?.configured ? `${status.smtp.config_count} configuration(s) · default ${status.smtp.has_default ? "set" : "missing"}` : "Not configured"}
+                />
+                <StatusRow
+                  ok={aiOk}
+                  icon={Cpu}
+                  label={status?.ai?.provider || "AI"}
+                  detail={`${status?.ai?.model || "—"} · ${aiOk ? "online" : "offline"}`}
+                />
+              </div>
 
-          <p className="text-xs text-gray-500 flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4" />
-            If you see &quot;Session mismatch&quot;, log out and sign in with admin@outflo.com only.
+              {health && (
+                <div className="mt-5">
+                  <p className="mb-2 text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-500">
+                    Latest health check result
+                  </p>
+                  <pre className="max-h-56 overflow-auto rounded-xl border border-white/[0.07] bg-[#070a12] p-4 font-mono text-xs leading-relaxed text-slate-300">
+                    {JSON.stringify(health, null, 2)}
+                  </pre>
+                </div>
+              )}
+            </SoCard>
+
+            <SoCard>
+              <SoSectionHeader
+                title="Reset dashboard CRM data"
+                description="Clears leads, campaigns, emails, scraping jobs and activity logs so the dashboard reflects only new real usage. Organizations and user accounts are not touched."
+                icon={Trash2}
+              />
+              <div className="rounded-xl border border-amber-400/20 bg-amber-500/[0.06] p-4 text-xs leading-relaxed text-amber-200/90">
+                This permanently removes existing CRM records across the platform. Use it once when you want a clean
+                baseline for the System Owner dashboard. It does not delete organizations or user accounts.
+              </div>
+
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <SoButton
+                  variant="danger"
+                  onClick={() => setConfirmPurgeOpen(true)}
+                  disabled={purging}
+                >
+                  {purging ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                  {purging ? "Purging…" : "Purge CRM demo data"}
+                </SoButton>
+              </div>
+
+              {purgeResult && (
+                <div className="mt-5">
+                  <p className="mb-2 text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-500">
+                    Last purge result
+                  </p>
+                  <pre className="overflow-auto rounded-xl border border-white/[0.07] bg-[#070a12] p-4 font-mono text-xs leading-relaxed text-slate-300">
+                    {JSON.stringify(purgeResult, null, 2)}
+                  </pre>
+                </div>
+              )}
+            </SoCard>
+          </div>
+
+          <p className="flex items-start gap-2 text-xs leading-relaxed text-slate-500">
+            <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400/80" />
+            If you see a &quot;Session mismatch&quot; error, sign out and sign in again as the system owner account only.
           </p>
-        </div>
+        </>
       )}
 
       <ConfirmModal
@@ -189,12 +262,41 @@ export default function SystemHealthPage() {
   );
 }
 
-function StatusRow({ ok, label, detail }: { ok?: boolean; label: string; detail: string }) {
+function StatusRow({
+  ok,
+  icon: Icon,
+  label,
+  detail,
+}: {
+  ok?: boolean;
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  detail: string;
+}) {
   return (
-    <div className="flex items-center gap-3 text-sm">
-      {ok ? <CheckCircle2 className="w-5 h-5 text-green-400 shrink-0" /> : <XCircle className="w-5 h-5 text-red-400 shrink-0" />}
-      <span className="font-medium w-24 shrink-0">{label}</span>
-      <span className="text-gray-400">{detail}</span>
+    <div className="flex flex-wrap items-center gap-3 px-4 py-3.5">
+      <span
+        className={cn(
+          "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border",
+          ok
+            ? "border-emerald-400/20 bg-emerald-500/10 text-emerald-300"
+            : "border-rose-400/20 bg-rose-500/10 text-rose-300"
+        )}
+      >
+        <Icon className="h-4 w-4" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="text-sm font-medium capitalize text-white">{label}</div>
+        <div className="truncate text-xs text-slate-500">{detail}</div>
+      </div>
+      <SoBadge tone={ok ? "emerald" : "rose"} dot>
+        {ok ? "Healthy" : "Issue"}
+      </SoBadge>
+      {ok ? (
+        <CheckCircle2 className="hidden h-4 w-4 text-emerald-400 sm:block" />
+      ) : (
+        <XCircle className="hidden h-4 w-4 text-rose-400 sm:block" />
+      )}
     </div>
   );
 }

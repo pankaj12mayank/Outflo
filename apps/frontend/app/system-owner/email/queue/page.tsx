@@ -1,22 +1,40 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import api from "@/app/lib/api";
 import { toast } from "@/app/components/toast";
 import { SoPageLayout } from "@/app/system-owner/components/SoPageLayout";
-import { 
-  Clock, RefreshCw, Play, AlertCircle, CheckCircle, XCircle,
-  Send, ArrowRight
-} from "lucide-react";
+import {
+  SoBadge,
+  SoButton,
+  SoCard,
+  SoEmptyState,
+  SoSectionHeader,
+  SoSpinner,
+  SoStatCard,
+} from "@/app/system-owner/components/so-ui";
 import { getAuthHeaders } from "@/app/lib/auth";
+import { Clock, RefreshCw, Play, XCircle, ListOrdered, Send } from "lucide-react";
+
+type QueueEmail = {
+  id?: string;
+  _id?: string;
+  to_email?: string;
+  subject?: string;
+  priority?: number;
+  error_message?: string;
+  retry_count?: number;
+  max_retries?: number;
+};
 
 export default function EmailQueuePage() {
   const [loading, setLoading] = useState(true);
-  const [pending, setPending] = useState<any[]>([]);
-  const [failed, setFailed] = useState<any[]>([]);
+  const [pending, setPending] = useState<QueueEmail[]>([]);
+  const [failed, setFailed] = useState<QueueEmail[]>([]);
   const [processing, setProcessing] = useState(false);
+  const [retrying, setRetrying] = useState(false);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
     try {
       const [pendingRes, failedRes] = await Promise.all([
@@ -25,26 +43,28 @@ export default function EmailQueuePage() {
       ]);
       setPending(pendingRes.data?.emails || []);
       setFailed(failedRes.data?.emails || []);
-    } catch (error) {
+    } catch {
       toast.error("Failed to load queue");
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
 
   const processQueue = async () => {
     setProcessing(true);
     try {
-      const res = await api.post("/api/v1/email-engine/queue/process", {}, {
-        headers: getAuthHeaders()
-      });
+      const res = await api.post(
+        "/api/v1/email-engine/queue/process",
+        {},
+        { headers: getAuthHeaders() }
+      );
       toast.success(`Processed ${res.data?.processed || 0} emails`);
       loadData();
-    } catch (error) {
+    } catch {
       toast.error("Failed to process queue");
     } finally {
       setProcessing(false);
@@ -52,118 +72,161 @@ export default function EmailQueuePage() {
   };
 
   const retryFailed = async () => {
-    setProcessing(true);
+    setRetrying(true);
     try {
-      const res = await api.post("/api/v1/email-engine/queue/retry-failed", {}, {
-        headers: getAuthHeaders()
-      });
+      const res = await api.post(
+        "/api/v1/email-engine/queue/retry-failed",
+        {},
+        { headers: getAuthHeaders() }
+      );
       toast.success(`Retried ${res.data?.retried || 0} emails`);
       loadData();
-    } catch (error) {
+    } catch {
       toast.error("Failed to retry emails");
     } finally {
-      setProcessing(false);
+      setRetrying(false);
     }
   };
 
-  const formatDate = (dateStr: string) => {
-    if (!dateStr) return "N/A";
-    try {
-      return new Date(dateStr).toLocaleString();
-    } catch {
-      return dateStr;
-    }
-  };
+  const priorityLabel = (priority?: number) =>
+    priority === 1 ? "High" : priority === 10 ? "Low" : "Normal";
 
   return (
     <SoPageLayout
-      title="Email Queue"
-      description="Manage pending and failed emails"
+      title="Delivery Queue"
+      icon={ListOrdered}
+      description="Monitor pending messages and retry failed deliveries in the email queue."
       actions={
-        <div className="flex items-center gap-2">
-          <button 
+        <>
+          <SoButton variant="secondary" onClick={loadData} disabled={loading}>
+            <RefreshCw className={loading ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
+            Refresh
+          </SoButton>
+          <SoButton
+            variant="secondary"
             onClick={retryFailed}
-            disabled={processing || failed.length === 0}
-            className="flex items-center gap-2 px-4 py-2 bg-yellow-600 hover:bg-yellow-500 rounded-lg text-sm font-medium disabled:opacity-50"
+            disabled={retrying || processing || failed.length === 0}
+            loading={retrying}
           >
-            <RefreshCw className={`w-4 h-4 ${processing ? 'animate-spin' : ''}`} />
-            Retry Failed
-          </button>
-          <button 
+            {!retrying && <RefreshCw className="h-4 w-4" />}
+            Retry failed
+          </SoButton>
+          <SoButton
+            variant="primary"
             onClick={processQueue}
-            disabled={processing || pending.length === 0}
-            className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#2563eb] to-[#059669] hover:from-[#1d4ed8] hover:to-[#047857] rounded-lg text-sm font-medium disabled:opacity-50"
+            disabled={processing || retrying || pending.length === 0}
+            loading={processing}
           >
-            <Play className={`w-4 h-4 ${processing ? 'animate-spin' : ''}`} />
-            Process Queue
-          </button>
-        </div>
+            {!processing && <Play className="h-4 w-4" />}
+            Process queue
+          </SoButton>
+        </>
       }
     >
-      {loading ? (
-        <div className="flex items-center justify-center h-64">
-          <RefreshCw className="w-8 h-8 animate-spin text-sky-500" />
-        </div>
+      {loading && pending.length === 0 && failed.length === 0 ? (
+        <SoSpinner label="Loading queue" />
       ) : (
-        <div className="space-y-8">
-          <div className="grid md:grid-cols-2 gap-6">
-            <div className="p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-lg font-bold flex items-center gap-2">
-                  <Clock className="w-5 h-5 text-orange-400" />
-                  Pending ({pending.length})
-                </h2>
-              </div>
-              {pending.length === 0 ? (
-                <p className="text-gray-400 text-center py-8">No pending emails</p>
-              ) : (
-                <div className="space-y-3 max-h-64 overflow-y-auto">
-                  {pending.slice(0, 10).map((item, index) => (
-                    <div key={item.id || item._id || index} className="p-3 rounded-xl bg-white/5">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <div className="font-medium text-sm">{item.to_email}</div>
-                          <div className="text-xs text-gray-400">{item.subject}</div>
-                        </div>
-                        <span className="px-2 py-1 rounded text-xs bg-orange-500/10 text-orange-400">
-                          {item.priority === 1 ? 'High' : item.priority === 10 ? 'Low' : 'Normal'}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-lg font-bold flex items-center gap-2">
-                  <XCircle className="w-5 h-5 text-red-400" />
-                  Failed ({failed.length})
-                </h2>
-              </div>
-              {failed.length === 0 ? (
-                <p className="text-gray-400 text-center py-8">No failed emails</p>
-              ) : (
-                <div className="space-y-3 max-h-64 overflow-y-auto">
-                  {failed.slice(0, 10).map((item, index) => (
-                    <div key={item.id || item._id || index} className="p-3 rounded-xl bg-white/5">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <div className="font-medium text-sm">{item.to_email}</div>
-                          <div className="text-xs text-red-400">{item.error_message}</div>
-                        </div>
-                        <div className="text-xs text-gray-400">
-                          {item.retry_count}/{item.max_retries} retries
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+        <>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <SoStatCard
+              label="Pending"
+              value={pending.length}
+              hint="Waiting to be sent"
+              icon={Clock}
+              tone={pending.length > 0 ? "amber" : "emerald"}
+            />
+            <SoStatCard
+              label="Failed"
+              value={failed.length}
+              hint="Need retry or investigation"
+              icon={XCircle}
+              tone={failed.length > 0 ? "rose" : "emerald"}
+            />
+            <SoStatCard
+              label="Total in queue"
+              value={pending.length + failed.length}
+              hint="Pending + failed"
+              icon={Send}
+              tone="sky"
+            />
           </div>
-        </div>
+
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+            <SoCard>
+              <SoSectionHeader
+                title={`Pending (${pending.length})`}
+                description="Emails queued and ready for processing"
+                icon={Clock}
+              />
+              {pending.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-white/[0.08] px-4 py-10 text-center text-sm text-slate-500">
+                  No pending emails
+                </div>
+              ) : (
+                <div className="max-h-[420px] space-y-2.5 overflow-y-auto pr-1">
+                  {pending.slice(0, 20).map((item, index) => (
+                    <div
+                      key={item.id || item._id || index}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3.5"
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-medium text-white">
+                          {item.to_email || "Unknown recipient"}
+                        </div>
+                        <div className="truncate text-xs text-slate-500">{item.subject || "No subject"}</div>
+                      </div>
+                      <SoBadge tone={item.priority === 1 ? "rose" : item.priority === 10 ? "slate" : "amber"}>
+                        {priorityLabel(item.priority)}
+                      </SoBadge>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </SoCard>
+
+            <SoCard>
+              <SoSectionHeader
+                title={`Failed (${failed.length})`}
+                description="Deliveries that exhausted retries or errored"
+                icon={XCircle}
+              />
+              {failed.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-white/[0.08] px-4 py-10 text-center text-sm text-slate-500">
+                  No failed emails
+                </div>
+              ) : (
+                <div className="max-h-[420px] space-y-2.5 overflow-y-auto pr-1">
+                  {failed.slice(0, 20).map((item, index) => (
+                    <div
+                      key={item.id || item._id || index}
+                      className="flex items-start justify-between gap-3 rounded-xl border border-rose-400/15 bg-rose-500/[0.04] p-3.5"
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-medium text-white">
+                          {item.to_email || "Unknown recipient"}
+                        </div>
+                        <div className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-rose-300/80">
+                          {item.error_message || "Unknown delivery error"}
+                        </div>
+                      </div>
+                      <span className="shrink-0 font-mono text-[11px] text-slate-500">
+                        {item.retry_count ?? 0}/{item.max_retries ?? 0} retries
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </SoCard>
+          </div>
+
+          {pending.length === 0 && failed.length === 0 && (
+            <SoEmptyState
+              icon={ListOrdered}
+              title="Queue is clear"
+              description="No pending or failed emails right now. New messages will appear here as triggers fire."
+            />
+          )}
+        </>
       )}
     </SoPageLayout>
   );
