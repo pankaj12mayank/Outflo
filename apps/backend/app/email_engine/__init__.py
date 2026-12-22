@@ -3,7 +3,7 @@ Email Automation Engine
 Event-driven email automation system for Outflo SaaS platform
 """
 
-__version__ = "1.1.1"
+__version__ = "1.1.2"
 
 from app.email_engine.services.email_delivery import EmailDeliveryService
 from app.email_engine.services.queue import EmailQueueService

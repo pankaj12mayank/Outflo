@@ -22,7 +22,7 @@ class Settings(BaseSettings):
 
     app_env: str = "development"
     app_name: str = "Outflo"
-    app_version: str = "1.1.1"
+    app_version: str = "1.1.2"
     debug: bool = True
     log_level: str = "INFO"
 
