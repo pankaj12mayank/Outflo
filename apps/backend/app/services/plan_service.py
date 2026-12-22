@@ -155,6 +155,10 @@ class PlanService:
             {"name": {"$ne": "Free"}, "is_default": True},
             {"$set": {"is_default": False}},
         )
+        if not await coll.find_one({"is_default": True}):
+            fallback = await coll.find_one({"name": "Free"}) or await coll.find_one({}, sort=[("sort_order", 1)])
+            if fallback:
+                await coll.update_one({"_id": fallback["_id"]}, {"$set": {"is_default": True}})
         return result
 
     @staticmethod
@@ -406,35 +410,49 @@ class UsageService:
 
     @staticmethod
     async def update_organization_limit(organization_id: str, resource: str, count: int):
-        limit_doc = await MongoDB.get_collection("organization_limits").find_one({
-            "organization_id": organization_id,
-            "resource": resource
-        })
-        
         now = datetime.utcnow()
+        period = f"{now.year}-{now.month:02d}"
         reset_date = datetime(now.year, now.month + 1, 1) if now.month < 12 else datetime(now.year + 1, 1, 1)
-        
-        if limit_doc:
-            new_usage = limit_doc.get("current_usage", 0) + count
-            await MongoDB.get_collection("organization_limits").update_one(
-                {"_id": limit_doc["_id"]},
-                {"$set": {"current_usage": new_usage, "updated_at": now}}
-            )
-        else:
-            plan = await PlanService.get_default_plan()
-            limit_value = 100
-            
+
+        # The limit always comes from the organization's current plan.
+        limit_value = 100
+        subscription = await SubscriptionService.get_subscription(organization_id)
+        if subscription and subscription.get("plan_id"):
+            plan = await PlanService.get_plan(subscription["plan_id"])
             if plan:
-                for limit in plan.get("limits", []):
-                    if limit.get("resource") == resource:
-                        limit_value = limit.get("limit", 100)
-                        break
-            
-            await MongoDB.get_collection("organization_limits").insert_one({
+                features = await PlanService.get_plan_features(plan.get("id") or subscription["plan_id"])
+                feature = features.get(resource) or {}
+                if feature.get("limit") is not None:
+                    limit_value = feature.get("limit")
+
+        coll = MongoDB.get_collection("organization_limits")
+
+        # Atomic increment while the stored period is the current month.
+        result = await coll.update_one(
+            {"organization_id": organization_id, "resource": resource, "period": period},
+            {"$inc": {"current_usage": count}, "$set": {"limit": limit_value, "updated_at": now}}
+        )
+        if result.matched_count:
+            return
+
+        # First usage of a new month: reset the counter for the current period.
+        result = await coll.update_one(
+            {"organization_id": organization_id, "resource": resource},
+            {"$set": {
+                "current_usage": count,
+                "limit": limit_value,
+                "period": period,
+                "reset_at": reset_date,
+                "updated_at": now
+            }}
+        )
+        if not result.matched_count:
+            await coll.insert_one({
                 "organization_id": organization_id,
                 "resource": resource,
                 "current_usage": count,
                 "limit": limit_value,
+                "period": period,
                 "reset_at": reset_date,
                 "created_at": now,
                 "updated_at": now
@@ -459,10 +477,20 @@ class UsageService:
 class SubscriptionService:
     @staticmethod
     async def get_subscription(organization_id: str) -> Optional[Dict]:
-        sub = await MongoDB.get_collection("subscriptions").find_one({
-            "organization_id": organization_id,
-            "status": "active"
-        })
+        now = datetime.utcnow()
+        sub = await MongoDB.get_collection("subscriptions").find_one(
+            {
+                "organization_id": organization_id,
+                "status": "active",
+                # A cancellable subscription stays active until the period ends.
+                "$or": [
+                    {"current_period_end": {"$exists": False}},
+                    {"current_period_end": None},
+                    {"current_period_end": {"$gt": now}},
+                ],
+            },
+            sort=[("created_at", -1)],
+        )
         return serialize_doc(sub) if sub else None
 
     @staticmethod
@@ -573,7 +601,7 @@ class PlanBuilderService:
                     {"resource": "leads_limit", "limit": 1000, "unit": "leads"},
                     {"resource": "team_members", "limit": 5, "unit": "members"},
                     {"resource": "email_templates", "limit": 25, "unit": "templates"},
-                    {"feature_key": "sequences", "limit": 10, "unit": "sequences"},
+                    {"resource": "sequences", "limit": 10, "unit": "sequences"},
                     {"resource": "scraping_credits", "limit": 100, "unit": "credits"},
                 ]
             },

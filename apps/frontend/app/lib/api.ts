@@ -1,13 +1,20 @@
 import axios from "axios";
 import { toast } from "@/app/components/toast/toast-store";
-import { isPublicApiRequest, isSystemOwnerApiRequest, pickAuthToken } from "@/app/lib/api-auth";
 import {
+  isPublicApiRequest,
+  isSystemOwnerApiRequest,
+  pickAuthToken,
+  syncAccessTokenCookie,
+} from "@/app/lib/api-auth";
+import {
+  clearOfflineSyncStorage,
   enqueueOfflineMutation,
   isCacheableGetUrl,
   isQueueableMutationUrl,
   loadCachedGet,
   saveCachedGet,
 } from "@/app/lib/offline-sync";
+import { queryClient } from "@/app/lib/query-client";
 
 const USE_INTERNAL_PROXY = process.env.NEXT_PUBLIC_USE_INTERNAL_PROXY === "1";
 
@@ -26,6 +33,95 @@ const api = axios.create({
     "Content-Type": "application/json",
   },
 });
+
+/**
+ * Single-flight refresh: concurrent 401s share one refresh request instead of
+ * racing each other (refresh tokens rotate, so parallel refreshes would fail).
+ */
+let orgRefreshPromise: Promise<string | null> | null = null;
+let systemOwnerRefreshPromise: Promise<string | null> | null = null;
+
+function isPublicPage(path: string): boolean {
+  return (
+    path === "/" ||
+    path.startsWith("/landing") ||
+    path.startsWith("/login") ||
+    path.startsWith("/register") ||
+    path.startsWith("/forgot-password") ||
+    path.startsWith("/reset-password")
+  );
+}
+
+function clearStoredOrgSession(): void {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem("access_token");
+  localStorage.removeItem("refresh_token");
+  localStorage.removeItem("outflo_cached_user_v1");
+  clearOfflineSyncStorage();
+  syncAccessTokenCookie(null);
+  queryClient.clear();
+}
+
+function refreshOrgAccessToken(): Promise<string | null> {
+  if (!orgRefreshPromise) {
+    orgRefreshPromise = (async () => {
+      const refreshToken = localStorage.getItem("refresh_token");
+      if (!refreshToken) return null;
+      try {
+        const response = await axios.post(
+          `${API_BASE_URL}/api/v1/auth/refresh`,
+          { refresh_token: refreshToken },
+          { skipAuthRefresh: true } as any
+        );
+        const { access_token, refresh_token } = response.data;
+        localStorage.setItem("access_token", access_token);
+        localStorage.setItem("refresh_token", refresh_token);
+        api.defaults.headers.common["Authorization"] = `Bearer ${access_token}`;
+        syncAccessTokenCookie(access_token);
+        return access_token as string;
+      } catch (refreshError) {
+        clearStoredOrgSession();
+        if (typeof window !== "undefined" && !isPublicPage(window.location.pathname)) {
+          toast.error("Session expired", "Please log in again");
+        }
+        throw refreshError;
+      }
+    })().finally(() => {
+      orgRefreshPromise = null;
+    });
+  }
+  return orgRefreshPromise;
+}
+
+function refreshSystemOwnerAccessToken(): Promise<string | null> {
+  if (!systemOwnerRefreshPromise) {
+    systemOwnerRefreshPromise = (async () => {
+      const refreshToken = localStorage.getItem("system_owner_refresh_token");
+      if (!refreshToken) return null;
+      try {
+        const response = await axios.post(
+          `${API_BASE_URL}/api/v1/system-owner-auth/refresh`,
+          { refresh_token: refreshToken },
+          { skipAuthRefresh: true } as any
+        );
+        const { access_token, refresh_token } = response.data;
+        localStorage.setItem("system_owner_token", access_token);
+        localStorage.setItem("system_owner_refresh_token", refresh_token);
+        return access_token as string;
+      } catch (refreshError) {
+        localStorage.removeItem("system_owner_token");
+        localStorage.removeItem("system_owner_refresh_token");
+        localStorage.removeItem("outflo_cached_so_v1");
+        queryClient.clear();
+        toast.error("Session expired", "Please log in again");
+        throw refreshError;
+      }
+    })().finally(() => {
+      systemOwnerRefreshPromise = null;
+    });
+  }
+  return systemOwnerRefreshPromise;
+}
 
 api.interceptors.request.use(
   (config) => {
@@ -116,61 +212,15 @@ api.interceptors.response.use(
         return Promise.reject(error);
       }
 
-      try {
-        if (isSystemOwnerRoute) {
-          const refreshToken = localStorage.getItem("system_owner_refresh_token");
-          if (refreshToken) {
-            const response = await axios.post(
-              `${API_BASE_URL}/api/v1/system-owner-auth/refresh`,
-              { refresh_token: refreshToken },
-              { skipAuthRefresh: true } as any
-            );
-            const { access_token, refresh_token } = response.data;
-            localStorage.setItem("system_owner_token", access_token);
-            localStorage.setItem("system_owner_refresh_token", refresh_token);
-            originalRequest.headers["Authorization"] = `Bearer ${access_token}`;
-            return api(originalRequest);
-          }
-        } else {
-          const refreshToken = localStorage.getItem("refresh_token");
-          if (refreshToken) {
-            const response = await axios.post(
-              `${API_BASE_URL}/api/v1/auth/refresh`,
-              { refresh_token: refreshToken },
-              { skipAuthRefresh: true } as any
-            );
+      const accessToken = isSystemOwnerRoute
+        ? await refreshSystemOwnerAccessToken()
+        : await refreshOrgAccessToken();
 
-            const { access_token, refresh_token } = response.data;
-            localStorage.setItem("access_token", access_token);
-            localStorage.setItem("refresh_token", refresh_token);
-
-            api.defaults.headers.common["Authorization"] = `Bearer ${access_token}`;
-            originalRequest.headers["Authorization"] = `Bearer ${access_token}`;
-
-            return api(originalRequest);
-          }
+      if (accessToken) {
+        if (originalRequest.headers) {
+          originalRequest.headers["Authorization"] = `Bearer ${accessToken}`;
         }
-      } catch (refreshError) {
-        if (isSystemOwnerRoute) {
-          localStorage.removeItem("system_owner_token");
-          localStorage.removeItem("system_owner_refresh_token");
-          toast.error("Session expired", "Please log in again");
-        } else {
-          localStorage.removeItem("access_token");
-          localStorage.removeItem("refresh_token");
-          const path = window.location.pathname;
-          const isPublic =
-            path === "/" ||
-            path.startsWith("/landing") ||
-            path.startsWith("/login") ||
-            path.startsWith("/register") ||
-            path.startsWith("/forgot-password") ||
-            path.startsWith("/reset-password");
-          if (!isPublic) {
-            toast.error("Session expired", "Please log in again");
-          }
-        }
-        return Promise.reject(refreshError);
+        return api(originalRequest);
       }
     }
 

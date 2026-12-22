@@ -152,11 +152,15 @@ class SubscriptionService:
         if sub_data.get("trial_days", 0) > 0:
             trial_end = now + timedelta(days=sub_data["trial_days"])
 
+        status = sub_data.get("status") or (
+            SubscriptionStatus.TRIALING if trial_end else SubscriptionStatus.ACTIVE
+        )
+
         sub_doc = {
             "organization_id": sub_data.get("organization_id"),
             "plan_id": sub_data.get("plan_id"),
             "plan_name": sub_data.get("plan_name"),
-            "status": SubscriptionStatus.TRIALING if trial_end else SubscriptionStatus.ACTIVE,
+            "status": status,
             "billing_interval": sub_data.get("billing_interval", BillingInterval.MONTHLY),
             "price_amount": sub_data.get("price_amount"),
             "currency": sub_data.get("currency", "USD"),

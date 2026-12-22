@@ -60,10 +60,57 @@ function buildCacheKey(url: string, params?: unknown): string {
   return `${url}?${qs}`;
 }
 
+/**
+ * Offline read cache is allowlist-only: a GET is persisted solely when its
+ * path starts with one of these non-sensitive workspace prefixes.
+ *
+ * Allowed:
+ *   /api/v1/leads           /api/v1/campaigns       /api/v1/sequences
+ *   /api/v1/emails/inbox    /api/v1/emails/thread   /api/v1/meetings
+ *   /api/v1/notifications   /api/v1/analytics       /api/v1/plans
+ *   /api/v1/automation      /api/v1/ai/status       /api/v1/ai/models
+ *   /api/v1/usage
+ *
+ * Never cached (checked first, even if an allowlist entry would match):
+ *   /system-owner  /billing  /payments  /settings  /auth  /smtp
+ *   /ai/providers  /team    /organizations
+ */
+const CACHEABLE_GET_PREFIXES = [
+  "/api/v1/leads",
+  "/api/v1/campaigns",
+  "/api/v1/sequences",
+  "/api/v1/emails/inbox",
+  "/api/v1/emails/thread",
+  "/api/v1/meetings",
+  "/api/v1/notifications",
+  "/api/v1/analytics",
+  "/api/v1/plans",
+  "/api/v1/automation",
+  "/api/v1/ai/status",
+  "/api/v1/ai/models",
+  "/api/v1/usage",
+];
+
+const NEVER_CACHE_PREFIXES = [
+  "/system-owner",
+  "/billing",
+  "/payments",
+  "/settings",
+  "/auth",
+  "/smtp",
+  "/ai/providers",
+  "/team",
+  "/organizations",
+];
+
 export function isCacheableGetUrl(url: string): boolean {
   if (!url) return false;
-  const blocked = ["/auth/", "/system-owner-auth/", "/health", "/ready"];
-  return !blocked.some((part) => url.includes(part));
+  const path = url.split("?")[0];
+  // Denylist wins: credentials, billing, admin and org data never touch disk.
+  if (NEVER_CACHE_PREFIXES.some((prefix) => path.includes(prefix))) return false;
+  return CACHEABLE_GET_PREFIXES.some(
+    (prefix) => path === prefix || path.startsWith(`${prefix}/`)
+  );
 }
 
 export function isQueueableMutationUrl(url: string): boolean {
@@ -220,7 +267,13 @@ export function clearOfflineSyncStorage(): void {
   if (!isBrowser()) return;
   try {
     const prefixes = [READ_CACHE_KEY, MUTATION_QUEUE_KEY];
-    const keys = Object.keys(window.localStorage);
+    // Enumerate via the Storage API (length/key) instead of Object.keys so
+    // this also works with minimal/embedded Storage implementations.
+    const keys: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i);
+      if (key) keys.push(key);
+    }
     keys
       .filter((k) => prefixes.some((prefix) => k === prefix || k.startsWith(`${prefix}::`)))
       .forEach((k) => window.localStorage.removeItem(k));

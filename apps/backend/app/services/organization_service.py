@@ -1,8 +1,10 @@
 from datetime import datetime, timedelta
 from typing import List, Optional, Dict, Any
 from bson import ObjectId
+import os
 import secrets
 
+from app.core.config import settings
 from app.db.mongodb import MongoDB, serialize_doc
 from app.models.models import OrganizationSearchQuery
 from app.services.plan_service import PlanService, SubscriptionService
@@ -371,7 +373,21 @@ class OrganizationAnalyticsService:
 
 class ImpersonationService:
     @staticmethod
+    def get_jwt_secret() -> str:
+        from fastapi import HTTPException
+
+        secret = os.getenv("IMPERSONATION_JWT_SECRET") or settings.system_owner_jwt_secret
+        if not secret:
+            raise HTTPException(
+                status_code=503,
+                detail="Impersonation JWT secret is not configured",
+            )
+        return secret
+
+    @staticmethod
     async def start_impersonation(organization_id: str, target_user_id: str = None) -> Dict:
+        jwt_secret = ImpersonationService.get_jwt_secret()
+
         org = await OrganizationService.get_organization(organization_id)
         if not org:
             raise ValueError("Organization not found")
@@ -401,13 +417,13 @@ class ImpersonationService:
 
         import jwt
         from datetime import timedelta
-        
-        jwt_secret = "system-owner-impersonation-secret"
+
         access_token = jwt.encode({
             "sub": user_id,
             "email": user.get("email"),
             "organization_id": organization_id,
             "impersonated": True,
+            "type": "impersonation",
             "exp": datetime.utcnow() + timedelta(minutes=30)
         }, jwt_secret, algorithm="HS256")
 

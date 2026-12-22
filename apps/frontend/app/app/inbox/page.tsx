@@ -78,10 +78,11 @@ const classificationColors: Record<string, string> = {
 };
 
 function mapInboxEmail(row: Record<string, unknown>): Email {
-  const from = (row.from as Email["from"]) || {
-    name: "Unknown",
-    email: "",
-    avatar: "?",
+  const rawFrom = (row.from as Partial<Email["from"]>) || {};
+  const from: Email["from"] = {
+    name: rawFrom.name || rawFrom.email || "Unknown",
+    email: rawFrom.email || "",
+    avatar: rawFrom.avatar,
   };
   return {
     id: String(row.id),

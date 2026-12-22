@@ -139,9 +139,38 @@ async def update_team_member(
     except Exception:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Member not found")
 
-    update_data = {k: v for k, v in member_in.items() if v is not None}
-    if "role" in update_data:
-        update_data["role"] = _normalize_team_role(update_data["role"])
+    update_data = {}
+    if member_in.get("full_name") is not None:
+        update_data["full_name"] = str(member_in["full_name"])
+
+    if member_in.get("role") is not None:
+        role = _normalize_team_role(member_in["role"])
+        if role == "system_owner":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Role cannot be elevated to system owner",
+            )
+        if role not in ("organization_admin", "team_member"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Role must be organization_admin or team_member",
+            )
+        current_id = str(current_user.get("sub") or current_user.get("id") or "")
+        if member_id == current_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="You cannot change your own role",
+            )
+        update_data["role"] = role
+
+    if member_in.get("is_active") is not None:
+        if not isinstance(member_in["is_active"], bool):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="is_active must be a boolean",
+            )
+        update_data["is_active"] = member_in["is_active"]
+
     update_data["updated_at"] = datetime.utcnow()
 
     users_coll = MongoDB.get_collection("users")

@@ -60,10 +60,30 @@ export function pickAuthToken(requestUrl: string): string | null {
   return accessToken || systemOwnerToken;
 }
 
+/** Access tokens live 30 minutes; the cookie must never outlive the token. */
+const ACCESS_TOKEN_COOKIE_MAX_AGE_SECONDS = 30 * 60;
+
+/**
+ * Mirrors the access token into a cookie (used by Next middleware for /app
+ * route gating). SameSite=Lax always; Secure only when served over HTTPS.
+ */
+export function syncAccessTokenCookie(accessToken: string | null): void {
+  if (typeof document === "undefined") return;
+  const secure =
+    typeof window !== "undefined" && window.location.protocol === "https:"
+      ? "; Secure"
+      : "";
+  if (accessToken) {
+    document.cookie = `access_token=${encodeURIComponent(accessToken)}; path=/; max-age=${ACCESS_TOKEN_COOKIE_MAX_AGE_SECONDS}; SameSite=Lax${secure}`;
+  } else {
+    document.cookie = `access_token=; path=/; max-age=0; SameSite=Lax${secure}`;
+  }
+}
+
 export function clearOrgAuthTokens(): void {
   localStorage.removeItem("access_token");
   localStorage.removeItem("refresh_token");
-  document.cookie = "access_token=; path=/; max-age=0";
+  syncAccessTokenCookie(null);
 }
 
 export function clearSystemOwnerAuthTokens(): void {

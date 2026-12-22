@@ -225,11 +225,25 @@ async def start_impersonation(
 
 
 @router2.get("/verify")
-async def verify_impersonation(token: str):
+async def verify_impersonation(
+    token: str,
+    current_user: dict = Depends(get_current_system_owner)
+):
     """Verify impersonation token."""
     import jwt
+
+    jwt_secret = ImpersonationService.get_jwt_secret()
     try:
-        payload = jwt.decode(token, "system-owner-impersonation-secret", algorithms=["HS256"])
-        return {"valid": True, "payload": payload}
-    except:
+        payload = jwt.decode(token, jwt_secret, algorithms=["HS256"])
+    except Exception:
         return {"valid": False}
+
+    if payload.get("type") and payload.get("type") != "impersonation":
+        return {"valid": False}
+
+    return {
+        "valid": True,
+        "email": payload.get("email"),
+        "organization_id": payload.get("organization_id"),
+        "exp": payload.get("exp"),
+    }

@@ -152,6 +152,40 @@ async def send_inbox_email(
     from_email = current_user.get("email") or "noreply@outflo.com"
     from_name = current_user.get("full_name") or "Outflo Workspace"
 
+    from app.services.email.compliance import is_suppressed
+
+    if await is_suppressed(to_email, org_id):
+        now = datetime.utcnow()
+        msg_doc = {
+            "organization_id": org_id,
+            "direction": "outbound",
+            "folder": "sent",
+            "from_email": from_email,
+            "from_name": from_name,
+            "to_email": to_email,
+            "subject": subject,
+            "body": body,
+            "lead_id": data.get("lead_id"),
+            "in_reply_to": data.get("in_reply_to"),
+            "mode": data.get("mode") or "compose",
+            "status": "suppressed",
+            "delivery_note": "recipient_suppressed",
+            "read": True,
+            "starred": False,
+            "created_at": now,
+            "updated_at": now,
+        }
+        res = await MongoDB.get_collection("email_messages").insert_one(msg_doc)
+        created = await MongoDB.get_collection("email_messages").find_one({"_id": res.inserted_id})
+        return {
+            "success": False,
+            "status": "suppressed",
+            "suppressed": True,
+            "message": "Recipient has unsubscribed or previously bounced; email was not sent.",
+            "delivery": {"success": False, "error": "recipient_suppressed"},
+            "email": _map_inbox_item(created) if created else None,
+        }
+
     from app.email_engine.services.email_delivery import EmailDeliveryService
 
     html_body = "".join(f"<p>{line}</p>" for line in body.splitlines() if line.strip()) or f"<p>{body}</p>"

@@ -20,7 +20,6 @@ import { cn } from "@/app/lib/utils";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Select } from "@/app/components/ui/select";
-import { ConfirmModal, Modal, ModalHeader, ModalTitle, ModalContent, ModalFooter } from "@/app/components/premium/modal";
 import { AIStatusRibbon } from "@/app/components/global";
 import { useAuth } from "@/app/hooks/useAuth";
 import { toast } from "@/app/components/toast";
@@ -88,14 +87,6 @@ export default function SettingsPage() {
 
   const [passwordForm, setPasswordForm] = useState({ current: "", new: "", confirm: "" });
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
-  const [apiKeys, setApiKeys] = useState([
-    { id: 1, name: "Production Key", key: "sk_live_xxxxxxxxxxxxxxxxxxxx", created: "2026-05-01", purpose: "Live production integration" },
-    { id: 2, name: "Development Key", key: "sk_test_xxxxxxxxxxxxxxxxxxxx", created: "2026-04-15", purpose: "Testing and development" },
-  ]);
-  const [showCreateKeyModal, setShowCreateKeyModal] = useState(false);
-  const [newKeyName, setNewKeyName] = useState("");
-  const [newKeyPurpose, setNewKeyPurpose] = useState("");
-  const [keyAction, setKeyAction] = useState<{ type: "regenerate" | "delete"; id: number } | null>(null);
 
   const showSaved = (message: string = "Saved successfully!") => {
     setSaveMessage(message);
@@ -164,50 +155,6 @@ export default function SettingsPage() {
   if (isLoading && !settingsData) {
     return <PageLoading label="Loading settings..." />;
   }
-
-  const handleCreateAPIKey = () => {
-    if (!newKeyName) {
-      toast.error("Key name required", "Please enter a key name");
-      return;
-    }
-    const newKey = {
-      id: Date.now(),
-      name: newKeyName,
-      key: `sk_${Math.random().toString(36).substring(2, 18)}`,
-      created: new Date().toISOString().split("T")[0],
-      purpose: newKeyPurpose || "Custom integration"
-    };
-    setApiKeys([...apiKeys, newKey]);
-    setNewKeyName("");
-    setNewKeyPurpose("");
-    setShowCreateKeyModal(false);
-    toast.success("API Key created", "Save it securely - won't be shown again");
-  };
-
-  const handleRegenerateKey = (id: number) => {
-    setKeyAction({ type: "regenerate", id });
-  };
-
-  const handleDeleteKey = (id: number) => {
-    setKeyAction({ type: "delete", id });
-  };
-
-  const executeKeyAction = () => {
-    if (!keyAction) return;
-    if (keyAction.type === "regenerate") {
-      setApiKeys(apiKeys.map(k => k.id === keyAction.id ? { ...k, key: `sk_${Math.random().toString(36).substring(2, 18)}` } : k));
-      toast.success("Key regenerated", "Stored locally until API key management ships.");
-    } else {
-      setApiKeys(apiKeys.filter(k => k.id !== keyAction.id));
-      toast.delete("API key");
-    }
-    setKeyAction(null);
-  };
-
-  const handleCopyKey = (key: string) => {
-    navigator.clipboard.writeText(key);
-    toast.copy();
-  };
 
   return (
     <div className="space-y-6">
@@ -505,79 +452,20 @@ export default function SettingsPage() {
             >
               <h2 className="text-xl font-bold mb-6">API Keys</h2>
               <p className="text-gray-400 mb-6">
-                Use API keys to integrate Outflo with your existing tools and systems. Each key has a specific purpose for better security and tracking.
+                Use API keys to integrate Outflo with your existing tools and systems.
               </p>
-              
-              <div className="space-y-4">
-                {apiKeys.map((apiKey) => (
-                  <div key={apiKey.id} className="p-4 rounded-xl bg-white/5 border border-white/10">
-                    <div className="flex items-center justify-between mb-2">
-                      <div>
-                        <span className="font-medium">{apiKey.name}</span>
-                        <span className="text-xs text-gray-400 ml-2">• {apiKey.purpose}</span>
-                      </div>
-                      <div className="flex gap-1">
-                        <Button variant="ghost" size="sm" onClick={() => handleCopyKey(apiKey.key)}>Copy</Button>
-                        <Button variant="ghost" size="sm" onClick={() => handleRegenerateKey(apiKey.id)}>Regenerate</Button>
-                        <Button variant="ghost" size="sm" className="text-red-400" onClick={() => handleDeleteKey(apiKey.id)}>Delete</Button>
-                      </div>
-                    </div>
-                    <div className="font-mono text-sm text-gray-400 mb-2">{apiKey.key}</div>
-                    <div className="text-xs text-gray-500">Created {apiKey.created}</div>
-                  </div>
-                ))}
+
+              <div className="py-12 px-6 text-center border border-dashed border-white/10 rounded-2xl">
+                <Key className="w-10 h-10 mx-auto mb-3 text-gray-500" />
+                <p className="font-medium text-white">API key management coming soon</p>
+                <p className="text-sm text-gray-400 mt-1">
+                  Creating and revoking API keys will be available once the backend supports it.
+                </p>
               </div>
-
-              <Button className="mt-6 gap-2" onClick={() => setShowCreateKeyModal(true)}>
-                <Key className="w-4 h-4" />
-                Create New Key
-              </Button>
-
-              <Modal isOpen={showCreateKeyModal} onClose={() => setShowCreateKeyModal(false)} size="sm">
-                <ModalHeader>
-                  <ModalTitle>Create API Key</ModalTitle>
-                </ModalHeader>
-                <ModalContent className="space-y-4">
-                  <div>
-                    <label className="block text-xs font-medium uppercase tracking-wider text-slate-400 mb-1.5">Key Name</label>
-                    <Input
-                      value={newKeyName}
-                      onChange={(e) => setNewKeyName(e.target.value)}
-                      placeholder="e.g., Production Key"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium uppercase tracking-wider text-slate-400 mb-1.5">Purpose (optional)</label>
-                    <Input
-                      value={newKeyPurpose}
-                      onChange={(e) => setNewKeyPurpose(e.target.value)}
-                      placeholder="e.g., CRM integration"
-                    />
-                  </div>
-                </ModalContent>
-                <ModalFooter>
-                  <Button variant="outline" onClick={() => setShowCreateKeyModal(false)}>Cancel</Button>
-                  <Button onClick={handleCreateAPIKey}>Create</Button>
-                </ModalFooter>
-              </Modal>
             </motion.div>
           )}
         </div>
       </div>
-
-      <ConfirmModal
-        isOpen={Boolean(keyAction)}
-        onClose={() => setKeyAction(null)}
-        onConfirm={executeKeyAction}
-        title={keyAction?.type === "regenerate" ? "Regenerate API Key?" : "Delete API Key?"}
-        description={
-          keyAction?.type === "regenerate"
-            ? "The previous API key will immediately stop working."
-            : "This API key will be permanently revoked."
-        }
-        confirmText={keyAction?.type === "regenerate" ? "Regenerate" : "Delete"}
-        variant={keyAction?.type === "regenerate" ? "warning" : "danger"}
-      />
     </div>
   );
 }

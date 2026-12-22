@@ -319,9 +319,9 @@ DEFAULT_LANDING_CONTENT = {
         {"value": "3x", "label": "Reply Rates"},
     ],
     "pricing": [
-        {"name": "Starter", "price": "49", "features": ["5,000 emails/month", "1,000 lead enrichments", "5 campaigns", "Basic analytics"], "active": True},
-        {"name": "Professional", "price": "149", "features": ["25,000 emails/month", "10,000 enrichments", "Unlimited campaigns", "AI personalization", "Priority support"], "popular": True, "active": True},
-        {"name": "Enterprise", "price": "499", "features": ["Unlimited emails", "Unlimited enrichments", "Custom AI models", "Dedicated CSM", "SSO & API"], "active": True},
+        {"name": "Starter", "price": "29", "features": ["5,000 emails/month", "1,000 lead enrichments", "5 campaigns", "Basic analytics"], "active": True},
+        {"name": "Professional", "price": "79", "features": ["25,000 emails/month", "10,000 enrichments", "Unlimited campaigns", "AI personalization", "Priority support"], "popular": True, "active": True},
+        {"name": "Enterprise", "price": "199", "features": ["Unlimited emails", "Unlimited enrichments", "Custom AI models", "Dedicated CSM", "SSO & API"], "active": True},
     ],
     "faqs": [
         {"question": "How does the AI personalization work?", "answer": "Our AI analyzes thousands of data points about each prospect to craft hyper-personalized messages.", "active": True},

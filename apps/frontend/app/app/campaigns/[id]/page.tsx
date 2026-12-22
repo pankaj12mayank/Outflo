@@ -43,23 +43,57 @@ interface Lead {
   repliedAt: string | null;
 }
 
+function toNumber(value: unknown): number {
+  const parsed = Number(String(value ?? 0).replace(/,/g, ""));
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function formatTimestamp(value: unknown): string | null {
+  if (!value) return null;
+  const date = new Date(String(value));
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
+}
+
+interface SequenceStep {
+  id: string;
+  title: string;
+  detail: string;
+  channel: string;
+}
+
+function mapSequenceSteps(raw: Record<string, unknown>): SequenceStep[] {
+  const candidate = [raw.sequence_steps, raw.sequences, raw.steps].find((value) =>
+    Array.isArray(value)
+  );
+  if (!Array.isArray(candidate)) return [];
+  return candidate.map((step, index) => {
+    const row = (step || {}) as Record<string, unknown>;
+    return {
+      id: String(row.id ?? row.step_id ?? index),
+      title: String(row.subject ?? row.title ?? row.name ?? `Step ${index + 1}`),
+      detail: String(row.body_preview ?? row.description ?? row.delay_label ?? row.delay ?? ""),
+      channel: String(row.channel ?? row.type ?? "email"),
+    };
+  });
+}
+
 function mapCampaignView(raw: Record<string, unknown>, stats: Record<string, unknown>) {
-  const sent = Number(raw.emails_sent ?? 0);
-  const opened = Number(raw.emails_opened ?? 0);
-  const clicked = Number(raw.emails_clicked ?? 0);
-  const replied = Number(raw.emails_replied ?? 0);
-  const bounced = Number(raw.emails_bounced ?? 0);
-  const pct = (n: number) => (sent ? Math.round((n / sent) * 1000) / 10 : 0);
+  const sent = toNumber(stats.total_sent ?? raw.emails_sent);
+  const opened = toNumber(stats.total_opened ?? raw.emails_opened);
+  const clicked = toNumber(stats.total_clicked ?? raw.emails_clicked);
+  const replied = toNumber(stats.total_replied ?? raw.emails_replied);
+  const bounced = toNumber(stats.total_bounced ?? raw.emails_bounced);
+  const pct = (n: number) => (sent > 0 ? Math.round((n / sent) * 1000) / 10 : 0);
   return {
     id: String(raw.id ?? ""),
     name: String(raw.name ?? "Campaign"),
     description: String(raw.description ?? ""),
     status: String(raw.status ?? "draft"),
-    startDate: String(raw.started_at ?? raw.created_at ?? "").slice(0, 10) || "—",
-    createdBy: "—",
-    leads: Number(stats.total_leads ?? raw.lead_count ?? 0),
+    startDate: String(raw.started_at ?? raw.created_at ?? "").slice(0, 10) || "–",
+    createdBy: String(raw.created_by_name ?? raw.created_by ?? "–"),
+    leads: toNumber(stats.total_leads ?? raw.lead_count),
     sent,
-    delivered: Number(raw.emails_delivered ?? sent),
+    delivered: toNumber(raw.emails_delivered ?? sent),
     opened,
     clicked,
     replied,
@@ -69,22 +103,22 @@ function mapCampaignView(raw: Record<string, unknown>, stats: Record<string, unk
     clickRate: pct(clicked),
     replyRate: pct(replied),
     bounceRate: pct(bounced),
+    sequenceSteps: mapSequenceSteps(raw),
   };
 }
 
 function mapEmailRow(e: Record<string, unknown>): Lead {
   const status = (String(e.status || "sent").toLowerCase() as LeadStatus) || "sent";
-  const created = String(e.created_at ?? "");
   return {
     id: String(e.id ?? e._id ?? Math.random()),
     name: String(e.to_email ?? e.from_email ?? "Contact").split("@")[0],
     email: String(e.to_email ?? ""),
-    company: "—",
+    company: "–",
     status,
-    sentAt: created ? new Date(created).toLocaleString() : "—",
-    openedAt: null,
-    clickedAt: null,
-    repliedAt: null,
+    sentAt: formatTimestamp(e.sent_at ?? e.created_at) ?? "–",
+    openedAt: formatTimestamp(e.opened_at),
+    clickedAt: formatTimestamp(e.clicked_at),
+    repliedAt: formatTimestamp(e.replied_at),
   };
 }
 
@@ -190,8 +224,11 @@ export default function CampaignDetailPage() {
     red: "bg-red-500/10 border-red-500/20 text-red-400",
   };
 
-  const getPercentage = (value: number, total: number) => {
-    return Math.round((value / total) * 100);
+  const getPercentage = (value: number | string, total: number) => {
+    const parsedValue = toNumber(value);
+    const parsedTotal = toNumber(total);
+    if (parsedTotal <= 0) return 0;
+    return Math.round((parsedValue / parsedTotal) * 100);
   };
 
   return (
@@ -269,7 +306,7 @@ export default function CampaignDetailPage() {
               <div className="text-xs text-gray-400">{stat.label}</div>
               {stat.label !== "Sent" && stat.label !== "Bounced" && (
                 <div className="text-xs text-gray-500 mt-1">
-                  {getPercentage(stat.value as unknown as number, campaign.sent)}%
+                  {getPercentage(stat.value, campaign.sent)}%
                 </div>
               )}
             </motion.div>
@@ -343,48 +380,89 @@ export default function CampaignDetailPage() {
         <div className="p-6 rounded-2xl border border-white/5 bg-gradient-to-b from-white/5 to-transparent">
           <div className="flex items-center justify-between mb-6">
             <h3 className="text-lg font-semibold">Email Flow</h3>
+            {campaign.sequenceSteps.length === 0 && (
+              <Badge className="bg-gray-500/10 text-gray-400 border-gray-500/20">Sample template</Badge>
+            )}
           </div>
           <div className="space-y-3">
-            <div className="flex items-center gap-3 p-3 rounded-lg bg-white/5">
-              <div className="w-8 h-8 rounded-lg bg-sky-500/10 border border-sky-500/20 flex items-center justify-center">
-                <Mail className="w-4 h-4 text-sky-400" />
-              </div>
-              <div className="flex-1">
-                <div className="text-sm font-medium">Initial Email</div>
-                <div className="text-xs text-gray-400">Sent to {campaign.leads} leads</div>
-              </div>
-              <div className="text-right">
-                <div className="text-sm font-medium">{campaign.openRate}%</div>
-                <div className="text-xs text-gray-400">opened</div>
-              </div>
-            </div>
-            <div className="flex items-center gap-3 p-3 rounded-lg bg-white/5">
-              <div className="w-8 h-8 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center">
-                <MousePointerClick className="w-4 h-4 text-blue-400" />
-              </div>
-              <div className="flex-1">
-                <div className="text-sm font-medium">Follow-up</div>
-                <div className="text-xs text-gray-400">After 2 days</div>
-              </div>
-              <div className="text-right">
-                <div className="text-sm font-medium">{campaign.clickRate}%</div>
-                <div className="text-xs text-gray-400">clicked</div>
-              </div>
-            </div>
-            <div className="flex items-center gap-3 p-3 rounded-lg bg-white/5">
-              <div className="w-8 h-8 rounded-lg bg-green-500/10 border border-green-500/20 flex items-center justify-center">
-                <TrendingUp className="w-4 h-4 text-green-400" />
-              </div>
-              <div className="flex-1">
-                <div className="text-sm font-medium">Final Follow-up</div>
-                <div className="text-xs text-gray-400">After 4 days</div>
-              </div>
-              <div className="text-right">
-                <div className="text-sm font-medium">{campaign.replyRate}%</div>
-                <div className="text-xs text-gray-400">replied</div>
-              </div>
-            </div>
+            {campaign.sequenceSteps.length > 0
+              ? campaign.sequenceSteps.map((step, i) => (
+                  <div key={step.id} className="flex items-center gap-3 p-3 rounded-lg bg-white/5">
+                    <div className="w-8 h-8 rounded-lg bg-sky-500/10 border border-sky-500/20 flex items-center justify-center">
+                      <Mail className="w-4 h-4 text-sky-400" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-medium truncate">{step.title}</div>
+                      <div className="text-xs text-gray-400 truncate">
+                        {step.detail || step.channel}
+                      </div>
+                    </div>
+                    <div className="text-xs text-gray-500 shrink-0">Step {i + 1}</div>
+                  </div>
+                ))
+              : [
+                  {
+                    title: "Initial Email",
+                    detail: `Sample: sent to ${campaign.leads} leads`,
+                    value: `${campaign.openRate}%`,
+                    metric: "opened",
+                    icon: Mail,
+                    color: "sky",
+                  },
+                  {
+                    title: "Follow-up",
+                    detail: "Sample: after 2 days",
+                    value: `${campaign.clickRate}%`,
+                    metric: "clicked",
+                    icon: MousePointerClick,
+                    color: "blue",
+                  },
+                  {
+                    title: "Final Follow-up",
+                    detail: "Sample: after 4 days",
+                    value: `${campaign.replyRate}%`,
+                    metric: "replied",
+                    icon: TrendingUp,
+                    color: "green",
+                  },
+                ].map((step) => {
+                  const Icon = step.icon;
+                  return (
+                    <div key={step.title} className="flex items-center gap-3 p-3 rounded-lg bg-white/5">
+                      <div
+                        className={cn(
+                          "w-8 h-8 rounded-lg border flex items-center justify-center",
+                          step.color === "sky" && "bg-sky-500/10 border-sky-500/20",
+                          step.color === "blue" && "bg-blue-500/10 border-blue-500/20",
+                          step.color === "green" && "bg-green-500/10 border-green-500/20"
+                        )}
+                      >
+                        <Icon
+                          className={cn(
+                            "w-4 h-4",
+                            step.color === "sky" && "text-sky-400",
+                            step.color === "blue" && "text-blue-400",
+                            step.color === "green" && "text-green-400"
+                          )}
+                        />
+                      </div>
+                      <div className="flex-1">
+                        <div className="text-sm font-medium">{step.title}</div>
+                        <div className="text-xs text-gray-400">{step.detail}</div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-sm font-medium">{step.value}</div>
+                        <div className="text-xs text-gray-400">{step.metric}</div>
+                      </div>
+                    </div>
+                  );
+                })}
           </div>
+          {campaign.sequenceSteps.length === 0 && (
+            <p className="text-xs text-gray-500 mt-3">
+              This is a sample flow template, not this campaign&apos;s configured sequence.
+            </p>
+          )}
 
           <Button
             variant="outline"
@@ -505,16 +583,16 @@ export default function CampaignDetailPage() {
                     </td>
                     <td className="py-3 px-4 text-gray-300">{lead.sentAt}</td>
                     <td className="py-3 px-4 text-gray-300">
-                      {lead.openedAt || "-"}
+                      {lead.openedAt || "–"}
                     </td>
                     <td className="py-3 px-4 text-gray-300">
-                      {lead.clickedAt || "-"}
+                      {lead.clickedAt || "–"}
                     </td>
                     <td className="py-3 px-4">
                       {lead.repliedAt ? (
                         <span className="text-green-400">{lead.repliedAt}</span>
                       ) : (
-                        <span className="text-gray-500">-</span>
+                        <span className="text-gray-500">–</span>
                       )}
                     </td>
                   </tr>

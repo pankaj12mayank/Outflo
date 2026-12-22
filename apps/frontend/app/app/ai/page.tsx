@@ -287,10 +287,15 @@ function UsageChart({ data }: { data: any }) {
       </p>
     );
   }
+  const maxMetric = Math.max(
+    1,
+    ...entries.map(([, stats]: [string, any]) => Number(stats?.tokens ?? stats?.count ?? 0))
+  );
   return (
     <div className="space-y-3.5">
       {entries.map(([feature, stats]: [string, any], i: number) => {
         const st = AI_COLOR_STYLES[PALETTE_KEYS[i % PALETTE_KEYS.length]] || AI_COLOR_STYLES.cobalt;
+        const metric = Number(stats?.tokens ?? stats?.count ?? 0);
         return (
           <div key={feature}>
             <div className="flex justify-between text-sm mb-1.5">
@@ -303,7 +308,7 @@ function UsageChart({ data }: { data: any }) {
             <div className="h-2 rounded-full bg-white/[0.06] overflow-hidden">
               <motion.div
                 initial={{ width: 0 }}
-                animate={{ width: `${Math.min(((stats?.tokens || 100) / 50000) * 100, 100)}%` }}
+                animate={{ width: `${Math.min((metric / maxMetric) * 100, 100)}%` }}
                 transition={{ delay: i * 0.08, duration: 0.45 }}
                 className={cn("h-full rounded-full", st.grad)}
               />
@@ -350,11 +355,16 @@ export default function AISettingsPage() {
   const [isRecalculating, setIsRecalculating] = useState<boolean>(false);
   const [saveMessage, setSaveMessage] = useState<string>("");
 
-  const [usageStats, setUsageStats] = useState({
+  const [usageStats, setUsageStats] = useState<{
+    totalGenerations: number;
+    totalTokens: number;
+    avgLatency: number;
+    successRate: number | null;
+  }>({
     totalGenerations: 0,
     totalTokens: 0,
     avgLatency: 0,
-    successRate: 100,
+    successRate: null,
   });
   const [usageByFeature, setUsageByFeature] = useState<Record<string, { count: number; tokens: number }>>({});
 
@@ -390,11 +400,15 @@ export default function AISettingsPage() {
         toast.success("AI test generation passed", `Model: ${selectedModel || providerInfo.model || "active"}`);
       } else {
         const res = await api.post("/api/v1/ai/classify-reply", {
-          subject: "Re: Quick idea",
-          email_text: "Sounds interesting! Can you send pricing and times for Thursday?",
+          subject: "Reply classification test",
+          email_text: playgroundPrompt,
         });
+        const confidence =
+          typeof res.data?.confidence === "number"
+            ? `, Confidence: ${Math.round(res.data.confidence * 100)}%`
+            : "";
         setPlaygroundOutput(
-          `Classification: ${res.data?.classification} (Action: ${res.data?.suggested_action}, Confidence: ${Math.round((res.data?.confidence || 0.85) * 100)}%)`
+          `Classification: ${res.data?.classification ?? "unknown"} (Action: ${res.data?.suggested_action ?? "–"}${confidence})`
         );
         toast.success("Reply classification test passed");
       }
@@ -445,7 +459,7 @@ export default function AISettingsPage() {
       setPrompts(
         defaultPrompts.map((dp) => {
           const saved = rows.find((r: { name?: string }) => r.name === dp.name || r.name === dp.key);
-          return saved ? { ...dp, dbId: saved.id, description: saved.content || dp.description } : dp;
+          return saved ? { ...dp, dbId: saved.id, content: saved.content ?? "" } : dp;
         })
       );
     } catch {
@@ -461,7 +475,7 @@ export default function AISettingsPage() {
           totalGenerations: res.data.total_requests ?? res.data.total_generations ?? 0,
           totalTokens: res.data.total_tokens || 0,
           avgLatency: res.data.avg_latency || 0,
-          successRate: res.data.success_rate ?? 100,
+          successRate: typeof res.data.success_rate === "number" ? res.data.success_rate : null,
         });
         setUsageByFeature(res.data.by_feature || {});
       }
@@ -538,14 +552,14 @@ export default function AISettingsPage() {
       key: prompt.key || "",
       name: prompt.name || "Custom Prompt",
       category: prompt.category || "Campaign",
-      content: prompt.description || "",
+      content: prompt.content ?? "",
       dbId: prompt.dbId,
     });
     setShowPromptEditor(true);
   };
 
   const handleCopyPrompt = (prompt: any) => {
-    navigator.clipboard.writeText(prompt.description);
+    navigator.clipboard.writeText(prompt.content ?? prompt.description ?? "");
     toast.copy();
   };
 
@@ -614,7 +628,6 @@ export default function AISettingsPage() {
           value={usageStats.totalGenerations.toLocaleString()}
           icon={Sparkles}
           color="cobalt"
-          trend={usageStats.totalGenerations > 0 ? 12 : 0}
         />
         <StatCard
           label="Tokens Processed"
@@ -1034,7 +1047,9 @@ export default function AISettingsPage() {
                         </div>
                         <div className="flex justify-between p-3 rounded-xl bg-white/[0.03] border border-white/[0.06]">
                           <span className="text-slate-400">Success Rate</span>
-                          <span className="font-mono font-semibold text-emerald-400">{usageStats.successRate}%</span>
+                          <span className="font-mono font-semibold text-emerald-400">
+                            {usageStats.successRate !== null ? `${usageStats.successRate}%` : "–"}
+                          </span>
                         </div>
                       </div>
                     </Card3D>

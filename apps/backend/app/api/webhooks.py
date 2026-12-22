@@ -287,9 +287,9 @@ async def email_open_webhook(
     org_id = current_user.get("organization_id")
     await MongoDB.connect()
     
-    # Update email as opened
+    # Update email as opened, scoped to the caller's organization
     await MongoDB.get_collection("sent_emails").update_one(
-        {"message_id": request.get("message_id")},
+        {"message_id": request.get("message_id"), "organization_id": org_id},
         {"$set": {"status": "opened", "opened_at": datetime.utcnow().isoformat()}}
     )
     

@@ -19,7 +19,7 @@ import { cn } from "@/app/lib/utils";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Textarea } from "@/app/components/ui/textarea";
-import { Can } from "@/app/components/Can";
+import { usePermission } from "@/app/hooks/usePermission";
 import { Card3D, AIStatusRibbon } from "@/app/components/global";
 import { Modal, ModalHeader, ModalTitle, ModalContent, ModalFooter } from "@/app/components/premium/modal";
 import { PageError, PageLoading } from "@/app/components/page-state";
@@ -68,6 +68,11 @@ export default function CalendarPage() {
   const { data, isLoading, isError, error, refetch } = useMeetings();
   const createMeeting = useCreateMeeting();
   const cancelMeeting = useCancelMeeting();
+  const { hasPermission } = usePermission();
+  const canManageMeetings = hasPermission("settings:update");
+  const permissionHint = canManageMeetings
+    ? undefined
+    : "Requires the settings:update permission to manage calendar events.";
 
   const today = new Date();
   const [mounted, setMounted] = useState(false);
@@ -102,17 +107,25 @@ export default function CalendarPage() {
   const firstDayOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1).getDay();
   const monthName = currentDate.toLocaleString("default", { month: "long", year: "numeric" });
 
-  const days = Array.from({ length: 35 }, (_, i) => {
-    const day = i - firstDayOfMonth + 1;
-    return day > 0 && day <= daysInMonth ? day : null;
-  });
+  const days: (number | null)[] = [];
+  for (let i = 0; i < firstDayOfMonth; i++) days.push(null);
+  for (let day = 1; day <= daysInMonth; day++) days.push(day);
+  while (days.length % 7 !== 0) days.push(null);
+  days.splice(42);
+
+  const daysInMonthOf = (date: Date) =>
+    new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
 
   const handlePrevMonth = () => {
-    setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1));
+    const next = new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1);
+    setCurrentDate(next);
+    setSelectedDate((prev) => Math.min(prev, daysInMonthOf(next)));
   };
 
   const handleNextMonth = () => {
-    setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1));
+    const next = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1);
+    setCurrentDate(next);
+    setSelectedDate((prev) => Math.min(prev, daysInMonthOf(next)));
   };
 
   const handleToday = () => {
@@ -122,11 +135,16 @@ export default function CalendarPage() {
   };
 
   const handleQuickAdd = (type: string) => {
+    if (!canManageMeetings) return;
     setNewEvent({ ...newEvent, type });
     setShowNewEventModal(true);
   };
 
   const handleCreateEvent = () => {
+    if (!canManageMeetings) {
+      toast.error("Not allowed", permissionHint);
+      return;
+    }
     if (!newEvent.title || !newEvent.time) return;
     const [hours, minutes] = newEvent.time.split(":").map(Number);
     const scheduled = new Date(
@@ -142,7 +160,6 @@ export default function CalendarPage() {
         scheduled_at: scheduled.toISOString(),
         duration_minutes: 30,
         event_type: newEvent.type,
-        lead_id: "calendar",
       },
       {
         onSuccess: () => {
@@ -156,6 +173,10 @@ export default function CalendarPage() {
   };
 
   const handleDeleteEvent = (id: string) => {
+    if (!canManageMeetings) {
+      toast.error("Not allowed", permissionHint);
+      return;
+    }
     cancelMeeting.mutate(id, {
       onSuccess: () => {
         setShowEventDetails(null);
@@ -178,12 +199,15 @@ export default function CalendarPage() {
           <h1 className="text-3xl font-bold mb-2">Calendar</h1>
           <p className="text-gray-400">Schedule and manage your outreach activities</p>
         </div>
-        <Can permission="settings:update">
-          <Button className="gap-2" onClick={() => setShowNewEventModal(true)}>
-            <Plus className="w-4 h-4" />
-            New Event
-          </Button>
-        </Can>
+        <Button
+          className="gap-2"
+          onClick={() => setShowNewEventModal(true)}
+          disabled={!canManageMeetings}
+          title={permissionHint}
+        >
+          <Plus className="w-4 h-4" />
+          New Event
+        </Button>
       </div>
 
       <AIStatusRibbon compact />
@@ -290,15 +314,33 @@ export default function CalendarPage() {
           <Card3D className="p-6" glowColor="indigo" hoverEffect="lift">
             <h3 className="font-bold mb-4">Quick Add</h3>
             <div className="space-y-2">
-              <Button variant="outline" className="w-full justify-start gap-2" onClick={() => handleQuickAdd("meeting")}>
+              <Button
+                variant="outline"
+                className="w-full justify-start gap-2"
+                onClick={() => handleQuickAdd("meeting")}
+                disabled={!canManageMeetings}
+                title={permissionHint}
+              >
                 <Video className="w-4 h-4" />
                 Video Call
               </Button>
-              <Button variant="outline" className="w-full justify-start gap-2" onClick={() => handleQuickAdd("call")}>
+              <Button
+                variant="outline"
+                className="w-full justify-start gap-2"
+                onClick={() => handleQuickAdd("call")}
+                disabled={!canManageMeetings}
+                title={permissionHint}
+              >
                 <Phone className="w-4 h-4" />
                 Phone Call
               </Button>
-              <Button variant="outline" className="w-full justify-start gap-2" onClick={() => handleQuickAdd("email")}>
+              <Button
+                variant="outline"
+                className="w-full justify-start gap-2"
+                onClick={() => handleQuickAdd("email")}
+                disabled={!canManageMeetings}
+                title={permissionHint}
+              >
                 <Mail className="w-4 h-4" />
                 Schedule Email
               </Button>
@@ -350,7 +392,12 @@ export default function CalendarPage() {
         </ModalContent>
         <ModalFooter>
           <Button type="button" variant="outline" onClick={() => setShowNewEventModal(false)}>Cancel</Button>
-          <Button type="button" onClick={handleCreateEvent} disabled={createMeeting.isPending}>
+          <Button
+            type="button"
+            onClick={handleCreateEvent}
+            disabled={createMeeting.isPending || !canManageMeetings}
+            title={permissionHint}
+          >
             Create Event
           </Button>
         </ModalFooter>
@@ -381,12 +428,17 @@ export default function CalendarPage() {
                 <Edit3 className="w-4 h-4" />
                 Close
               </Button>
-              <Can permission="settings:update">
-                <Button type="button" variant="outline" className="gap-2 text-red-400" onClick={() => handleDeleteEvent(showEventDetails.id)}>
-                  <Trash2 className="w-4 h-4" />
-                  Delete
-                </Button>
-              </Can>
+              <Button
+                type="button"
+                variant="outline"
+                className="gap-2 text-red-400"
+                onClick={() => handleDeleteEvent(showEventDetails.id)}
+                disabled={!canManageMeetings}
+                title={permissionHint}
+              >
+                <Trash2 className="w-4 h-4" />
+                Delete
+              </Button>
             </ModalFooter>
           </>
         )}

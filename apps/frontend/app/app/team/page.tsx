@@ -303,7 +303,7 @@ export default function TeamPage() {
           <h1 className="text-3xl font-display font-bold tracking-tight mb-1">Team</h1>
           <p className="text-sm text-slate-400">Manage workspace collaborators, role permissions, and invitations</p>
         </div>
-        <Can permission="team:invite">
+        <Can permission="teams:create">
           <Button className="gap-2" onClick={() => setShowInviteModal(true)} data-testid="team-invite-btn">
             <Plus className="w-4 h-4" />
             Invite Member

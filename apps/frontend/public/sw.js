@@ -1,35 +1,18 @@
-const CACHE_VERSION = "v5";
+const CACHE_VERSION = "v6";
 const SHELL_CACHE = `outflo-ssp-shell-${CACHE_VERSION}`;
 const ASSET_CACHE = `outflo-ssp-assets-${CACHE_VERSION}`;
-const API_CACHE = `outflo-ssp-api-${CACHE_VERSION}`;
 
-const APP_SHELL_URLS = [
-  "/offline",
-  "/landing",
-  "/login",
-  "/register",
-  "/app/dashboard",
-  "/app/automation",
-  "/app/leads",
-  "/app/scraping",
-  "/app/campaigns",
-  "/app/sequences",
-  "/app/ai",
-  "/app/ai-providers",
-  "/app/inbox",
-  "/app/calendar",
-  "/app/analytics",
-  "/app/settings",
-  "/app/team",
-  "/app/billing",
-  "/manifest.webmanifest",
-  "/icons/icon-192.png",
-  "/icons/icon-512.png",
-];
+// Public routes only. Authenticated app pages must never be written to disk:
+// their HTML/RSC payloads can contain CRM, billing or admin data.
+const PUBLIC_ROUTES = ["/offline", "/landing", "/login", "/register"];
 
-// Only the smallest possible shell is cached during install so the first
-// paint is never blocked by warming every workspace route.
-const CORE_SHELL_URLS = ["/offline", "/landing", "/login", "/register"];
+const CORE_SHELL_URLS = [...PUBLIC_ROUTES];
+
+function isPublicRoute(pathname) {
+  return PUBLIC_ROUTES.some(
+    (route) => pathname === route || pathname.startsWith(`${route}/`)
+  );
+}
 
 async function cacheAssetsFromResponse(respClone) {
   const contentType = respClone.headers.get("content-type") || "";
@@ -53,8 +36,10 @@ async function cacheAssetsFromResponse(respClone) {
 }
 
 async function cachePageAndChunks(url) {
+  if (!isPublicRoute(url)) return;
   try {
-    const resp = await fetch(url, { cache: "no-store", credentials: "include" });
+    // Public shell only: omit credentials so no signed-in variant is cached.
+    const resp = await fetch(url, { cache: "no-store", credentials: "omit" });
     if (!resp || resp.status >= 400 || resp.redirected) return;
     const shellCache = await caches.open(SHELL_CACHE);
     await shellCache.put(url, resp.clone());
@@ -77,7 +62,7 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  const validCaches = new Set([SHELL_CACHE, ASSET_CACHE, API_CACHE]);
+  const validCaches = new Set([SHELL_CACHE, ASSET_CACHE]);
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(keys.filter((k) => !validCaches.has(k)).map((k) => caches.delete(k)))
@@ -95,8 +80,11 @@ self.addEventListener("message", (event) => {
   if (event.data.type === "WARM_APP_ROUTES" && Array.isArray(event.data.routes)) {
     event.waitUntil(
       (async () => {
-        const routes = event.data.routes.filter((r) => !CORE_SHELL_URLS.includes(r));
-        // Warm in small batches so the app stays responsive while offline assets fill in.
+        // Hard security filter: stale clients may still ask for /app or
+        // /system-owner routes, but only public pages are ever warmed.
+        const routes = event.data.routes.filter(
+          (r) => typeof r === "string" && isPublicRoute(r) && !CORE_SHELL_URLS.includes(r)
+        );
         for (let i = 0; i < routes.length; i += 4) {
           await Promise.allSettled(routes.slice(i, i + 4).map((r) => cachePageAndChunks(r)));
         }
@@ -111,11 +99,11 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) {
-    // Cross-origin API read caching handled seamlessly by Axios offline-sync layer
+    // Cross-origin API read caching handled by the Axios offline-sync layer
     return;
   }
 
-  // Never serve stale /api/ from SW unless handled cleanly
+  // API responses are never cached by the service worker
   if (url.pathname.startsWith("/api/")) return;
 
   // Next.js static chunks, CSS, icons, fonts -> Cache-First with network fill
@@ -142,27 +130,28 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // App router RSC fetches (? _rsc=...) -> Network-first with clean offline fallback
+  // RSC payloads are never cached: they can contain authenticated app data.
   if (req.headers.get("RSC") === "1" || url.searchParams.has("_rsc")) {
-    event.respondWith(
-      caches.open(SHELL_CACHE).then(async (cache) => {
-        try {
-          const resp = await fetch(req);
-          if (resp && resp.status === 200) {
-            cache.put(req, resp.clone());
-          }
-          return resp;
-        } catch {
-          const cached = await cache.match(req);
-          return cached || Response.error();
-        }
-      })
-    );
+    event.respondWith(fetch(req).catch(() => Response.error()));
     return;
   }
 
-  // Document navigations -> Network-First (cache HTML shell on 200), fallback to cached route -> cached /offline
+  // Document navigations
   if (req.mode === "navigate") {
+    // Authenticated app pages: network-only, never written to a cache.
+    if (!isPublicRoute(url.pathname)) {
+      event.respondWith(
+        fetch(req).catch(async () => {
+          const cache = await caches.open(SHELL_CACHE);
+          const offlineFallback = await cache.match("/offline");
+          return offlineFallback || new Response("Server Offline", { status: 503 });
+        })
+      );
+      return;
+    }
+
+    // Public routes -> Network-First (cache the public HTML shell on 200),
+    // fallback to cached route -> cached /offline
     event.respondWith(
       (async () => {
         const cache = await caches.open(SHELL_CACHE);
@@ -178,7 +167,6 @@ self.addEventListener("fetch", (event) => {
           if (exact) return exact;
           const byPath = await cache.match(url.pathname);
           if (byPath) return byPath;
-          // Never impersonate /app/dashboard for a different route; show /offline cleanly
           const offlineFallback = await cache.match("/offline");
           return offlineFallback || new Response("Server Offline", { status: 503 });
         }

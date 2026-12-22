@@ -117,8 +117,8 @@ class PollingService:
         payload = task.get("payload") or {}
         campaign_id = payload.get("campaign_id")
         lead_id = payload.get("lead_id")
-        org_id = payload.get("organization_id") or task.get("organization_id") or ""
-        if not lead_id:
+        task_org_id = str(task.get("organization_id") or "")
+        if not lead_id or not task_org_id:
             return
 
         leads_coll = MongoDB.get_collection("leads")
@@ -129,24 +129,39 @@ class PollingService:
         if not lead or not lead.get("email"):
             return
 
+        lead_org_id = str(lead.get("organization_id") or "")
+        if lead_org_id != task_org_id:
+            logger.warning(
+                f"Skipping email task {task.get('id')}: lead {lead_id} does not belong to organization {task_org_id}"
+            )
+            return
+
         campaign = None
         if campaign_id:
             try:
                 campaign = await MongoDB.get_collection("campaigns").find_one({"_id": ObjectId(str(campaign_id))})
             except Exception:
                 campaign = None
+            if not campaign or str(campaign.get("organization_id") or "") != task_org_id:
+                logger.warning(
+                    f"Skipping email task {task.get('id')}: campaign {campaign_id} does not belong to organization {task_org_id}"
+                )
+                return
+
+        # The verified lead organization is authoritative; payload.organization_id is never trusted.
+        org_id = lead_org_id
 
         cl_coll = MongoDB.get_collection("campaign_leads")
         cl = await cl_coll.find_one({"campaign_id": str(campaign_id), "lead_id": str(lead_id)}) if campaign_id else None
         personalized = (cl or {}).get("ai_personalized_content")
         if not isinstance(personalized, dict):
-            personalized = await personalize_lead_real(lead, campaign, org_id or lead.get("organization_id"))
+            personalized = await personalize_lead_real(lead, campaign, org_id)
 
         subject = payload.get("subject") or personalized.get("subject") or f"Quick question for {lead.get('company') or 'you'}"
         body = payload.get("body") or personalized.get("body") or personalized.get("opener") or "Hello!"
 
         result = await dispatch_email_or_record(
-            org_id=org_id or str(lead.get("organization_id") or ""),
+            org_id=org_id,
             to_email=lead["email"],
             subject=subject,
             body=body,
@@ -174,7 +189,9 @@ class PollingService:
         campaign_lead_id = payload.get("campaign_lead_id")
         campaign_id = payload.get("campaign_id")
         lead_id = payload.get("lead_id")
-        org_id = payload.get("organization_id") or task.get("organization_id")
+        task_org_id = str(task.get("organization_id") or "")
+        if not task_org_id:
+            return
 
         cl_coll = MongoDB.get_collection("campaign_leads")
         leads_coll = MongoDB.get_collection("leads")
@@ -183,6 +200,12 @@ class PollingService:
             try:
                 cl_doc = await cl_coll.find_one({"_id": ObjectId(str(campaign_lead_id))})
                 if cl_doc:
+                    cl_org_id = str(cl_doc.get("organization_id") or "")
+                    if cl_org_id and cl_org_id != task_org_id:
+                        logger.warning(
+                            f"Skipping personalize task {task.get('id')}: campaign lead {campaign_lead_id} does not belong to organization {task_org_id}"
+                        )
+                        return
                     lead_id = cl_doc.get("lead_id")
                     campaign_id = campaign_id or cl_doc.get("campaign_id")
             except Exception:
@@ -198,14 +221,29 @@ class PollingService:
         if not lead:
             return
 
+        lead_org_id = str(lead.get("organization_id") or "")
+        if lead_org_id != task_org_id:
+            logger.warning(
+                f"Skipping personalize task {task.get('id')}: lead {lead_id} does not belong to organization {task_org_id}"
+            )
+            return
+
         campaign = None
         if campaign_id:
             try:
                 campaign = await MongoDB.get_collection("campaigns").find_one({"_id": ObjectId(str(campaign_id))})
             except Exception:
                 campaign = None
+            if not campaign or str(campaign.get("organization_id") or "") != task_org_id:
+                logger.warning(
+                    f"Skipping personalize task {task.get('id')}: campaign {campaign_id} does not belong to organization {task_org_id}"
+                )
+                return
 
-        content = await personalize_lead_real(lead, campaign, org_id or lead.get("organization_id"))
+        # The verified lead organization is authoritative; payload.organization_id is never trusted.
+        org_id = lead_org_id
+
+        content = await personalize_lead_real(lead, campaign, org_id)
         await leads_coll.update_one(
             {"_id": lead["_id"]},
             {"$set": {"ai_personalized_content": content, "updated_at": datetime.utcnow()}},
@@ -226,10 +264,23 @@ class PollingService:
 
         payload = task.get("payload") or {}
         lead_id = payload.get("lead_id")
-        org_id = payload.get("organization_id") or task.get("organization_id")
-        if not lead_id:
+        task_org_id = str(task.get("organization_id") or "")
+        if not lead_id or not task_org_id:
             return
-        await enrich_lead_real(str(lead_id), org_id)
+
+        leads_coll = MongoDB.get_collection("leads")
+        try:
+            lead = await leads_coll.find_one({"_id": ObjectId(str(lead_id))})
+        except Exception:
+            lead = None
+        if not lead or str(lead.get("organization_id") or "") != task_org_id:
+            logger.warning(
+                f"Skipping enrich task {task.get('id')}: lead {lead_id} does not belong to organization {task_org_id}"
+            )
+            return
+
+        # The verified lead organization is authoritative; payload.organization_id is never trusted.
+        await enrich_lead_real(str(lead_id), task_org_id)
 
     async def check_campaign_schedules(self):
         try:

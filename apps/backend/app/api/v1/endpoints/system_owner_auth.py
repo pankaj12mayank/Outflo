@@ -398,8 +398,16 @@ async def get_security_status(current_user: dict = Depends(get_current_system_ow
 
 @router.post("/init")
 async def init_system_owner():
-    """Initialize System Owner (run once during setup)"""
-    
+    """Initialize System Owner (run once during setup)."""
+    # Bootstrap-only: once an owner exists this endpoint must not be usable
+    # anonymously. It never accepts a password, but re-initialising is noise
+    # and an unauthenticated write surface.
+    if await SystemOwnerAuthService.get_system_owner():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="System Owner already initialized",
+        )
+
     try:
         user = await SystemOwnerAuthService.initialize_system_owner()
         return {

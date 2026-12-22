@@ -43,6 +43,7 @@ import {
   useQuickStats,
 } from "@/app/hooks/use-analytics";
 import { useScrapingStats } from "@/app/hooks/use-scraping";
+import { useAIStatus } from "@/app/hooks/use-ai";
 import { PageError, PageLoading } from "@/app/components/page-state";
 import {
   buildEmailTrendFromOverview,
@@ -290,6 +291,7 @@ export default function AnalyticsPage() {
   const { data: activityFeed } = useActivityFeed(8);
   const { data: quickStats } = useQuickStats();
   const { data: scrapingStats } = useScrapingStats();
+  const { data: aiStatus } = useAIStatus();
 
   const chartData = useMemo(
     () => ({
@@ -324,7 +326,10 @@ export default function AnalyticsPage() {
   const scrapingCompleted = (scrapingStats as any)?.completed ?? 0;
   const scrapingFailed = (scrapingStats as any)?.failed ?? 0;
   const scrapingSuccessRate =
-    scrapingJobs > 0 ? `${Math.round((scrapingCompleted / scrapingJobs) * 1000) / 10}%` : "100%";
+    scrapingJobs > 0 ? `${Math.round((scrapingCompleted / scrapingJobs) * 1000) / 10}%` : "–";
+  const aiStatusData = aiStatus as { status?: string; healthy?: boolean } | undefined;
+  const aiAvailable =
+    aiStatusData?.status === "available" || aiStatusData?.healthy === true;
 
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState("overview");
@@ -681,7 +686,11 @@ export default function AnalyticsPage() {
                           <ShieldCheck className="w-5 h-5 text-emerald-400" />
                           Job Execution Breakdown
                         </h3>
-                        <SimpleBarChart data={systemHealthBars} height={180} />
+                        {scrapingJobs > 0 ? (
+                          <SimpleBarChart data={systemHealthBars} height={180} />
+                        ) : (
+                          <p className="text-sm text-slate-500 py-14 text-center">No scraping jobs recorded yet.</p>
+                        )}
                       </Card3D>
                       <Card3D className="p-5" glowColor="emerald" hoverEffect="lift">
                         <h3 className="font-display font-bold mb-4 flex items-center gap-2 text-white">
@@ -690,18 +699,35 @@ export default function AnalyticsPage() {
                         </h3>
                         <div className="space-y-3 text-sm">
                           <div className="flex items-center justify-between p-3 rounded-xl bg-white/[0.03] border border-white/[0.06]">
-                            <span className="text-slate-300">Offline Sync & LocalDB</span>
-                            <Badge className="bg-emerald-500/15 text-emerald-300 border-emerald-500/30">Operational</Badge>
-                          </div>
-                          <div className="flex items-center justify-between p-3 rounded-xl bg-white/[0.03] border border-white/[0.06]">
-                            <span className="text-slate-300">Outreach Sequence Worker</span>
-                            <Badge className="bg-sky-500/15 text-sky-300 border-sky-500/30">Active</Badge>
+                            <span className="text-slate-300">AI Provider</span>
+                            <Badge
+                              className={cn(
+                                aiStatusData
+                                  ? aiAvailable
+                                    ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                                    : "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                                  : "bg-slate-500/15 text-slate-400 border-slate-500/30"
+                              )}
+                            >
+                              {aiStatusData ? (aiAvailable ? "Connected" : "Offline") : "Unknown"}
+                            </Badge>
                           </div>
                           <div className="flex items-center justify-between p-3 rounded-xl bg-white/[0.03] border border-white/[0.06]">
                             <span className="text-slate-300">Scraping Queue Health</span>
                             <span className="font-mono text-white font-semibold">{scrapingSuccessRate}</span>
                           </div>
+                          <div className="flex items-center justify-between p-3 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+                            <span className="text-slate-300">Offline Sync & LocalDB</span>
+                            <Badge className="bg-slate-500/15 text-slate-400 border-slate-500/30">Static</Badge>
+                          </div>
+                          <div className="flex items-center justify-between p-3 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+                            <span className="text-slate-300">Outreach Sequence Worker</span>
+                            <Badge className="bg-slate-500/15 text-slate-400 border-slate-500/30">Static</Badge>
+                          </div>
                         </div>
+                        <p className="text-[11px] text-slate-500 mt-3">
+                          Static labels have no live health signal on this page.
+                        </p>
                       </Card3D>
                     </div>
                   )}
@@ -749,7 +775,15 @@ export default function AnalyticsPage() {
                 <div className="text-sm font-medium text-white">Deliverability Monitor</div>
                 <div className="text-xs text-slate-400">Open rate tracking at {openRate} across {sent} sent emails.</div>
               </div>
-              <Badge className="bg-emerald-500/15 text-emerald-300 border-emerald-500/30">Healthy</Badge>
+              <Badge
+                className={
+                  sent > 0
+                    ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                    : "bg-slate-500/15 text-slate-400 border-slate-500/30"
+                }
+              >
+                {sent > 0 ? "Tracking" : "No data"}
+              </Badge>
             </div>
             <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.06] flex items-center justify-between">
               <div>

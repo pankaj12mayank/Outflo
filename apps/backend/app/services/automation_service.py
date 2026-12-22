@@ -316,6 +316,29 @@ async def dispatch_email_or_record(
 ) -> Dict[str, Any]:
     """Send email via configured SMTP or record queued/local status cleanly."""
     from app.email_engine.services.email_delivery import EmailDeliveryService
+    from app.services.email.compliance import is_suppressed
+
+    if await is_suppressed(to_email, org_id):
+        suppressed_at = datetime.utcnow()
+        await MongoDB.get_collection("email_messages").insert_one({
+            "organization_id": org_id,
+            "campaign_id": campaign_id,
+            "lead_id": lead_id,
+            "sequence_id": sequence_id,
+            "step_index": step_index,
+            "to_email": to_email,
+            "subject": subject,
+            "body": body,
+            "status": "suppressed",
+            "delivery_note": "recipient_suppressed",
+            "sent_at": None,
+            "created_at": suppressed_at,
+            "updated_at": suppressed_at,
+        })
+        return {
+            "status": "suppressed",
+            "delivery": {"success": False, "error": "recipient_suppressed"},
+        }
 
     html_body = "".join(f"<p>{line}</p>" for line in body.splitlines() if line.strip()) or f"<p>{body}</p>"
     delivery = await EmailDeliveryService.send_email(

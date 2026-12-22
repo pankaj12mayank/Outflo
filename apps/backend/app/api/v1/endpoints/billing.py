@@ -13,6 +13,7 @@ from app.services.billing_service import (
     BillingService, SubscriptionService, PaymentService,
     RevenueService, InvoiceTemplateService
 )
+from app.services.plan_service import PlanService
 from app.services.invoice_pdf_generator import InvoicePdfGenerator
 
 router = APIRouter(prefix="/billing", tags=["Billing"])
@@ -37,6 +38,11 @@ def _require_billing_write(current_user: dict) -> None:
         return
     if not PermissionChecker.has_permission(role, "billing", "update"):
         raise HTTPException(status_code=403, detail="Permission denied. Required: billing:update")
+
+
+def _require_system_owner(current_user: dict) -> None:
+    if normalize_role(current_user.get("role")) != "system_owner":
+        raise HTTPException(status_code=403, detail="System owner access required")
 
 
 async def _get_invoice_scoped(invoice_id: str, org_scope: Optional[str]) -> dict:
@@ -150,6 +156,7 @@ async def mark_invoice_paid(
     current_user: dict = Depends(require_billing_user),
 ):
     _require_billing_write(current_user)
+    _require_system_owner(current_user)
     org = _billing_org_scope(current_user)
     await _get_invoice_scoped(invoice_id, org)
     result = await BillingService.mark_invoice_paid(invoice_id)
@@ -178,6 +185,7 @@ async def refund_invoice(
     current_user: dict = Depends(require_billing_user),
 ):
     _require_billing_write(current_user)
+    _require_system_owner(current_user)
     org = _billing_org_scope(current_user)
     await _get_invoice_scoped(invoice_id, org)
     result = await BillingService.refund_invoice(invoice_id)
@@ -218,6 +226,18 @@ async def create_subscription(
     org = _billing_org_scope(current_user, sub_dict.get("organization_id"))
     if org:
         sub_dict["organization_id"] = org
+    if normalize_role(current_user.get("role")) != "system_owner":
+        # Org users may request a plan but cannot self-activate it or set its price.
+        plan = await PlanService.get_plan(sub_dict.get("plan_id"))
+        if not plan:
+            raise HTTPException(status_code=404, detail="Plan not found")
+        sub_dict["plan_name"] = plan.get("name")
+        sub_dict["price_amount"] = (
+            plan.get("price_yearly")
+            if sub_dict.get("billing_interval") == "yearly"
+            else plan.get("price_monthly")
+        ) or 0
+        sub_dict["status"] = "pending"
     return await SubscriptionService.create_subscription(sub_dict)
 
 
@@ -331,6 +351,8 @@ async def process_payment(
     _require_billing_write(current_user)
     org = _billing_org_scope(current_user)
     await _get_payment_scoped(payment_id, org)
+    if success:
+        _require_system_owner(current_user)
     return await PaymentService.process_payment(payment_id, success, failure_reason)
 
 
@@ -341,6 +363,7 @@ async def refund_payment(
     current_user: dict = Depends(require_billing_user),
 ):
     _require_billing_write(current_user)
+    _require_system_owner(current_user)
     org = _billing_org_scope(current_user)
     await _get_payment_scoped(payment_id, org)
     result = await PaymentService.refund_payment(payment_id, refund.amount, refund.reason)

@@ -148,8 +148,8 @@ async def seed_initial_local_data() -> None:
             {
                 "name": "Starter",
                 "slug": "starter",
-                "monthly_price": 49.0,
-                "yearly_price": 490.0,
+                "monthly_price": 29.0,
+                "yearly_price": 290.0,
                 "features": ["5,000 emails/month", "1,000 lead enrichments", "5 active campaigns", "AI Studio"],
                 "is_active": True,
                 "sort_order": 1,
@@ -158,8 +158,8 @@ async def seed_initial_local_data() -> None:
             {
                 "name": "Professional",
                 "slug": "professional",
-                "monthly_price": 149.0,
-                "yearly_price": 1490.0,
+                "monthly_price": 79.0,
+                "yearly_price": 790.0,
                 "features": ["25,000 emails/month", "10,000 enrichments", "Unlimited campaigns", "Autopilot Sequences"],
                 "popular": True,
                 "is_active": True,
@@ -169,8 +169,8 @@ async def seed_initial_local_data() -> None:
             {
                 "name": "Enterprise",
                 "slug": "enterprise",
-                "monthly_price": 499.0,
-                "yearly_price": 4990.0,
+                "monthly_price": 199.0,
+                "yearly_price": 1990.0,
                 "features": ["Unlimited emails", "Unlimited enrichments", "Custom AI Gateways", "Dedicated SLA"],
                 "is_active": True,
                 "sort_order": 3,

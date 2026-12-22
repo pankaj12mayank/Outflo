@@ -45,7 +45,7 @@ async def create_meeting(
     
     meeting_data = {
         "organization_id": org_id,
-        "lead_id": meeting.lead_id or "calendar",
+        "lead_id": meeting.lead_id,
         "title": meeting.title,
         "description": meeting.description,
         "scheduled_at": meeting.scheduled_at,

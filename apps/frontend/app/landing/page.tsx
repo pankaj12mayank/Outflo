@@ -877,7 +877,7 @@ export default function LandingPage() {
 
       {/* Obsidian Multi-Column Footer */}
       <footer className="py-12 px-4 sm:px-6 bg-[#09090e] border-t border-white/[0.06]">
-        <div className="w-full max-w-[1600px] mx-auto grid grid-cols-2 gap-x-6 gap-y-9 md:grid-cols-5 items-start">
+        <div className="w-full max-w-[1600px] mx-auto grid grid-cols-2 gap-x-6 gap-y-9 md:grid-cols-6 items-start">
           <div className="col-span-2 min-w-0 space-y-3">
             <div className="flex items-center gap-3">
               <img src="/icon.svg" alt="Outflo" className="w-9 h-9 rounded-xl shadow-md shrink-0" />
@@ -929,6 +929,15 @@ export default function LandingPage() {
               <a href={`mailto:${content.footer.email}`} className="hover:text-white transition-colors break-all">
                 {content.footer.email}
               </a>
+            </div>
+          </div>
+
+          <div className="min-w-0 space-y-2.5 text-sm">
+            <div className="font-semibold text-white">Legal</div>
+            <div className="flex flex-col gap-2 text-slate-400">
+              <Link href="/privacy" className="hover:text-white transition-colors">Privacy</Link>
+              <Link href="/terms" className="hover:text-white transition-colors">Terms</Link>
+              <Link href="/cookies" className="hover:text-white transition-colors">Cookies</Link>
             </div>
           </div>
         </div>

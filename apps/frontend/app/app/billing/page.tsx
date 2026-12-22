@@ -20,7 +20,6 @@ import {
 import { cn } from "@/app/lib/utils";
 import { Button } from "@/app/components/ui/button";
 import { Badge } from "@/app/components/ui/badge";
-import { Input } from "@/app/components/ui/input";
 import { Card3D, AIStatusRibbon } from "@/app/components/global";
 import {
   Modal,
@@ -38,13 +37,14 @@ interface Subscription {
   plan_name: string;
   status: string;
   current_period_end: string;
-  amount: number;
+  price_amount?: number | string | null;
+  plan?: { price_monthly?: number | string | null };
 }
 
 interface Invoice {
   id: string;
   invoice_number: string;
-  amount: number;
+  total: number | null;
   status: string;
   created_at: string;
 }
@@ -54,6 +54,7 @@ interface Usage {
   used: number;
   limit: number;
   percentage: number;
+  unlimited?: boolean;
 }
 
 type LandingPlan = {
@@ -61,9 +62,34 @@ type LandingPlan = {
   name: string;
   price: string;
   price_monthly?: number;
-  features: string[];
+  features?: string[];
   popular?: boolean;
 };
+
+function toFiniteNumber(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const parsed = Number(String(value).replace(/[$,]/g, ""));
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function humanizeResource(resource: string): string {
+  return resource
+    .replace(/[_-]+/g, " ")
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
+function downloadCsv(rows: (string | number | null)[][], filename: string) {
+  const csv = rows
+    .map((row) => row.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(","))
+    .join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
 
 export default function BillingPage() {
   const { user } = useAuth();
@@ -77,9 +103,6 @@ export default function BillingPage() {
   const [plans, setPlans] = useState<LandingPlan[]>([]);
   const [selectedPlan, setSelectedPlan] = useState("");
   const [subscribing, setSubscribing] = useState(false);
-  const [cardNumber, setCardNumber] = useState("");
-  const [expiry, setExpiry] = useState("");
-  const [cvc, setCvc] = useState("");
 
   useEffect(() => {
     fetchBillingData();
@@ -118,19 +141,38 @@ export default function BillingPage() {
         setInvoices(invoiceData.slice(0, 5).map((inv: any) => ({
           id: inv._id || inv.id,
           invoice_number: inv.invoice_number || inv.id,
-          amount: inv.amount || 0,
+          total: toFiniteNumber(inv.total ?? inv.amount),
           status: inv.status || "pending",
-          created_at: inv.created_at || inv.date,
+          created_at: inv.created_at || inv.issue_date || inv.date,
         })));
       } else {
         setInvoices([]);
       }
 
-      setUsage([
-        { name: "Emails Sent", used: 0, limit: 25000, percentage: 0 },
-        { name: "Lead Enrichments", used: 0, limit: 10000, percentage: 0 },
-        { name: "Team Members", used: 1, limit: 10, percentage: 10 },
-      ]);
+      try {
+        const usageRes = await api.get("/api/v1/usage/limits/me");
+        const limits = (usageRes.data?.limits || {}) as Record<
+          string,
+          { current?: number; limit?: number } | undefined
+        >;
+        setUsage(
+          Object.entries(limits).map(([resource, info]) => {
+            const used = toFiniteNumber(info?.current) ?? 0;
+            const rawLimit = toFiniteNumber(info?.limit);
+            const unlimited = rawLimit !== null && rawLimit < 0;
+            const limit = unlimited ? 0 : rawLimit ?? 0;
+            return {
+              name: humanizeResource(resource),
+              used,
+              limit,
+              percentage: limit > 0 ? Math.round((used / limit) * 1000) / 10 : 0,
+              unlimited,
+            };
+          })
+        );
+      } catch {
+        setUsage([]);
+      }
 
     } catch (err: any) {
       console.error("Failed to fetch billing data:", err);
@@ -141,35 +183,32 @@ export default function BillingPage() {
     }
   };
 
-  const handleDownloadInvoice = async (invoice: Invoice) => {
-    try {
-      const res = await api.get(`/api/v1/billing/invoices/${invoice.id}/pdf`);
-      if (res.data?.pdf_base64) {
-        const link = document.createElement("a");
-        link.href = `data:application/pdf;base64,${res.data.pdf_base64}`;
-        link.download = `${invoice.invoice_number}.pdf`;
-        link.click();
-        toast.success("Invoice downloaded");
-      }
-    } catch (err) {
-      toast.error("Failed to download invoice");
+  const downloadInvoiceCsv = (items: Invoice[], filename: string) => {
+    if (items.length === 0) {
+      toast.info("No invoices to download");
+      return;
     }
+    downloadCsv(
+      [
+        ["Invoice Number", "Status", "Date", "Total"],
+        ...items.map((invoice) => [
+          invoice.invoice_number,
+          invoice.status,
+          invoice.created_at,
+          invoice.total ?? "",
+        ]),
+      ],
+      filename
+    );
+    toast.success("Invoice export ready", `${items.length} invoice(s) downloaded as CSV.`);
+  };
+
+  const handleDownloadInvoice = (invoice: Invoice) => {
+    downloadInvoiceCsv([invoice], `${invoice.invoice_number || invoice.id}.csv`);
   };
 
   const handleDownloadAllInvoices = () => {
-    toast.info("Preparing invoice download...");
-  };
-
-  const handleUpdatePayment = () => {
-    if (!cardNumber || !expiry || !cvc) {
-      toast.error("Card details required", "Please fill all card details");
-      return;
-    }
-    setShowPaymentModal(false);
-    setCardNumber("");
-    setExpiry("");
-    setCvc("");
-    toast.success("Payment method updated");
+    downloadInvoiceCsv(invoices, "outflo-invoices.csv");
   };
 
   const handleSubscribe = async (plan: LandingPlan) => {
@@ -184,7 +223,7 @@ export default function BillingPage() {
         organization_id: String(orgId),
         plan_id: plan.id,
         plan_name: plan.name,
-        price_amount: plan.price_monthly ?? Number(plan.price) ?? 0,
+        price_amount: toFiniteNumber(plan.price_monthly ?? plan.price) ?? 0,
         billing_interval: "monthly",
         trial_days: 0,
       });
@@ -236,7 +275,7 @@ export default function BillingPage() {
 
   const hasSubscription = subscription !== null;
   const planName = subscription?.plan_name || null;
-  const planPrice = subscription?.amount || null;
+  const planPrice = toFiniteNumber(subscription?.price_amount ?? subscription?.plan?.price_monthly);
   const nextBilling = subscription?.current_period_end || null;
 
   return (
@@ -261,7 +300,7 @@ export default function BillingPage() {
               {hasSubscription ? (
                 <Badge className="bg-sky-500/10 text-sky-400 border-sky-500/20">
                   <Zap className="w-3 h-3 mr-1" />
-                  {planName} Plan
+                  {planName ? `${planName} Plan` : "Active Plan"}
                 </Badge>
               ) : (
                 <Badge className="bg-gray-500/10 text-gray-400 border-gray-500/20">
@@ -271,7 +310,7 @@ export default function BillingPage() {
             </div>
             {hasSubscription ? (
               <div className="text-4xl font-bold">
-                ${planPrice}
+                {planPrice !== null ? `$${planPrice}` : "–"}
                 <span className="text-lg text-gray-400">/month</span>
               </div>
             ) : (
@@ -301,43 +340,54 @@ export default function BillingPage() {
 
       <Card3D className="p-6" glowColor="emerald" hoverEffect="lift">
         <h2 className="text-xl font-bold mb-6">Current Usage</h2>
-        <div className="space-y-6">
-          {usage.map((item, i) => (
-            <motion.div
-              key={item.name}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.1 }}
-            >
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-medium">{item.name}</span>
-                <span className="text-sm text-gray-400">
-                  {item.used.toLocaleString()} / {item.limit.toLocaleString()}
-                </span>
-              </div>
-              <div className="h-3 rounded-full bg-white/5 overflow-hidden">
-                <motion.div
-                  initial={{ width: 0 }}
-                  animate={{ width: `${Math.min(item.percentage, 100)}%` }}
-                  transition={{ delay: i * 0.1, duration: 0.5 }}
-                  className={cn(
-                    "h-full rounded-full",
-                    item.percentage > 100
-                      ? "bg-red-500"
-                      : item.percentage > 80
-                      ? "bg-yellow-500"
-                      : "bg-sky-500"
-                  )}
-                />
-              </div>
-              {item.percentage > 100 && (
-                <p className="text-xs text-red-400 mt-1">
-                  Usage exceeded. Consider upgrading your plan.
-                </p>
-              )}
-            </motion.div>
-          ))}
-        </div>
+        {usage.length > 0 ? (
+          <div className="space-y-6">
+            {usage.map((item, i) => (
+              <motion.div
+                key={item.name}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.1 }}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-sm font-medium">{item.name}</span>
+                  <span className="text-sm text-gray-400">
+                    {item.unlimited
+                      ? `${item.used.toLocaleString()} / Unlimited`
+                      : `${item.used.toLocaleString()} / ${item.limit.toLocaleString()}`}
+                  </span>
+                </div>
+                {!item.unlimited && (
+                  <div className="h-3 rounded-full bg-white/5 overflow-hidden">
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${Math.min(item.percentage, 100)}%` }}
+                      transition={{ delay: i * 0.1, duration: 0.5 }}
+                      className={cn(
+                        "h-full rounded-full",
+                        item.percentage > 100
+                          ? "bg-red-500"
+                          : item.percentage > 80
+                          ? "bg-yellow-500"
+                          : "bg-sky-500"
+                      )}
+                    />
+                  </div>
+                )}
+                {item.percentage > 100 && (
+                  <p className="text-xs text-red-400 mt-1">
+                    Usage exceeded. Consider upgrading your plan.
+                  </p>
+                )}
+              </motion.div>
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-8 text-gray-400">
+            <div className="text-3xl font-bold mb-1">–</div>
+            <p className="text-sm">Usage data is not available for this workspace.</p>
+          </div>
+        )}
       </Card3D>
 
       <Card3D className="p-6" glowColor="indigo" hoverEffect="lift">
@@ -348,9 +398,9 @@ export default function BillingPage() {
           </div>
           <div className="flex-1">
             <div className="font-medium">No payment method on file</div>
-            <div className="text-sm text-gray-400">Add a payment method to continue</div>
+            <div className="text-sm text-gray-400">Payment method management is not available yet</div>
           </div>
-          <Button variant="outline" size="sm" onClick={() => setShowPaymentModal(true)}>Add</Button>
+          <Button variant="outline" size="sm" onClick={() => setShowPaymentModal(true)}>Details</Button>
         </div>
       </Card3D>
 
@@ -376,7 +426,9 @@ export default function BillingPage() {
                   </div>
                 </div>
                 <div className="flex items-center gap-4">
-                  <span className="font-medium">${invoice.amount ? invoice.amount.toFixed(2) : "0.00"}</span>
+                  <span className="font-medium">
+                    {invoice.total !== null ? `$${invoice.total.toFixed(2)}` : "–"}
+                  </span>
                   <Badge className={cn(
                     "bg-green-500/10 text-green-400 border-green-500/20",
                     invoice.status === "pending" && "bg-yellow-500/10 text-yellow-400 border-yellow-500/20",
@@ -408,42 +460,45 @@ export default function BillingPage() {
             <p className="text-slate-400 text-sm">No plans available. Ask your administrator to configure pricing plans.</p>
           ) : (
             <div className="grid md:grid-cols-3 gap-4">
-              {plans.map((plan) => (
-                <Card3D
-                  key={plan.id || plan.name}
-                  className={cn(
-                    "p-5",
-                    plan.popular ? "border-sky-500/40" : ""
-                  )}
-                  glowColor={plan.popular ? "emerald" : "blue"}
-                  hoverEffect="lift"
-                >
-                  {plan.popular && (
-                    <Badge className="mb-2 bg-sky-500/15 text-sky-300 border-sky-500/30">Popular</Badge>
-                  )}
-                  <h3 className="font-bold text-lg text-white">{plan.name}</h3>
-                  <div className="text-3xl font-bold my-2 text-white">
-                    ${plan.price_monthly ?? plan.price}
-                    <span className="text-sm text-slate-400 font-normal">/mo</span>
-                  </div>
-                  <ul className="text-sm text-slate-300 space-y-1.5 mb-4">
-                    {plan.features.slice(0, 5).map((f) => (
-                      <li key={f} className="flex items-start gap-2">
-                        <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                        {f}
-                      </li>
-                    ))}
-                  </ul>
-                  <Button
-                    className="w-full"
-                    variant={plan.popular ? "default" : "outline"}
-                    disabled={subscribing}
-                    onClick={() => handleSubscribe(plan)}
+              {plans.map((plan) => {
+                const planPrice = toFiniteNumber(plan.price_monthly ?? plan.price);
+                return (
+                  <Card3D
+                    key={plan.id || plan.name}
+                    className={cn(
+                      "p-5",
+                      plan.popular ? "border-sky-500/40" : ""
+                    )}
+                    glowColor={plan.popular ? "emerald" : "blue"}
+                    hoverEffect="lift"
                   >
-                    {subscribing ? <Loader2 className="w-4 h-4 animate-spin" /> : "Subscribe"}
-                  </Button>
-                </Card3D>
-              ))}
+                    {plan.popular && (
+                      <Badge className="mb-2 bg-sky-500/15 text-sky-300 border-sky-500/30">Popular</Badge>
+                    )}
+                    <h3 className="font-bold text-lg text-white">{plan.name}</h3>
+                    <div className="text-3xl font-bold my-2 text-white">
+                      {planPrice !== null ? `$${planPrice}` : "–"}
+                      <span className="text-sm text-slate-400 font-normal">/mo</span>
+                    </div>
+                    <ul className="text-sm text-slate-300 space-y-1.5 mb-4">
+                      {(plan.features || []).slice(0, 5).map((f) => (
+                        <li key={f} className="flex items-start gap-2">
+                          <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                          {f}
+                        </li>
+                      ))}
+                    </ul>
+                    <Button
+                      className="w-full"
+                      variant={plan.popular ? "default" : "outline"}
+                      disabled={subscribing}
+                      onClick={() => handleSubscribe(plan)}
+                    >
+                      {subscribing ? <Loader2 className="w-4 h-4 animate-spin" /> : "Subscribe"}
+                    </Button>
+                  </Card3D>
+                );
+              })}
             </div>
           )}
         </ModalContent>
@@ -451,21 +506,16 @@ export default function BillingPage() {
 
       <Modal isOpen={showPaymentModal} onClose={() => setShowPaymentModal(false)} size="sm">
         <ModalHeader>
-          <ModalTitle>Update payment method</ModalTitle>
+          <ModalTitle>Payment method</ModalTitle>
         </ModalHeader>
         <ModalContent className="space-y-3">
           <p className="text-sm text-slate-400">
-            Payment gateway integration is pending. Card details are not stored yet.
+            Payment method management is not available yet. Card details are never collected or
+            stored in this app.
           </p>
-          <Input placeholder="Card number" value={cardNumber} onChange={(e) => setCardNumber(e.target.value)} />
-          <div className="grid grid-cols-2 gap-3">
-            <Input placeholder="MM/YY" value={expiry} onChange={(e) => setExpiry(e.target.value)} />
-            <Input placeholder="CVC" value={cvc} onChange={(e) => setCvc(e.target.value)} />
-          </div>
         </ModalContent>
         <ModalFooter>
-          <Button variant="outline" onClick={() => setShowPaymentModal(false)}>Cancel</Button>
-          <Button onClick={handleUpdatePayment}>Save</Button>
+          <Button variant="outline" onClick={() => setShowPaymentModal(false)}>Close</Button>
         </ModalFooter>
       </Modal>
     </div>

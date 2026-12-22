@@ -47,7 +47,8 @@ class EmailDeliveryService:
                 html_content=html_content,
                 text_content=text_content or html_content,
                 from_email=from_email,
-                from_name=from_name
+                from_name=from_name,
+                organization_id=organization_id
             )
             
             result = await EmailDeliveryService._send_via_smtp(
@@ -88,7 +89,8 @@ class EmailDeliveryService:
         html_content: str,
         text_content: str,
         from_email: str,
-        from_name: str
+        from_name: str,
+        organization_id: Optional[str] = None
     ) -> MIMEMultipart:
         message = MIMEMultipart("alternative")
         message["Subject"] = subject
@@ -97,6 +99,18 @@ class EmailDeliveryService:
         
         message["X-Priority"] = "3"
         message["X-Mailer"] = "Outflo Email Engine"
+        
+        # RFC 2369 / RFC 8058 one-click unsubscribe headers
+        try:
+            from app.core.config import settings
+            from app.services.email.compliance import build_unsubscribe_token
+            base_url = (settings.app_url or "").rstrip("/")
+            token = build_unsubscribe_token(to_email, organization_id)
+            if base_url and token:
+                message["List-Unsubscribe"] = f"<{base_url}/api/v1/unsubscribe?token={token}>"
+                message["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
+        except Exception as exc:
+            logger.debug(f"Unsubscribe header skipped: {exc}")
         
         text_part = MIMEText(text_content, "plain", "utf-8")
         html_part = MIMEText(html_content, "html", "utf-8")

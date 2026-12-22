@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import api from "@/app/lib/api";
 import { clearOrgAuthTokens } from "@/app/lib/api-auth";
 import { clearOfflineSyncStorage } from "@/app/lib/offline-sync";
+import { queryClient } from "@/app/lib/query-client";
 
 interface SystemOwnerUser {
   id: string;
@@ -136,6 +137,7 @@ export function SystemOwnerAuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem("outflo_cached_so_v1");
     clearOfflineSyncStorage();
     clearOrgAuthTokens();
+    queryClient.clear();
     setState({ user: null, isAuthenticated: false, isLoading: false });
   };
 
@@ -148,7 +150,9 @@ export function SystemOwnerAuthProvider({ children }: { children: ReactNode }) {
     });
 
     const { tokens } = response.data;
-    
+
+    // Identity switch: drop any cached data from the previous session first.
+    queryClient.clear();
     localStorage.setItem("system_owner_token", tokens.access_token);
     localStorage.setItem("system_owner_refresh_token", tokens.refresh_token);
     try {

@@ -331,4 +331,4 @@ API Health: https://outflo-api.onrender.com/api/v1/ready
 
 ---
 
-**Last updated:** December 2026 — Outflo `v1.0.3` (Powered by SSP · Next.js 14 Standalone + FastAPI + LocalDB/MongoDB)
+**Last updated:** December 2026 — Outflo `v1.1.1` (Powered by SSP · Next.js 14 Standalone + FastAPI + LocalDB/MongoDB)

@@ -20,6 +20,7 @@ from app.api.v1.endpoints.platform_setup import router as platform_setup_router
 from app.api.v1.endpoints.payment_gateways import router as payment_gateways_router
 from app.api.v1.endpoints.billing_owner import router as billing_owner_router
 from app.api.v1.endpoints.automation import router as automation_router
+from app.api.v1.endpoints.public_compliance import router as public_compliance_router
 
 # Import new endpoints
 try:
@@ -81,6 +82,7 @@ api_router.include_router(platform_setup_router)
 api_router.include_router(payment_gateways_router)
 api_router.include_router(billing_owner_router)
 api_router.include_router(automation_router)
+api_router.include_router(public_compliance_router)
 
 if meetings_router:
     api_router.include_router(meetings_router)

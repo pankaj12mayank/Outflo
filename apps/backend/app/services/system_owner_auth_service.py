@@ -95,12 +95,14 @@ class SystemOwnerAuthService:
             return None
 
         existing = await SystemOwnerAuthService.get_system_owner()
-        password_hash = await hash_password(SYSTEM_OWNER_PASSWORD)
-
         if not existing:
             return await SystemOwnerAuthService.initialize_system_owner()
 
-        if not await verify_password(SYSTEM_OWNER_PASSWORD, existing.get("password_hash", "")):
+        # Never silently overwrite a password changed in the UI. An operator
+        # can force a reset with OUTFLO_RESET_SO_PASSWORD=1.
+        force_reset = os.environ.get("OUTFLO_RESET_SO_PASSWORD", "").lower() in ("1", "true", "yes")
+        if force_reset:
+            password_hash = await hash_password(SYSTEM_OWNER_PASSWORD)
             await MongoDB.get_collection("system_owner_users").update_one(
                 {"_id": ObjectId(existing["id"])},
                 {"$set": {

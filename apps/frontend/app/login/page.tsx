@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/app/hooks/useAuth";
 import { useSystemOwnerAuth } from "@/app/hooks/useSystemOwnerAuth";
 import { Button } from "@/app/components/ui/button";
@@ -13,8 +13,21 @@ import { SYSTEM_OWNER_EMAIL } from "@/app/lib/auth-constants";
 import { Loader2, Mail, Lock, AlertCircle, Eye, EyeOff, Shield, ArrowRight } from "lucide-react";
 import { cn } from "@/app/lib/utils";
 
-export default function LoginPage() {
+/**
+ * Only same-origin absolute paths are honored. Rejects "//host" (and
+ * "/\\host" / control characters, which some browsers treat as
+ * protocol-relative), preventing open redirects via ?redirect=.
+ */
+function safeRedirectTarget(value: string | null): string | null {
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return null;
+  if (value.includes("\\") || /[\u0000-\u001f]/.test(value)) return null;
+  return value;
+}
+
+function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirectTarget = safeRedirectTarget(searchParams.get("redirect"));
   const { login } = useAuth();
   const { login: systemOwnerLogin } = useSystemOwnerAuth();
   const [email, setEmail] = useState("");
@@ -42,10 +55,10 @@ export default function LoginPage() {
     try {
       if (isSystemOwner) {
         await systemOwnerLogin(email, password, getDeviceInfo());
-        router.push("/system-owner/dashboard");
+        router.push(redirectTarget ?? "/system-owner/dashboard");
       } else {
         await login(email, password);
-        router.push("/app/dashboard");
+        router.push(redirectTarget ?? "/app/dashboard");
       }
     } catch (err: unknown) {
       const ax = err as { response?: { data?: { detail?: string } } };
@@ -168,5 +181,13 @@ export default function LoginPage() {
         </Link>
       </div>
     </AuthVaultShell>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginForm />
+    </Suspense>
   );
 }

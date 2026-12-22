@@ -3,8 +3,9 @@
 import { createContext, useContext, useState, useEffect, ReactNode, useCallback, useRef } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import api from "@/app/lib/api";
-import { clearSystemOwnerAuthTokens } from "@/app/lib/api-auth";
+import { clearSystemOwnerAuthTokens, syncAccessTokenCookie } from "@/app/lib/api-auth";
 import { clearOfflineSyncStorage } from "@/app/lib/offline-sync";
+import { queryClient } from "@/app/lib/query-client";
 
 export interface User {
   id: number;
@@ -95,15 +96,6 @@ export function normalizeRole(role?: string): string {
   return ROLE_ALIASES[role] || role;
 }
 
-function syncAccessTokenCookie(accessToken: string | null) {
-  if (typeof document === "undefined") return;
-  if (accessToken) {
-    document.cookie = `access_token=${encodeURIComponent(accessToken)}; path=/; max-age=604800; SameSite=Lax`;
-  } else {
-    document.cookie = "access_token=; path=/; max-age=0; SameSite=Lax";
-  }
-}
-
 export function addPermissionsToUser(user: User): User {
   if (!user) return user as any;
   const role = normalizeRole(user?.role);
@@ -140,6 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearSystemOwnerAuthTokens();
     delete api.defaults.headers.common["Authorization"];
     syncAccessTokenCookie(null);
+    queryClient.clear();
     setState({ user: null, isAuthenticated: false, isLoading: false });
   }, []);
 
@@ -261,6 +254,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { user: rawUser, tokens } = response.data;
       const user = addPermissionsToUser(rawUser);
 
+      // Identity switch: drop any cached data from the previous session first.
+      queryClient.clear();
       setTokens(tokens.access_token, tokens.refresh_token);
       try {
         localStorage.setItem("outflo_cached_user_v1", JSON.stringify(user));
@@ -298,6 +293,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { user: rawUser, tokens } = response.data;
       const user = addPermissionsToUser(rawUser);
 
+      // Identity switch: drop any cached data from the previous session first.
+      queryClient.clear();
       setTokens(tokens.access_token, tokens.refresh_token);
       try {
         localStorage.setItem("outflo_cached_user_v1", JSON.stringify(user));
@@ -352,6 +349,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { user: rawUser, tokens } = response.data;
     const user = addPermissionsToUser(rawUser);
 
+    // Identity switch: drop any cached data from the previous session first.
+    queryClient.clear();
     setTokens(tokens.access_token, tokens.refresh_token);
 
     setState({ user, isAuthenticated: true, isLoading: false });

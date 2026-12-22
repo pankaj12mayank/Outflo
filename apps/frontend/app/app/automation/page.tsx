@@ -65,8 +65,9 @@ export default function AutomationPage() {
     active_enrollments: 0,
     completed_tasks: 0,
     total_minutes_saved: 0,
-    automation_ratio_pct: 92,
+    automation_ratio_pct: 0,
   });
+  const [overviewLoaded, setOverviewLoaded] = useState(false);
   const [runs, setRuns] = useState<AutomationRun[]>([]);
   const [loading, setLoading] = useState(true);
   const [launchOpen, setLaunchOpen] = useState(false);
@@ -90,7 +91,10 @@ export default function AutomationPage() {
         automationAPI.getOverview(),
         automationAPI.listRuns(20),
       ]);
-      if (ovRes.data) setOverview(ovRes.data);
+      if (ovRes.data) {
+        setOverview(ovRes.data);
+        setOverviewLoaded(true);
+      }
       if (Array.isArray(runsRes.data)) setRuns(runsRes.data);
     } catch {
       // keep fallback state
@@ -141,7 +145,7 @@ export default function AutomationPage() {
             <div>
               <h1 className="text-3xl font-display font-bold">Zero-Touch Autopilot</h1>
               <p className="text-sm text-slate-400">
-                90%+ manual effort eliminated — end-to-end discovery, enrichment, AI copy, and drip execution.
+                End-to-end discovery, enrichment, AI copy, and drip execution.
               </p>
             </div>
           </div>
@@ -163,7 +167,18 @@ export default function AutomationPage() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: "Manual Effort Saved", value: `${overview.automation_ratio_pct}%`, sub: `${overview.total_minutes_saved} mins reclaimed`, accent: "text-emerald-400" },
+          {
+            label: "Manual Effort Saved",
+            value:
+              overviewLoaded && overview.automation_ratio_pct != null
+                ? `${overview.automation_ratio_pct}%`
+                : "–",
+            sub:
+              overviewLoaded && overview.total_minutes_saved != null
+                ? `${overview.total_minutes_saved} mins reclaimed`
+                : "No automation data yet",
+            accent: "text-emerald-400",
+          },
           { label: "Active Pipelines", value: overview.active_runs, sub: `${overview.total_runs} total runs`, accent: "text-indigo-300" },
           { label: "Active Enrollments", value: overview.active_enrollments, sub: `${overview.completed_tasks} worker tasks done`, accent: "text-sky-400" },
           { label: "Auto-Enriched Leads", value: overview.enriched_leads, sub: "Ready for AI outreach", accent: "text-amber-300" },
